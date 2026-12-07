@@ -1,0 +1,22 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000090",
+	"type": "filter",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"name": "Ada, major events",
+	"expr": {
+		"and": [
+			{
+				"participant": "00000000-0000-4000-8000-000000000030"
+			},
+			{
+				"not": {
+					"tag": "minor"
+				}
+			}
+		]
+	}
+}

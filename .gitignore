@@ -1,0 +1,33 @@
+# Whitelist: everything is ignored unless a rule below allows it.
+# To add a new kind of file, add a `!` rule for it here.
+*
+!*/
+
+# Root
+!/.gitignore
+!/README.md
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/tsconfig.base.json
+!/eslint.config.js
+!/vitest.config.ts
+
+# Documentation, schemas and scripts
+!/docs/**/*.md
+!/schemas/**/*.schema.json
+!/scripts/*.mjs
+
+# Packages
+!/packages/*/package.json
+!/packages/*/tsconfig.json
+!/packages/*/tsconfig.*.json
+!/packages/*/src/**/*.ts
+!/packages/*/test/**/*.ts
+!/packages/*/test/fixtures/**
+
+# Generated, even where the rules above would allow it.
+# Listed last so they win, and so git never descends into these folders.
+node_modules/
+dist/
+/packages/engine/src/io/schemas.gen.ts

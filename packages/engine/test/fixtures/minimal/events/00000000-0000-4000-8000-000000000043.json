@@ -1,0 +1,29 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000043",
+	"type": "event",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"name": "Harvest fair",
+	"kind": "general",
+	"start": {
+		"state": "exact",
+		"day": 9135
+	},
+	"end": {
+		"state": "exact",
+		"day": 9135
+	},
+	"description": "",
+	"tags": [
+		"fair"
+	],
+	"participants": [],
+	"places": [],
+	"recurrence": {
+		"rule": "00000000-0000-4000-8000-000000000060",
+		"index": 3
+	}
+}

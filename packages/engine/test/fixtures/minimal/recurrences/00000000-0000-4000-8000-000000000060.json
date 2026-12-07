@@ -1,0 +1,68 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000060",
+	"type": "recurrence",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"template": {
+		"name": "Harvest fair",
+		"tags": [
+			"fair"
+		],
+		"places": [
+			"00000000-0000-4000-8000-000000000080"
+		]
+	},
+	"calendar": "00000000-0000-4000-8000-000000000010",
+	"start": {
+		"state": "exact",
+		"day": 8035
+	},
+	"period": {
+		"every": 1,
+		"unit": "year"
+	},
+	"selector": [
+		{
+			"op": "nth",
+			"n": 9,
+			"unit": "month",
+			"within": "year"
+		},
+		{
+			"op": "weekday",
+			"weekday": 5,
+			"n": 1
+		}
+	],
+	"duration": [],
+	"end": {
+		"type": "count",
+		"count": 20
+	},
+	"missing": "skip",
+	"overrides": {
+		"2": {
+			"status": "cancelled",
+			"expectedDay": 8653
+		},
+		"3": {
+			"status": "materialized",
+			"expectedDay": 9135,
+			"event": "00000000-0000-4000-8000-000000000043"
+		},
+		"10": {
+			"status": "edited",
+			"expectedDay": 11633,
+			"patch": {
+				"name": "Great harvest fair",
+				"end": {
+					"state": "exact",
+					"day": 11634
+				}
+			}
+		}
+	}
+}

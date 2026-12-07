@@ -1,0 +1,114 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "objects/filter-expr.schema.json",
+	"title": "FilterExpr",
+	"description": "A filter expression tree; one key per node.",
+	"oneOf": [
+		{
+			"type": "object",
+			"properties": {
+				"and": {
+					"type": "array",
+					"items": {
+						"$ref": "#"
+					},
+					"minItems": 1
+				}
+			},
+			"required": [
+				"and"
+			],
+			"additionalProperties": false
+		},
+		{
+			"type": "object",
+			"properties": {
+				"or": {
+					"type": "array",
+					"items": {
+						"$ref": "#"
+					},
+					"minItems": 1
+				}
+			},
+			"required": [
+				"or"
+			],
+			"additionalProperties": false
+		},
+		{
+			"type": "object",
+			"properties": {
+				"not": {
+					"$ref": "#"
+				}
+			},
+			"required": [
+				"not"
+			],
+			"additionalProperties": false
+		},
+		{
+			"type": "object",
+			"properties": {
+				"participant": {
+					"$ref": "../common/uuid.schema.json"
+				}
+			},
+			"required": [
+				"participant"
+			],
+			"additionalProperties": false
+		},
+		{
+			"type": "object",
+			"properties": {
+				"place": {
+					"$ref": "../common/uuid.schema.json"
+				}
+			},
+			"required": [
+				"place"
+			],
+			"additionalProperties": false
+		},
+		{
+			"type": "object",
+			"properties": {
+				"category": {
+					"type": "string",
+					"minLength": 1
+				}
+			},
+			"required": [
+				"category"
+			],
+			"additionalProperties": false
+		},
+		{
+			"type": "object",
+			"properties": {
+				"tag": {
+					"type": "string",
+					"minLength": 1
+				}
+			},
+			"required": [
+				"tag"
+			],
+			"additionalProperties": false
+		},
+		{
+			"type": "object",
+			"properties": {
+				"filter": {
+					"$ref": "../common/uuid.schema.json"
+				}
+			},
+			"required": [
+				"filter"
+			],
+			"additionalProperties": false
+		}
+	]
+}

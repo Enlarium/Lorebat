@@ -1,0 +1,30 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "objects/point-ref.schema.json",
+	"title": "PointRef",
+	"type": "object",
+	"properties": {
+		"event": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"point": {
+			"enum": [
+				"start",
+				"end"
+			]
+		},
+		"part": {
+			"enum": [
+				"start",
+				"mid",
+				"end"
+			]
+		}
+	},
+	"required": [
+		"event",
+		"point",
+		"part"
+	],
+	"additionalProperties": false
+}

@@ -1,0 +1,37 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/warning.schema.json",
+	"title": "Warning",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "warning"
+		},
+		"rule": {
+			"type": "string",
+			"minLength": 1
+		},
+		"subjects": {
+			"type": "array",
+			"items": {
+				"$ref": "../common/uuid.schema.json"
+			},
+			"uniqueItems": true
+		},
+		"dismissed": {
+			"type": "boolean"
+		}
+	},
+	"required": [
+		"rule",
+		"subjects",
+		"dismissed"
+	],
+	"description": "Identity is rule + subjects (sorted); the enforcement level comes from the rule.",
+	"unevaluatedProperties": false
+}

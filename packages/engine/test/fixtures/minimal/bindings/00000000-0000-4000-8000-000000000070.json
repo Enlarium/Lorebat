@@ -1,0 +1,29 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000070",
+	"type": "binding",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"anchor": {
+		"event": "00000000-0000-4000-8000-000000000042",
+		"point": "start",
+		"part": "start"
+	},
+	"dependent": {
+		"event": "00000000-0000-4000-8000-000000000043",
+		"point": "start",
+		"part": "start"
+	},
+	"calendar": null,
+	"min": [
+		{
+			"op": "shift",
+			"n": 1,
+			"unit": "day"
+		}
+	],
+	"max": null,
+	"mode": "warn"
+}

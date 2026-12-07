@@ -1,0 +1,19 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "objects/participant.schema.json",
+	"title": "Participant",
+	"type": "object",
+	"properties": {
+		"entity": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"role": {
+			"type": "string",
+			"minLength": 1
+		}
+	},
+	"required": [
+		"entity"
+	],
+	"additionalProperties": false
+}

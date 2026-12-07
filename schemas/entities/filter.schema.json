@@ -1,0 +1,28 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/filter.schema.json",
+	"title": "Saved filter",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "filter"
+		},
+		"name": {
+			"type": "string",
+			"minLength": 1
+		},
+		"expr": {
+			"$ref": "../objects/filter-expr.schema.json"
+		}
+	},
+	"required": [
+		"name",
+		"expr"
+	],
+	"unevaluatedProperties": false
+}

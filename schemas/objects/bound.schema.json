@@ -1,0 +1,23 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "objects/bound.schema.json",
+	"title": "Bound",
+	"description": "One edge of a relationship's span: the start or end time point of an event.",
+	"type": "object",
+	"properties": {
+		"event": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"point": {
+			"enum": [
+				"start",
+				"end"
+			]
+		}
+	},
+	"required": [
+		"event",
+		"point"
+	],
+	"additionalProperties": false
+}

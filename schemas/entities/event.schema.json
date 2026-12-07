@@ -1,0 +1,107 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/event.schema.json",
+	"title": "Event",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		},
+		{
+			"$ref": "../common/named.schema.json"
+		},
+		{
+			"if": {
+				"properties": {
+					"kind": {
+						"enum": [
+							"birth",
+							"death"
+						]
+					}
+				}
+			},
+			"then": {
+				"required": [
+					"subject"
+				]
+			}
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "event"
+		},
+		"kind": {
+			"enum": [
+				"general",
+				"birth",
+				"death"
+			]
+		},
+		"start": {
+			"$ref": "../objects/time-point.schema.json"
+		},
+		"end": {
+			"$ref": "../objects/time-point.schema.json"
+		},
+		"category": {
+			"type": "string",
+			"minLength": 1
+		},
+		"description": {
+			"type": "string"
+		},
+		"tags": {
+			"type": "array",
+			"items": {
+				"type": "string",
+				"minLength": 1
+			},
+			"uniqueItems": true
+		},
+		"participants": {
+			"type": "array",
+			"items": {
+				"$ref": "../objects/participant.schema.json"
+			}
+		},
+		"places": {
+			"type": "array",
+			"items": {
+				"$ref": "../common/uuid.schema.json"
+			},
+			"uniqueItems": true
+		},
+		"subject": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"recurrence": {
+			"type": "object",
+			"properties": {
+				"rule": {
+					"$ref": "../common/uuid.schema.json"
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"rule"
+			],
+			"additionalProperties": false,
+			"description": "Set on a materialized instance. index is the override's index, absent while the override is detached."
+		}
+	},
+	"required": [
+		"kind",
+		"start",
+		"end",
+		"description",
+		"tags",
+		"participants",
+		"places"
+	],
+	"unevaluatedProperties": false
+}

@@ -1,0 +1,12 @@
+{
+	"name": "@wedit/engine",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"dependencies": {
+		"@wedit/protocol": "*",
+		"ajv": "^8.20.0"
+	}
+}

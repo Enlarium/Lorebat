@@ -1,0 +1,24 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000041",
+	"type": "event",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"name": "Death of Ada",
+	"kind": "death",
+	"start": {
+		"state": "indeterminate",
+		"dir": "future"
+	},
+	"end": {
+		"state": "indeterminate",
+		"dir": "future"
+	},
+	"description": "",
+	"tags": [],
+	"participants": [],
+	"places": [],
+	"subject": "00000000-0000-4000-8000-000000000030"
+}

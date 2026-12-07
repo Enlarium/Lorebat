@@ -1,0 +1,217 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "objects/time-difference.schema.json",
+	"title": "TimeDifference",
+	"description": "An ordered list of operations applied to a starting day, evaluated in the calendar of the binding or recurrence that owns it. See docs/format/calendars.md#time-differences.",
+	"type": "array",
+	"items": {
+		"oneOf": [
+			{
+				"type": "object",
+				"properties": {
+					"op": {
+						"const": "shift"
+					},
+					"n": {
+						"type": "integer"
+					},
+					"unit": {
+						"enum": [
+							"day",
+							"week",
+							"month",
+							"year"
+						]
+					}
+				},
+				"required": [
+					"op",
+					"n",
+					"unit"
+				],
+				"additionalProperties": false
+			},
+			{
+				"type": "object",
+				"properties": {
+					"op": {
+						"enum": [
+							"toStart",
+							"toEnd"
+						]
+					},
+					"unit": {
+						"enum": [
+							"week",
+							"month",
+							"year"
+						]
+					}
+				},
+				"required": [
+					"op",
+					"unit"
+				],
+				"additionalProperties": false
+			},
+			{
+				"type": "object",
+				"properties": {
+					"op": {
+						"const": "nth"
+					},
+					"n": {
+						"type": "integer",
+						"not": {
+							"const": 0
+						}
+					},
+					"unit": {
+						"enum": [
+							"day",
+							"weekday",
+							"week",
+							"month"
+						]
+					},
+					"weekday": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "With unit weekday only: an index into the calendar's weekdays."
+					},
+					"within": {
+						"enum": [
+							"month",
+							"year"
+						],
+						"description": "The container. Default month; unit month requires year."
+					},
+					"fit": {
+						"enum": [
+							"full",
+							"partial"
+						],
+						"description": "With unit week only, where it is required."
+					},
+					"onMiss": {
+						"enum": [
+							"report",
+							"clamp"
+						],
+						"description": "Default report."
+					}
+				},
+				"required": [
+					"op",
+					"n",
+					"unit"
+				],
+				"additionalProperties": false,
+				"allOf": [
+					{
+						"if": {
+							"properties": {
+								"unit": {
+									"const": "weekday"
+								}
+							}
+						},
+						"then": {
+							"required": [
+								"weekday"
+							]
+						},
+						"else": {
+							"properties": {
+								"weekday": false
+							}
+						}
+					},
+					{
+						"if": {
+							"properties": {
+								"unit": {
+									"const": "week"
+								}
+							}
+						},
+						"then": {
+							"required": [
+								"fit"
+							]
+						},
+						"else": {
+							"properties": {
+								"fit": false
+							}
+						}
+					},
+					{
+						"if": {
+							"properties": {
+								"unit": {
+									"const": "month"
+								}
+							}
+						},
+						"then": {
+							"properties": {
+								"within": {
+									"const": "year"
+								}
+							},
+							"required": [
+								"within"
+							]
+						}
+					}
+				]
+			},
+			{
+				"type": "object",
+				"properties": {
+					"op": {
+						"const": "weekday"
+					},
+					"weekday": {
+						"type": "integer",
+						"minimum": 0
+					},
+					"n": {
+						"type": "integer",
+						"not": {
+							"const": 0
+						}
+					}
+				},
+				"required": [
+					"op",
+					"weekday",
+					"n"
+				],
+				"additionalProperties": false
+			},
+			{
+				"type": "object",
+				"properties": {
+					"op": {
+						"const": "at"
+					},
+					"month": {
+						"$ref": "../common/uuid.schema.json"
+					},
+					"day": {
+						"type": "integer",
+						"minimum": 1
+					}
+				},
+				"required": [
+					"op",
+					"month",
+					"day"
+				],
+				"additionalProperties": false
+			}
+		]
+	}
+}

@@ -1,0 +1,42 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "common/header.schema.json",
+	"title": "Entity header",
+	"description": "Fields every entity file starts with. Composed via allOf; entity schemas close themselves with unevaluatedProperties.",
+	"type": "object",
+	"properties": {
+		"uuid": {
+			"$ref": "uuid.schema.json"
+		},
+		"type": {
+			"enum": [
+				"project",
+				"timeline",
+				"wiki",
+				"settings",
+				"view",
+				"calendar",
+				"event",
+				"person",
+				"relationship",
+				"place",
+				"article",
+				"recurrence",
+				"binding",
+				"warning",
+				"filter",
+				"organization",
+				"state",
+				"language"
+			]
+		},
+		"version": {
+			"$ref": "version.schema.json"
+		}
+	},
+	"required": [
+		"uuid",
+		"type",
+		"version"
+	]
+}

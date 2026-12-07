@@ -1,0 +1,29 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/place.schema.json",
+	"title": "Place",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		},
+		{
+			"$ref": "../common/named.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "place"
+		},
+		"parents": {
+			"type": "array",
+			"items": {
+				"$ref": "../objects/parent-link.schema.json"
+			}
+		}
+	},
+	"required": [
+		"parents"
+	],
+	"unevaluatedProperties": false
+}

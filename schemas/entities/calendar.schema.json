@@ -1,0 +1,543 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/calendar.schema.json",
+	"title": "Calendar",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		},
+		{
+			"if": {
+				"properties": {
+					"kind": {
+						"const": "solar"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"lunarCycle": false
+				}
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"kind": {
+						"const": "lunar"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"solarCycle": false
+				}
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"intercalation": {
+						"const": "rules"
+					}
+				}
+			},
+			"then": {
+				"allOf": [
+					{
+						"properties": {
+							"align": false,
+							"phaseNano": false,
+							"leapMonth": false,
+							"yearStart": false
+						}
+					},
+					{
+						"properties": {
+							"months": {
+								"items": {
+									"required": [
+										"length"
+									]
+								}
+							}
+						}
+					}
+				]
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"intercalation": {
+						"const": "mean"
+					}
+				}
+			},
+			"then": {
+				"allOf": [
+					{
+						"properties": {
+							"leapRules": {
+								"maxItems": 0
+							}
+						}
+					},
+					{
+						"if": {
+							"properties": {
+								"align": {
+									"const": "manual"
+								}
+							},
+							"required": [
+								"align"
+							]
+						},
+						"then": {},
+						"else": {
+							"properties": {
+								"phaseNano": false
+							}
+						}
+					},
+					{
+						"if": {
+							"properties": {
+								"kind": {
+									"const": "solar"
+								}
+							}
+						},
+						"then": {
+							"allOf": [
+								{
+									"required": [
+										"solarCycle",
+										"leapMonth"
+									]
+								},
+								{
+									"properties": {
+										"yearStart": false
+									}
+								},
+								{
+									"properties": {
+										"months": {
+											"items": {
+												"required": [
+													"length"
+												]
+											}
+										}
+									}
+								}
+							]
+						}
+					},
+					{
+						"if": {
+							"properties": {
+								"kind": {
+									"const": "lunar"
+								}
+							}
+						},
+						"then": {
+							"allOf": [
+								{
+									"required": [
+										"lunarCycle"
+									]
+								},
+								{
+									"properties": {
+										"leapMonth": false,
+										"yearStart": false
+									}
+								},
+								{
+									"properties": {
+										"months": {
+											"items": {
+												"allOf": [
+													{
+														"properties": {
+															"length": false
+														}
+													},
+													{
+														"properties": {
+															"intercalary": {
+																"const": false
+															},
+															"leap": {
+																"const": false
+															}
+														}
+													}
+												]
+											}
+										}
+									}
+								}
+							]
+						}
+					},
+					{
+						"if": {
+							"properties": {
+								"kind": {
+									"const": "lunisolar"
+								}
+							}
+						},
+						"then": {
+							"allOf": [
+								{
+									"required": [
+										"solarCycle",
+										"lunarCycle"
+									]
+								},
+								{
+									"properties": {
+										"leapMonth": false
+									}
+								},
+								{
+									"properties": {
+										"months": {
+											"items": {
+												"allOf": [
+													{
+														"properties": {
+															"length": false
+														}
+													},
+													{
+														"properties": {
+															"intercalary": {
+																"const": false
+															}
+														}
+													}
+												]
+											}
+										}
+									}
+								},
+								{
+									"properties": {
+										"months": {
+											"contains": {
+												"properties": {
+													"leap": {
+														"const": true
+													}
+												},
+												"required": [
+													"leap"
+												]
+											},
+											"minContains": 1,
+											"maxContains": 1
+										}
+									}
+								}
+							]
+						}
+					}
+				]
+			}
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "calendar"
+		},
+		"name": {
+			"type": "string",
+			"minLength": 1
+		},
+		"kind": {
+			"enum": [
+				"solar",
+				"lunar",
+				"lunisolar"
+			]
+		},
+		"intercalation": {
+			"enum": [
+				"rules",
+				"mean"
+			]
+		},
+		"solarCycle": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"lunarCycle": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"align": {
+			"enum": [
+				"cycles",
+				"manual"
+			],
+			"description": "Mean intercalation only. Default cycles."
+		},
+		"phaseNano": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 999999999,
+			"description": "With align manual only: the phase in billionths of a day. Default 0."
+		},
+		"epochDay": {
+			"type": "integer"
+		},
+		"epochYear": {
+			"type": "integer"
+		},
+		"epochWeekday": {
+			"type": "integer",
+			"minimum": 0
+		},
+		"yearNumbering": {
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "astronomical"
+						}
+					},
+					"required": [
+						"kind"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "era"
+						},
+						"before": {
+							"type": "string",
+							"minLength": 1
+						},
+						"after": {
+							"type": "string",
+							"minLength": 1
+						}
+					},
+					"required": [
+						"kind",
+						"before",
+						"after"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "eras"
+						},
+						"boundaries": {
+							"type": "array",
+							"minItems": 1,
+							"items": {
+								"type": "object",
+								"properties": {
+									"name": {
+										"type": "string",
+										"minLength": 1
+									},
+									"event": {
+										"$ref": "../common/uuid.schema.json"
+									},
+									"firstYear": {
+										"type": "integer",
+										"description": "Default 1."
+									}
+								},
+								"required": [
+									"name",
+									"event"
+								],
+								"additionalProperties": false
+							}
+						},
+						"before": {
+							"type": "string",
+							"minLength": 1
+						}
+					},
+					"required": [
+						"kind",
+						"boundaries"
+					],
+					"additionalProperties": false
+				}
+			]
+		},
+		"range": {
+			"type": "object",
+			"properties": {
+				"minYear": {
+					"type": "integer"
+				},
+				"maxYear": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"minYear",
+				"maxYear"
+			],
+			"additionalProperties": false
+		},
+		"months": {
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"$ref": "../common/uuid.schema.json"
+					},
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"length": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Base length in days. Absent with mean intercalation for lunar and lunisolar calendars."
+					},
+					"intercalary": {
+						"type": "boolean"
+					},
+					"leap": {
+						"type": "boolean"
+					},
+					"attach": {
+						"enum": [
+							"previous",
+							"next"
+						],
+						"description": "Intercalary months only. Default previous."
+					}
+				},
+				"required": [
+					"id",
+					"name"
+				],
+				"additionalProperties": false,
+				"allOf": [
+					{
+						"if": {
+							"properties": {
+								"intercalary": {
+									"const": true
+								}
+							},
+							"required": [
+								"intercalary"
+							]
+						},
+						"then": {},
+						"else": {
+							"properties": {
+								"attach": false
+							}
+						}
+					},
+					{
+						"not": {
+							"properties": {
+								"intercalary": {
+									"const": true
+								},
+								"leap": {
+									"const": true
+								}
+							},
+							"required": [
+								"intercalary",
+								"leap"
+							]
+						}
+					}
+				]
+			}
+		},
+		"leapMonth": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"yearStart": {
+			"enum": [
+				"onOrAfter",
+				"nearest",
+				"onOrBefore"
+			],
+			"description": "Lunisolar mean only. Default onOrAfter."
+		},
+		"weekdays": {
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"type": "string",
+				"minLength": 1
+			},
+			"uniqueItems": true
+		},
+		"leapRules": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"every": {
+						"type": "integer",
+						"minimum": 1
+					},
+					"offset": {
+						"type": "integer",
+						"minimum": 0
+					},
+					"month": {
+						"$ref": "../common/uuid.schema.json"
+					},
+					"days": {
+						"type": "integer"
+					}
+				},
+				"required": [
+					"every",
+					"offset",
+					"month",
+					"days"
+				],
+				"additionalProperties": false
+			}
+		}
+	},
+	"required": [
+		"name",
+		"kind",
+		"intercalation",
+		"epochDay",
+		"epochYear",
+		"epochWeekday",
+		"yearNumbering",
+		"range",
+		"months",
+		"weekdays",
+		"leapRules"
+	],
+	"description": "A view onto the timeline's day count. epochDay is the day number on which epochYear starts. Arithmetic: docs/format/calendars.md.",
+	"unevaluatedProperties": false
+}

@@ -1,0 +1,285 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/recurrence.schema.json",
+	"title": "Recurrence",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		}
+	],
+	"$defs": {
+		"override": {
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"status": {
+							"const": "cancelled"
+						},
+						"expectedDay": {
+							"type": "integer"
+						}
+					},
+					"required": [
+						"status",
+						"expectedDay"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"status": {
+							"const": "edited"
+						},
+						"expectedDay": {
+							"type": "integer"
+						},
+						"patch": {
+							"type": "object",
+							"properties": {
+								"name": {
+									"type": "string",
+									"minLength": 1
+								},
+								"category": {
+									"type": "string",
+									"minLength": 1
+								},
+								"description": {
+									"type": "string"
+								},
+								"tags": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"minLength": 1
+									},
+									"uniqueItems": true
+								},
+								"places": {
+									"type": "array",
+									"items": {
+										"$ref": "../common/uuid.schema.json"
+									},
+									"uniqueItems": true
+								},
+								"start": {
+									"$ref": "../objects/time-point.schema.json"
+								},
+								"end": {
+									"$ref": "../objects/time-point.schema.json"
+								}
+							},
+							"additionalProperties": false
+						}
+					},
+					"required": [
+						"status",
+						"expectedDay",
+						"patch"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"status": {
+							"const": "materialized"
+						},
+						"expectedDay": {
+							"type": "integer"
+						},
+						"event": {
+							"$ref": "../common/uuid.schema.json"
+						}
+					},
+					"required": [
+						"status",
+						"expectedDay",
+						"event"
+					],
+					"additionalProperties": false
+				}
+			]
+		}
+	},
+	"properties": {
+		"type": {
+			"const": "recurrence"
+		},
+		"template": {
+			"type": "object",
+			"properties": {
+				"name": {
+					"type": "string",
+					"minLength": 1
+				},
+				"category": {
+					"type": "string",
+					"minLength": 1
+				},
+				"description": {
+					"type": "string"
+				},
+				"tags": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"minLength": 1
+					},
+					"uniqueItems": true
+				},
+				"places": {
+					"type": "array",
+					"items": {
+						"$ref": "../common/uuid.schema.json"
+					},
+					"uniqueItems": true
+				}
+			},
+			"required": [
+				"name"
+			],
+			"additionalProperties": false
+		},
+		"calendar": {
+			"oneOf": [
+				{
+					"type": "null"
+				},
+				{
+					"$ref": "../common/uuid.schema.json"
+				}
+			],
+			"description": "The calendar its time differences are evaluated in; null when they use only day shifts."
+		},
+		"start": {
+			"allOf": [
+				{
+					"$ref": "../objects/time-point.schema.json"
+				},
+				{
+					"properties": {
+						"state": {
+							"const": "exact"
+						}
+					}
+				}
+			]
+		},
+		"period": {
+			"type": "object",
+			"properties": {
+				"every": {
+					"type": "integer",
+					"minimum": 1
+				},
+				"unit": {
+					"enum": [
+						"day",
+						"week",
+						"month",
+						"year"
+					]
+				}
+			},
+			"required": [
+				"every",
+				"unit"
+			],
+			"additionalProperties": false
+		},
+		"selector": {
+			"$ref": "../objects/time-difference.schema.json"
+		},
+		"duration": {
+			"$ref": "../objects/time-difference.schema.json"
+		},
+		"end": {
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"type": {
+							"const": "none"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"type": {
+							"const": "count"
+						},
+						"count": {
+							"type": "integer",
+							"minimum": 1
+						}
+					},
+					"required": [
+						"type",
+						"count"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"type": {
+							"const": "timePoint"
+						},
+						"point": {
+							"$ref": "../objects/time-point.schema.json"
+						}
+					},
+					"required": [
+						"type",
+						"point"
+					],
+					"additionalProperties": false
+				}
+			]
+		},
+		"missing": {
+			"enum": [
+				"skip",
+				"fallBack"
+			]
+		},
+		"overrides": {
+			"type": "object",
+			"propertyNames": {
+				"pattern": "^(0|[1-9][0-9]*)$"
+			},
+			"additionalProperties": {
+				"$ref": "#/$defs/override"
+			}
+		},
+		"detached": {
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"$ref": "#/$defs/override"
+			},
+			"description": "Overrides that renumbering found no instance for, in ascending expectedDay. They hold no index until reattached. Omitted when empty."
+		}
+	},
+	"required": [
+		"template",
+		"calendar",
+		"start",
+		"period",
+		"selector",
+		"duration",
+		"end",
+		"missing",
+		"overrides"
+	],
+	"unevaluatedProperties": false
+}

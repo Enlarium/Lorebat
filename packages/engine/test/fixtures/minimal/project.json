@@ -1,0 +1,16 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000001",
+	"type": "project",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"format": "wedit",
+	"name": "Minimal",
+	"description": "A small project that exercises every canonical-form rule.",
+	"timeline": "00000000-0000-4000-8000-000000000002",
+	"wiki": "00000000-0000-4000-8000-000000000003",
+	"settings": "00000000-0000-4000-8000-000000000004",
+	"view": "00000000-0000-4000-8000-000000000005"
+}

@@ -1,0 +1,16 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "objects/parent-link.schema.json",
+	"title": "ParentLink",
+	"description": "An object rather than a bare UUID so a time span can be added later.",
+	"type": "object",
+	"properties": {
+		"place": {
+			"$ref": "../common/uuid.schema.json"
+		}
+	},
+	"required": [
+		"place"
+	],
+	"additionalProperties": false
+}

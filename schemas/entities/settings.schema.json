@@ -1,0 +1,42 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/settings.schema.json",
+	"title": "Settings",
+	"description": "Per-project user settings. Root entity, one per project, stored as settings.json.",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "settings"
+		},
+		"defaultDeathState": {
+			"enum": [
+				"future",
+				"unknown"
+			]
+		},
+		"chainLimit": {
+			"type": "integer",
+			"minimum": 1,
+			"description": "Maximum binding chain length."
+		},
+		"snap": {
+			"type": "boolean"
+		},
+		"locked": {
+			"type": "boolean",
+			"description": "Timeline strands scroll and zoom together."
+		}
+	},
+	"required": [
+		"defaultDeathState",
+		"chainLimit",
+		"snap",
+		"locked"
+	],
+	"unevaluatedProperties": false
+}

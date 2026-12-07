@@ -1,0 +1,116 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000010",
+	"type": "calendar",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"name": "Gregorian",
+	"kind": "solar",
+	"intercalation": "rules",
+	"solarCycle": "00000000-0000-4000-8000-000000000011",
+	"epochDay": 0,
+	"epochYear": 1970,
+	"epochWeekday": 3,
+	"yearNumbering": {
+		"kind": "era",
+		"before": "BC",
+		"after": "AD"
+	},
+	"range": {
+		"minYear": 1,
+		"maxYear": 9999
+	},
+	"months": [
+		{
+			"id": "00000000-0000-4000-8000-000000000101",
+			"name": "January",
+			"length": 31
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000102",
+			"name": "February",
+			"length": 28
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000103",
+			"name": "March",
+			"length": 31
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000104",
+			"name": "April",
+			"length": 30
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000105",
+			"name": "May",
+			"length": 31
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000106",
+			"name": "June",
+			"length": 30
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000107",
+			"name": "July",
+			"length": 31
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000108",
+			"name": "August",
+			"length": 31
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000109",
+			"name": "September",
+			"length": 30
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000110",
+			"name": "October",
+			"length": 31
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000111",
+			"name": "November",
+			"length": 30
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000112",
+			"name": "December",
+			"length": 31
+		}
+	],
+	"weekdays": [
+		"Monday",
+		"Tuesday",
+		"Wednesday",
+		"Thursday",
+		"Friday",
+		"Saturday",
+		"Sunday"
+	],
+	"leapRules": [
+		{
+			"every": 4,
+			"offset": 0,
+			"month": "00000000-0000-4000-8000-000000000102",
+			"days": 1
+		},
+		{
+			"every": 100,
+			"offset": 0,
+			"month": "00000000-0000-4000-8000-000000000102",
+			"days": -1
+		},
+		{
+			"every": 400,
+			"offset": 0,
+			"month": "00000000-0000-4000-8000-000000000102",
+			"days": 1
+		}
+	]
+}

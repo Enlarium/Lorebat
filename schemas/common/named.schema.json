@@ -1,0 +1,26 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "common/named.schema.json",
+	"title": "Named entity fields",
+	"type": "object",
+	"properties": {
+		"name": {
+			"type": "string",
+			"minLength": 1
+		},
+		"aliases": {
+			"type": "array",
+			"items": {
+				"type": "string",
+				"minLength": 1
+			},
+			"uniqueItems": true
+		},
+		"article": {
+			"$ref": "uuid.schema.json"
+		}
+	},
+	"required": [
+		"name"
+	]
+}

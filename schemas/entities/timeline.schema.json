@@ -1,0 +1,100 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/timeline.schema.json",
+	"title": "Timeline",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "timeline"
+		},
+		"calendars": {
+			"type": "array",
+			"items": {
+				"$ref": "../common/uuid.schema.json"
+			},
+			"uniqueItems": true,
+			"minItems": 1
+		},
+		"span": {
+			"type": "object",
+			"description": "The exact days of the timeline. Days before minDay are indeterminate past, days after maxDay indeterminate future.",
+			"properties": {
+				"minDay": {
+					"type": "integer",
+					"minimum": -2147483647,
+					"maximum": 2147483646
+				},
+				"maxDay": {
+					"type": "integer",
+					"minimum": -2147483647,
+					"maximum": 2147483646
+				}
+			},
+			"required": [
+				"minDay",
+				"maxDay"
+			],
+			"additionalProperties": false
+		},
+		"cycles": {
+			"type": "array",
+			"description": "Astronomical cycles that calendars follow. See docs/format/calendars.md#astronomical-characteristics.",
+			"items": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"$ref": "../common/uuid.schema.json"
+					},
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"kind": {
+						"enum": [
+							"solar",
+							"lunar"
+						]
+					},
+					"lengthNano": {
+						"type": "integer",
+						"minimum": 1000000001,
+						"maximum": 9007199254740991,
+						"description": "Length in billionths of a day, greater than one day."
+					},
+					"epochDay": {
+						"type": "integer",
+						"minimum": -2147483647,
+						"maximum": 2147483646
+					},
+					"epochNano": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 999999999,
+						"description": "Fraction of epochDay at which the reference instant falls, in billionths of a day."
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"kind",
+					"lengthNano",
+					"epochDay",
+					"epochNano"
+				],
+				"additionalProperties": false
+			}
+		}
+	},
+	"required": [
+		"calendars",
+		"span",
+		"cycles"
+	],
+	"unevaluatedProperties": false,
+	"description": "The project's model-level timeline data: its calendars, span and astronomical cycles. No calendar is primary. View state lives in view.json, preferences in settings.json."
+}

@@ -1,0 +1,64 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/article.schema.json",
+	"title": "Article",
+	"description": "Metadata only; the Markdown body is the sibling file articles/<uuid>.md. An article with a subject shows its subject's name and has no title or aliases; a generic article (no subject) has a title and optional aliases.",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "article"
+		},
+		"title": {
+			"type": "string",
+			"minLength": 1
+		},
+		"aliases": {
+			"type": "array",
+			"items": {
+				"type": "string",
+				"minLength": 1
+			},
+			"uniqueItems": true
+		},
+		"subject": {
+			"$ref": "../common/uuid.schema.json"
+		}
+	},
+	"oneOf": [
+		{
+			"required": [
+				"subject"
+			],
+			"not": {
+				"anyOf": [
+					{
+						"required": [
+							"title"
+						]
+					},
+					{
+						"required": [
+							"aliases"
+						]
+					}
+				]
+			}
+		},
+		{
+			"required": [
+				"title"
+			],
+			"not": {
+				"required": [
+					"subject"
+				]
+			}
+		}
+	],
+	"unevaluatedProperties": false
+}

@@ -1,0 +1,21 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/language.schema.json",
+	"title": "Language",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		},
+		{
+			"$ref": "../common/named.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "language"
+		}
+	},
+	"description": "Reserved: named fields only until the type is designed.",
+	"unevaluatedProperties": false
+}

@@ -1,0 +1,38 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000044",
+	"type": "event",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"name": "Birth of Bran",
+	"kind": "birth",
+	"start": {
+		"state": "bounded",
+		"start": {
+			"state": "exact",
+			"day": -400
+		},
+		"end": {
+			"state": "exact",
+			"day": -30
+		}
+	},
+	"end": {
+		"state": "bounded",
+		"start": {
+			"state": "exact",
+			"day": -400
+		},
+		"end": {
+			"state": "exact",
+			"day": -30
+		}
+	},
+	"description": "",
+	"tags": [],
+	"participants": [],
+	"places": [],
+	"subject": "00000000-0000-4000-8000-000000000031"
+}

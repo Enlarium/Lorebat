@@ -1,0 +1,33 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000005",
+	"type": "view",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"cursors": {
+		"current": 20429,
+		"inspection": null
+	},
+	"globalFilter": null,
+	"strands": [
+		{
+			"filter": null
+		},
+		{
+			"filter": {
+				"and": [
+					{
+						"participant": "00000000-0000-4000-8000-000000000030"
+					},
+					{
+						"not": {
+							"tag": "minor"
+						}
+					}
+				]
+			}
+		}
+	]
+}

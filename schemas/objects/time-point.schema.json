@@ -1,0 +1,132 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "objects/time-point.schema.json",
+	"title": "TimePoint",
+	"$defs": {
+		"exact": {
+			"type": "object",
+			"properties": {
+				"state": {
+					"const": "exact"
+				},
+				"day": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"state",
+				"day"
+			],
+			"additionalProperties": false
+		},
+		"indeterminate": {
+			"type": "object",
+			"properties": {
+				"state": {
+					"const": "indeterminate"
+				},
+				"dir": {
+					"enum": [
+						"past",
+						"future"
+					]
+				}
+			},
+			"required": [
+				"state",
+				"dir"
+			],
+			"additionalProperties": false
+		},
+		"endpoint": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/exact"
+				},
+				{
+					"$ref": "#/$defs/indeterminate"
+				}
+			]
+		},
+		"bounded": {
+			"type": "object",
+			"properties": {
+				"state": {
+					"const": "bounded"
+				},
+				"start": {
+					"$ref": "#/$defs/endpoint"
+				},
+				"end": {
+					"$ref": "#/$defs/endpoint"
+				}
+			},
+			"required": [
+				"state",
+				"start",
+				"end"
+			],
+			"additionalProperties": false,
+			"allOf": [
+				{
+					"not": {
+						"properties": {
+							"start": {
+								"properties": {
+									"dir": {
+										"const": "future"
+									}
+								},
+								"required": [
+									"dir"
+								]
+							}
+						}
+					}
+				},
+				{
+					"not": {
+						"properties": {
+							"end": {
+								"properties": {
+									"dir": {
+										"const": "past"
+									}
+								},
+								"required": [
+									"dir"
+								]
+							}
+						}
+					}
+				}
+			]
+		},
+		"unknown": {
+			"type": "object",
+			"properties": {
+				"state": {
+					"const": "unknown"
+				}
+			},
+			"required": [
+				"state"
+			],
+			"additionalProperties": false
+		}
+	},
+	"oneOf": [
+		{
+			"$ref": "#/$defs/exact"
+		},
+		{
+			"$ref": "#/$defs/indeterminate"
+		},
+		{
+			"$ref": "#/$defs/bounded"
+		},
+		{
+			"$ref": "#/$defs/unknown"
+		}
+	]
+}

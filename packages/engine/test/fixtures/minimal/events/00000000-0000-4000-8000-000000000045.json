@@ -1,0 +1,22 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000045",
+	"type": "event",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"name": "Death of Bran",
+	"kind": "death",
+	"start": {
+		"state": "unknown"
+	},
+	"end": {
+		"state": "unknown"
+	},
+	"description": "",
+	"tags": [],
+	"participants": [],
+	"places": [],
+	"subject": "00000000-0000-4000-8000-000000000031"
+}

@@ -1,0 +1,118 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/relationship.schema.json",
+	"title": "Relationship",
+	"description": "A state that holds between two or more participants over a span, bounded by events.",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		},
+		{
+			"if": {
+				"properties": {
+					"kind": {
+						"const": "general"
+					}
+				}
+			},
+			"then": {
+				"required": [
+					"customKind",
+					"endsOnDeath"
+				]
+			},
+			"else": {
+				"properties": {
+					"customKind": false,
+					"endsOnDeath": false
+				}
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"kind": {
+						"const": "parent"
+					}
+				}
+			},
+			"then": {
+				"required": [
+					"nature"
+				]
+			},
+			"else": {
+				"properties": {
+					"nature": false
+				}
+			}
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "relationship"
+		},
+		"kind": {
+			"enum": [
+				"dating",
+				"betrothed",
+				"married",
+				"parent",
+				"general"
+			]
+		},
+		"customKind": {
+			"type": "string",
+			"minLength": 1
+		},
+		"participants": {
+			"type": "array",
+			"minItems": 2,
+			"items": {
+				"$ref": "../objects/participant.schema.json"
+			}
+		},
+		"start": {
+			"oneOf": [
+				{
+					"$ref": "../objects/bound.schema.json"
+				},
+				{
+					"type": "null"
+				}
+			]
+		},
+		"end": {
+			"oneOf": [
+				{
+					"$ref": "../objects/bound.schema.json"
+				},
+				{
+					"type": "null"
+				}
+			]
+		},
+		"endsOnDeath": {
+			"type": "boolean"
+		},
+		"nature": {
+			"enum": [
+				"biological",
+				"adoptive",
+				"other"
+			]
+		},
+		"notes": {
+			"type": "string"
+		}
+	},
+	"required": [
+		"kind",
+		"participants",
+		"start",
+		"end",
+		"notes"
+	],
+	"unevaluatedProperties": false
+}

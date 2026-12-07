@@ -1,0 +1,61 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entity.schema.json",
+	"title": "Any entity file",
+	"oneOf": [
+		{
+			"$ref": "entities/project.schema.json"
+		},
+		{
+			"$ref": "entities/timeline.schema.json"
+		},
+		{
+			"$ref": "entities/wiki.schema.json"
+		},
+		{
+			"$ref": "entities/settings.schema.json"
+		},
+		{
+			"$ref": "entities/view.schema.json"
+		},
+		{
+			"$ref": "entities/calendar.schema.json"
+		},
+		{
+			"$ref": "entities/event.schema.json"
+		},
+		{
+			"$ref": "entities/person.schema.json"
+		},
+		{
+			"$ref": "entities/relationship.schema.json"
+		},
+		{
+			"$ref": "entities/place.schema.json"
+		},
+		{
+			"$ref": "entities/article.schema.json"
+		},
+		{
+			"$ref": "entities/recurrence.schema.json"
+		},
+		{
+			"$ref": "entities/binding.schema.json"
+		},
+		{
+			"$ref": "entities/warning.schema.json"
+		},
+		{
+			"$ref": "entities/filter.schema.json"
+		},
+		{
+			"$ref": "entities/organization.schema.json"
+		},
+		{
+			"$ref": "entities/state.schema.json"
+		},
+		{
+			"$ref": "entities/language.schema.json"
+		}
+	]
+}

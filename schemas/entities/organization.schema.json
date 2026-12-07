@@ -1,0 +1,21 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/organization.schema.json",
+	"title": "Organization",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		},
+		{
+			"$ref": "../common/named.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "organization"
+		}
+	},
+	"description": "Reserved: named fields only until the type is designed.",
+	"unevaluatedProperties": false
+}

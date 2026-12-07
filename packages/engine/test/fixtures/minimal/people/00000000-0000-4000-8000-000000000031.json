@@ -1,0 +1,13 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000031",
+	"type": "person",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"name": "Bran",
+	"birth": "00000000-0000-4000-8000-000000000044",
+	"death": "00000000-0000-4000-8000-000000000045",
+	"notes": "Ünïcode and \"quotes\" stay unescaped except the quotes.\nSecond line."
+}

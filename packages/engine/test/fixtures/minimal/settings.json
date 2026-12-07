@@ -1,0 +1,13 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000004",
+	"type": "settings",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"defaultDeathState": "future",
+	"chainLimit": 32,
+	"snap": true,
+	"locked": true
+}

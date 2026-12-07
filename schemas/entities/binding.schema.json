@@ -1,0 +1,68 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/binding.schema.json",
+	"title": "Binding",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "binding"
+		},
+		"anchor": {
+			"$ref": "../objects/point-ref.schema.json"
+		},
+		"dependent": {
+			"$ref": "../objects/point-ref.schema.json"
+		},
+		"calendar": {
+			"oneOf": [
+				{
+					"type": "null"
+				},
+				{
+					"$ref": "../common/uuid.schema.json"
+				}
+			],
+			"description": "The calendar its time differences are evaluated in; null when they use only day shifts."
+		},
+		"min": {
+			"oneOf": [
+				{
+					"type": "null"
+				},
+				{
+					"$ref": "../objects/time-difference.schema.json"
+				}
+			]
+		},
+		"max": {
+			"oneOf": [
+				{
+					"type": "null"
+				},
+				{
+					"$ref": "../objects/time-difference.schema.json"
+				}
+			]
+		},
+		"mode": {
+			"enum": [
+				"warn",
+				"move"
+			]
+		}
+	},
+	"required": [
+		"anchor",
+		"dependent",
+		"calendar",
+		"min",
+		"max",
+		"mode"
+	],
+	"unevaluatedProperties": false
+}

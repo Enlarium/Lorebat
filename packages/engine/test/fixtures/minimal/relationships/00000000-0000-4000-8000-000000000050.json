@@ -1,0 +1,26 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000050",
+	"type": "relationship",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"kind": "married",
+	"participants": [
+		{
+			"entity": "00000000-0000-4000-8000-000000000030",
+			"role": "spouse"
+		},
+		{
+			"entity": "00000000-0000-4000-8000-000000000031",
+			"role": "spouse"
+		}
+	],
+	"start": {
+		"event": "00000000-0000-4000-8000-000000000042",
+		"point": "end"
+	},
+	"end": null,
+	"notes": ""
+}

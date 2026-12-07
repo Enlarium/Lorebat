@@ -1,0 +1,37 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000042",
+	"type": "event",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 4
+	},
+	"name": "Wedding",
+	"kind": "general",
+	"start": {
+		"state": "exact",
+		"day": 9000
+	},
+	"end": {
+		"state": "exact",
+		"day": 9002
+	},
+	"category": "wedding",
+	"description": "Three days of feasting.",
+	"tags": [
+		"minor",
+		"feast"
+	],
+	"participants": [
+		{
+			"entity": "00000000-0000-4000-8000-000000000030",
+			"role": "bride"
+		},
+		{
+			"entity": "00000000-0000-4000-8000-000000000031"
+		}
+	],
+	"places": [
+		"00000000-0000-4000-8000-000000000081"
+	]
+}

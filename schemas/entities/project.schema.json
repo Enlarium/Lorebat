@@ -1,0 +1,48 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/project.schema.json",
+	"title": "Project",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "project"
+		},
+		"format": {
+			"const": "wedit",
+			"description": "Format marker. Identifies the folder as a WEdit project."
+		},
+		"name": {
+			"type": "string",
+			"minLength": 1
+		},
+		"description": {
+			"type": "string"
+		},
+		"timeline": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"wiki": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"settings": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"view": {
+			"$ref": "../common/uuid.schema.json"
+		}
+	},
+	"required": [
+		"format",
+		"name",
+		"timeline",
+		"wiki",
+		"settings",
+		"view"
+	],
+	"unevaluatedProperties": false
+}

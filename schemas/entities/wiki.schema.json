@@ -1,0 +1,29 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/wiki.schema.json",
+	"title": "Wiki",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "wiki"
+		},
+		"home": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"header": {
+			"$ref": "../common/uuid.schema.json"
+		},
+		"sidebar": {
+			"$ref": "../common/uuid.schema.json"
+		}
+	},
+	"required": [
+		"home"
+	],
+	"unevaluatedProperties": false
+}
