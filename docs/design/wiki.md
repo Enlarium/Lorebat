@@ -140,6 +140,19 @@ The commands and queries are listed in the [Engine Boundary](./engine-boundary.m
 - WYSIWYG editing.
 - Sections that are visible only at some cursor dates (spoiler or "as of" text). This leans on narrative order, which is out of scope.
 
+## Draft status
+
+The first implementation covers the wiki alone, end to end: engine, client, storage adapter and UI. What it leaves out, and why:
+
+- **Dates in structured panels** are shown as day numbers, and nothing is marked at the cursor (ages, "now", relative display). Both need the calendar kernels, which don't exist yet.
+- **Viewport links** (open in timeline, open in tree) are absent, since those viewports are.
+- **`orphanArticle`** isn't raised: there are no commands yet that delete a person, place, event or reserved entity.
+- **Checks** don't run, so no warning files are created or changed. A project with warnings keeps them as they are, as a reader that runs no checks must.
+- **Search results** don't show people's lifetimes (calendars again).
+- **One project at a time** in the app shell, though each project already has its own worker, client and adapter.
+- **Deleting a generic article** that would leave a relationship with fewer than two participants is refused, since the schema requires two. The design doesn't cover this case yet.
+- **The storage adapter** reads the root and one folder level only. A subfolder inside a typed folder, which the format makes fatal, isn't seen.
+
 ## Resolved questions
 
 Recorded in the [decision log](../decisions.md):

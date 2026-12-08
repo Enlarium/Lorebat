@@ -13,8 +13,8 @@
 			"const": "project"
 		},
 		"format": {
-			"const": "wedit",
-			"description": "Format marker. Identifies the folder as a WEdit project."
+			"const": "lorebat",
+			"description": "Format marker. Identifies the folder as a Lorebat project."
 		},
 		"name": {
 			"type": "string",

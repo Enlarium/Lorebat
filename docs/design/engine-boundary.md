@@ -36,7 +36,7 @@ The engine never sees a file handle. It sees files only as `{ path, bytes }`: a 
 
 ### Opening a project
 
-1. The storage adapter asks for the folder and reads `project.json`. If it lacks the [format marker](../format/specification.md#identity), the adapter reports "not a WEdit project" and stops. Nothing is sent to an engine, and nothing is written.
+1. The storage adapter asks for the folder and reads `project.json`. If it lacks the [format marker](../format/specification.md#identity), the adapter reports "not a Lorebat project" and stops. Nothing is sent to an engine, and nothing is written.
 2. The adapter starts a worker, sends `project.open.begin`, and then reads the remaining files and sends them in `project.open.files` messages of about 8 MB each, transferring the buffers. It ends with `project.open.end`, which returns the load summary. Files are only buffered until `project.open.end`; the engine does nothing else while an open is in progress, and any other request gets `notOpen`.
 3. The engine parses each file, migrates it from its own schema version, validates it against `schemas/`, and checks that its folder matches its header `type`.
 4. It checks every reference and two-way link, builds the derived indexes (event → relationships, place descendants, person lifetimes, the binding graph) and compiles the calendars.
@@ -60,7 +60,7 @@ A project is not a singleton of the editor. The user can open several projects, 
 ### Detecting the same folder
 
 - **Within a tab,** the app shell compares a new root handle against every open project's handle with `isSameEntry`.
-- **Across tabs,** each tab announces its open projects' handles on a `BroadcastChannel` (handles are structured-cloneable). A tab asks the others before opening a folder, and they compare with `isSameEntry` too. The check and the open run under one Web Locks API lock (`wedit:open`), so two tabs can't race through it.
+- **Across tabs,** each tab announces its open projects' handles on a `BroadcastChannel` (handles are structured-cloneable). A tab asks the others before opening a folder, and they compare with `isSameEntry` too. The check and the open run under one Web Locks API lock (`lorebat:open`), so two tabs can't race through it.
 - **Nested folders.** A folder inside an open project, or one containing it, is found with `resolve()`. It is allowed: readers ignore unknown root folders, so neither project sees the other's files. The one exception is a folder inside an open project's typed folder, which is refused, since it would make that project fatal.
 - **Residual risk.** One folder reached through two different paths (a symlink, say) may not compare equal. This is accepted. [External changes](#external-changes) are the backstop: the second engine's writes show up as outside changes to the first.
 - **No lock file.** The format is closed, so no marker can be written into the folder.

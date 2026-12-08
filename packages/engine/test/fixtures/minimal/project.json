@@ -6,7 +6,7 @@
 		"minor": 0,
 		"patch": 4
 	},
-	"format": "wedit",
+	"format": "lorebat",
 	"name": "Minimal",
 	"description": "A small project that exercises every canonical-form rule.",
 	"timeline": "00000000-0000-4000-8000-000000000002",

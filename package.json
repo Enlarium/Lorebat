@@ -1,5 +1,5 @@
 {
-	"name": "wedit",
+	"name": "lorebat",
 	"private": true,
 	"type": "module",
 	"workspaces": [
@@ -10,7 +10,9 @@
 		"typecheck": "npm run schemas && tsc -b && tsc -p packages/engine/tsconfig.test.json",
 		"test": "npm run schemas && vitest run",
 		"lint": "eslint .",
-		"check": "npm run typecheck && npm run lint && vitest run"
+		"check": "npm run typecheck && npm run lint && vitest run",
+		"dev": "npm run schemas && npm run dev -w @lorebat/ui",
+		"build": "npm run schemas && npm run build -w @lorebat/ui"
 	},
 	"dependencies": {
 		"json-schema-faker": "^0.6.4"

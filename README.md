@@ -1,6 +1,6 @@
-# WEdit
+# Lorebat
 
-WEdit (working title, short for World Edit) is a local-first worldbuilding editor. It keeps a world's people, places, events, relationships and articles on one chronological timeline per project and checks them for consistency.
+Lorebat is a local-first worldbuilding editor. It keeps a world's people, places, events, relationships and articles on one chronological timeline per project and checks them for consistency.
 
 It is a personal tool, built first for its author. It has no accounts, onboarding or multi-user features.
 
@@ -19,7 +19,7 @@ This project is currently in the early development phase (0.\*.\*) and breaking 
 
 ## Platform and architecture
 
-- **Browser app on local folders.** WEdit runs in the browser and reads and writes project folders directly through the File System Access API. Chromium-based browsers only.
+- **Browser app on local folders.** Lorebat runs in the browser and reads and writes project folders directly through the File System Access API. Chromium-based browsers only.
 - **TypeScript, WASM-ready.** The engine (calendar, time points, bindings, recurrences, validation) is pure TypeScript with no dependency on the DOM or file system. It runs in a Web Worker and the UI reaches it only through serializable messages, so hot paths can move to WASM where needed. Likely candidates: calendar conversion tables, binding cascades and cycle checks, and recurrence expansion. See the [Engine Boundary design spec](./docs/design/engine-boundary.md).
 - **JSON Schema contract.** Every entity file is validated against JSON Schema (draft 2020-12) in [`schemas/`](./schemas/), which together with the format specification, its [checks](./docs/format/checks.md) and [calendar arithmetic](./docs/format/calendars.md) defines the format.
 
@@ -53,10 +53,17 @@ Requires Node.js 24 or later.
 npm install
 npm run check      # type-check, lint and test
 npm test           # tests only
+npm run dev        # the app, at http://localhost:5173 (Chromium-based browsers)
+npm run build      # a static build in packages/ui/dist
 ```
 
 - `packages/protocol`: types shared across the engine boundary.
-- `packages/engine`: the engine. `src/io/` reads and writes project files: decoding, strict JSON, layout, schema validation, versions and canonical form.
+- `packages/engine`: the engine, run in a Web Worker (`src/worker.ts`, `src/engine.ts`). `src/io/` reads and writes project files: decoding, strict JSON, layout, schema validation, versions and canonical form. `src/model/` holds the project in memory, with history and the link index. `src/wiki/` has the wiki's commands, queries, search and structured panels. `src/links/` is the entity-link grammar, a pure leaf module the UI imports too.
+- `packages/client`: the typed proxy for one engine: requests, subscriptions, notices.
+- `packages/storage-fsa`: the File System Access adapter: opening, autosave, write batches and external-change detection.
+- `packages/ui`: the app shell and the wiki viewport (vanilla TypeScript, CodeMirror for the editor, markdown-it for rendering).
+
+The app is a draft that implements only the wiki. See [Wiki draft status](./docs/design/wiki.md#draft-status).
 - `schemas/` is bundled into the engine by `scripts/bundle-schemas.mjs` before every type-check and test run.
 - Import rules between packages are enforced by `eslint.config.js` and each package's `tsconfig.json`.
 

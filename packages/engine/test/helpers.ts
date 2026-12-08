@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ProjectFile } from "@wedit/protocol";
+import type { ProjectFile } from "@lorebat/protocol";
 
 export const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));
 

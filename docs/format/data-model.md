@@ -1,6 +1,6 @@
 # Data Model: Entities and Objects
 
-This document explains how a WEdit project's data is structured. The JSON Schemas in [`schemas/`](../../schemas/) implement it, and the [Project Format specification](./specification.md) is the normative definition that any client must follow. The [Timeline System design spec](../design/timeline-system.md) gives the behaviour behind each field.
+This document explains how a Lorebat project's data is structured. The JSON Schemas in [`schemas/`](../../schemas/) implement it, and the [Project Format specification](./specification.md) is the normative definition that any client must follow. The [Timeline System design spec](../design/timeline-system.md) gives the behaviour behind each field.
 
 - **Entities** are persistent and identified. Each is one JSON file with a UUID. Entities can be referenced by other entities but never contained by them.
 - **Objects** are embedded values inside entities. They have no UUID and cannot be referenced on their own.
@@ -168,7 +168,7 @@ The central entity. Its presence at a folder's root, carrying the format marker,
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `format` | `"wedit"` | Format marker. `project.json` is a common file name, so this is what identifies a WEdit project. |
+| `format` | `"lorebat"` | Format marker. `project.json` is a common file name, so this is what identifies a Lorebat project. |
 | `name` | string | |
 | `description` | string | |
 | `timeline` | uuid | |

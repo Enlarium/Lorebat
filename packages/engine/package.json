@@ -1,12 +1,14 @@
 {
-	"name": "@wedit/engine",
+	"name": "@lorebat/engine",
 	"private": true,
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./links": "./src/links/index.ts",
+		"./worker": "./src/worker.ts"
 	},
 	"dependencies": {
-		"@wedit/protocol": "*",
+		"@lorebat/protocol": "*",
 		"ajv": "^8.20.0"
 	}
 }

@@ -1,4 +1,4 @@
-# WEdit documentation
+# Lorebat documentation
 
 ## Documents
 
@@ -14,7 +14,7 @@
 | [Decision log](./decisions.md) | Record | Resolved open questions and proposals |
 
 - **`format/`** holds what any client must follow. Where a design document and a format document disagree, the format document wins.
-- **`design/`** holds how WEdit itself works and why.
+- **`design/`** holds how Lorebat itself works and why.
 
 ## Reading order
 

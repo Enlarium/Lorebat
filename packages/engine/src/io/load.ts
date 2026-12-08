@@ -4,13 +4,13 @@
 // the parsed entities, or the fatal problems that stop the project from opening. It does not
 // build indexes or run checks; it only reports what the format itself defines, including the
 // `file.misplaced` findings, which become warnings once checks run.
-import type { FatalProblem, ProjectFile } from "@wedit/protocol";
+import type { FatalProblem, ProjectFile } from "@lorebat/protocol";
 import { decodeUtf8 } from "./decode.js";
 import { JsonError, parseJson, type JsonValue } from "./json.js";
 import { classifyPath, isRootType, ROOT_FILES, type EntityType, type RootType } from "./layout.js";
 import { validateEntity } from "./schema.js";
 import { checkVersion } from "./version.js";
-import type { Version } from "@wedit/protocol";
+import type { Version } from "@lorebat/protocol";
 
 export interface Entity {
 	uuid: string;
@@ -44,7 +44,7 @@ export type LoadResult =
 	| { ok: false; kind: "notAProject"; message: string }
 	| { ok: false; kind: "invalidProject"; problems: FatalProblem[] };
 
-export const FORMAT_MARKER = "wedit";
+export const FORMAT_MARKER = "lorebat";
 
 export function loadProject(files: readonly ProjectFile[]): LoadResult {
 	const byPath = new Map(files.map((f) => [f.path, f]));
@@ -160,9 +160,9 @@ function isVersion(v: unknown): v is Version {
 	return Number.isInteger(r["major"]) && Number.isInteger(r["minor"]) && Number.isInteger(r["patch"]);
 }
 
-/** A folder is a WEdit project iff its project.json is an object with type "project" and the format marker. */
+/** A folder is a Lorebat project iff its project.json is an object with type "project" and the format marker. */
 function checkMarker(file: ProjectFile | undefined): { ok: true } | { ok: false; message: string } {
-	const no = (why: string) => ({ ok: false as const, message: `Not a WEdit project: ${why}.` });
+	const no = (why: string) => ({ ok: false as const, message: `Not a Lorebat project: ${why}.` });
 	if (!file) return no("there is no project.json");
 	const decoded = decodeUtf8(file.bytes);
 	if (!decoded.ok) return no(`project.json ${decoded.message}`);

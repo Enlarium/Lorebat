@@ -37,7 +37,7 @@ The open questions and proposals from the design documents, with their resolutio
 *Dec 7, 2026 · [specification](./format/specification.md#identity), [`project.schema.json`](../schemas/entities/project.schema.json)*
 
 - **Question.** Should `project.json` carry an explicit format name?
-- **Decision.** Yes. `project.json` has a required `"format": "wedit"` right after its header. A reader checks it before reading anything else. A folder without it is "not a WEdit project", which is distinct from an invalid project.
+- **Decision.** Yes. `project.json` has a required `"format": "lorebat"` right after its header. A reader checks it before reading anything else. A folder without it is "not a Lorebat project", which is distinct from an invalid project.
 - **Why.** `project.json` is a common file name (old .NET Core projects used it), so the file name alone can misidentify a folder. A marker lets a client tell "not ours" from "ours but broken", and the second case must never be written to.
 - **Versioning.** The format moves to 0.0.2. Before 1.0.0 no migration is required.
 
@@ -99,7 +99,7 @@ The open questions and proposals from the design documents, with their resolutio
 
 - **Question.** Links are parsed from article bodies, but no syntax was defined, and the fixture linked by name (`[[Valehold]]`). How are body links written?
 - **Decision.** `[[<uuid>]]` or `[[<uuid>|<label>]]`. With no label, the target's current display name is shown. The editor autocompletes names into uuids and shows the uuids folded to names in the source.
-- **Why.** Links by name break on rename and are ambiguous when names repeat, which is what uuids exist to prevent. A label-less form lets renames flow into prose; a label covers inflection ("the Vale"). A standard `[label](wedit:uuid)` link would always store the label, so it would go stale.
+- **Why.** Links by name break on rename and are ambiguous when names repeat, which is what uuids exist to prevent. A label-less form lets renames flow into prose; a label covers inflection ("the Vale"). A standard `[label](lorebat:uuid)` link would always store the label, so it would go stale.
 - **Details.** The uuid is lowercase. The label is plain text up to the next `]]`, on one line. `[[` is literal inside code and when escaped as `\[[`. Malformed links are literal text. Links may point to any entity type, and a link to a missing uuid raises no warning.
 
 ### Markdown dialect

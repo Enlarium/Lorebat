@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FatalProblem } from "@wedit/protocol";
+import type { FatalProblem } from "@lorebat/protocol";
 import { loadProject, type LoadResult } from "../src/io/load.js";
 import { editJson, readFixture, uuid, withFile } from "./helpers.js";
 
@@ -25,7 +25,7 @@ describe("loadProject", () => {
 		expect(loadProject(files).ok).toBe(true);
 	});
 
-	describe("not a WEdit project", () => {
+	describe("not a Lorebat project", () => {
 		it.each([
 			["no project.json", withFile(base, "project.json", undefined)],
 			["no format marker", editJson(base, "project.json", (v) => delete v["format"])],

@@ -1,0 +1,96 @@
+// The app shell: pick a project folder, then show its wiki.
+// Draft: one project at a time; the engine, client and adapter are already per project.
+import "./style.css";
+import { NotAProjectError } from "@lorebat/storage-fsa";
+import { EngineRequestError } from "@lorebat/client";
+import { clear, h } from "./dom.js";
+import { lastFolder, openProject, rememberFolder } from "./project.js";
+import { WikiApp } from "./wiki/app.js";
+
+const root = document.getElementById("app")!;
+
+async function start(dir: FileSystemDirectoryHandle, create?: { name: string }): Promise<void> {
+	if ((await dir.queryPermission({ mode: "readwrite" })) !== "granted" && (await dir.requestPermission({ mode: "readwrite" })) !== "granted") {
+		return showStart("Lorebat needs permission to read and write this folder.");
+	}
+	clear(root, h("p", { class: "loading" }, "Opening…"));
+	let app: WikiApp | null = null;
+	try {
+		const project = await openProject(
+			dir,
+			{
+				onState: (s, d) => app?.setSaveState(s, d),
+				onExternalChange: () => app?.externalChange(),
+			},
+			create,
+		);
+		await rememberFolder(dir);
+		app = new WikiApp(root, project, (reload) => (reload ? void start(dir) : void showStart()));
+		if (project.summary.misplaced.length > 0) console.warn("Misplaced files:", project.summary.misplaced);
+		await app.start();
+	} catch (e) {
+		showStart(describe(e));
+	}
+}
+
+function describe(e: unknown): string {
+	if (e instanceof NotAProjectError) return e.message;
+	if (e instanceof EngineRequestError) {
+		if (e.error.code === "invalidProject") return `This project can't be opened:\n${e.error.message}`;
+		if (e.error.code === "unsupportedVersion") return `This project needs a newer Lorebat:\n${e.error.message}`;
+		return e.error.message;
+	}
+	return e instanceof Error ? e.message : String(e);
+}
+
+async function showStart(error?: string): Promise<void> {
+	location.hash = "";
+	document.title = "Lorebat";
+	if (!("showDirectoryPicker" in window)) {
+		clear(root, h("div", { class: "start" }, h("h1", null, "Lorebat"), h("p", { class: "error" }, "Lorebat needs the File System Access API. Use a Chromium-based browser.")));
+		return;
+	}
+	const last = await lastFolder();
+	clear(
+		root,
+		h(
+			"div",
+			{ class: "start" },
+			h("h1", null, "Lorebat"),
+			h("p", null, "A local-first worldbuilding wiki. Projects are folders of JSON and Markdown files."),
+			error && h("pre", { class: "error" }, error),
+			h(
+				"div",
+				{ class: "start-actions" },
+				h(
+					"button",
+					{
+						type: "button",
+						class: "primary",
+						onclick: async () => {
+							const dir = await window.showDirectoryPicker({ mode: "readwrite", id: "lorebat" }).catch(() => null);
+							if (dir) await start(dir);
+						},
+					},
+					"Open project folder…",
+				),
+				h(
+					"button",
+					{
+						type: "button",
+						onclick: async () => {
+							const name = window.prompt("Name of the new project:", "My world");
+							if (!name?.trim()) return;
+							const dir = await window.showDirectoryPicker({ mode: "readwrite", id: "lorebat" }).catch(() => null);
+							if (dir) await start(dir, { name: name.trim() });
+						},
+					},
+					"New project in a folder…",
+				),
+				last && h("button", { type: "button", onclick: () => void start(last) }, `Reopen “${last.name}”`),
+			),
+		),
+	);
+}
+
+void showStart();

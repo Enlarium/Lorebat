@@ -4,7 +4,7 @@ Dec 7, 2026 · @Xav
 
 ## Overview
 
-This document defines the on-disk format of a WEdit project, precisely enough that any client, not only WEdit, can read, display and edit the same project. It is normative, together with [Checks](./checks.md), which defines when each warning exists, and [Calendars](./calendars.md), which defines calendar arithmetic. The [data model](./data-model.md) explains the entities and why they are shaped as they are, and the [Timeline System design spec](../design/timeline-system.md) gives their behaviour; neither overrides this document.
+This document defines the on-disk format of a Lorebat project, precisely enough that any client, not only Lorebat, can read, display and edit the same project. It is normative, together with [Checks](./checks.md), which defines when each warning exists, and [Calendars](./calendars.md), which defines calendar arithmetic. The [data model](./data-model.md) explains the entities and why they are shaped as they are, and the [Timeline System design spec](../design/timeline-system.md) gives their behaviour; neither overrides this document.
 
 The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be read as in RFC 2119.
 
@@ -19,8 +19,8 @@ The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are
 
 ### Identity
 
-- A project is exactly one folder, its **project folder**. A folder is a project if and only if it contains `project.json` at its root, and that file is a JSON object with `"type": "project"` and `"format": "wedit"`.
-- **Format marker.** `project.json` carries `"format": "wedit"` right after its header. The name `project.json` is common to other tools, so the marker is what identifies a WEdit project. A reader MUST check the marker before reading any other file. A folder without it is **not a WEdit project**, which is distinct from an invalid one: the reader MUST NOT report schema or validity errors for it, and MUST NOT write to it.
+- A project is exactly one folder, its **project folder**. A folder is a project if and only if it contains `project.json` at its root, and that file is a JSON object with `"type": "project"` and `"format": "lorebat"`.
+- **Format marker.** `project.json` carries `"format": "lorebat"` right after its header. The name `project.json` is common to other tools, so the marker is what identifies a Lorebat project. A reader MUST check the marker before reading any other file. A folder without it is **not a Lorebat project**, which is distinct from an invalid one: the reader MUST NOT report schema or validity errors for it, and MUST NOT write to it.
 - Projects have no global registry and no global identity. A project's `project.json` uuid identifies it only for display and diagnostics; clients MUST NOT rely on it being unique across projects.
 
 ### Isolation
@@ -28,7 +28,7 @@ The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are
 - Every reference in a project MUST resolve to an entity in the same project folder. References MUST NOT cross projects.
 - UUIDs MUST be unique within a project. They are not required to be unique across projects: a copied project folder is a separate, valid project that shares every UUID with its source.
 - A client MUST NOT store any part of a project's data outside its project folder. It MUST NOT store client or application data (recent projects, window layout, client preferences that aren't about this project) inside it.
-- A client that holds several projects open at once MUST keep them fully independent: no change, undo step, cache or warning in one may affect another. The [Engine Boundary design spec](../design/engine-boundary.md#multiple-projects) describes how WEdit does this.
+- A client that holds several projects open at once MUST keep them fully independent: no change, undo step, cache or warning in one may affect another. The [Engine Boundary design spec](../design/engine-boundary.md#multiple-projects) describes how Lorebat does this.
 
 ## Layout
 
@@ -235,7 +235,7 @@ Warning files store their check's id in `rule`. The ids are part of the format: 
 Recorded in the [decision log](../decisions.md):
 
 - [Absolute schema `$id`s](../decisions.md#absolute-schema-ids): the form is fixed now; the base URL is chosen at 1.0.0.
-- [A format marker](../decisions.md#a-format-marker): `"format": "wedit"` in `project.json`.
+- [A format marker](../decisions.md#a-format-marker): `"format": "lorebat"` in `project.json`.
 - [Check conditions](../decisions.md#check-conditions): moved into [Checks](./checks.md).
 - [Calendars](../decisions.md#calendars-specification): adopted as a normative part of the format, with the decisions it needed.
 - [Entity link syntax](../decisions.md#entity-link-syntax), [Markdown dialect](../decisions.md#markdown-dialect) and [Article titles](../decisions.md#article-titles): the wiki's part of the format.

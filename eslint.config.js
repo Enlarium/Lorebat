@@ -4,19 +4,33 @@
 // This file covers the rest: which package may import which.
 import tseslint from "typescript-eslint";
 
-/** Allowed @wedit/* imports per package. Every other @wedit/* import is an error. */
+/** Allowed @lorebat/* imports per package. Every other @lorebat/* import is an error. */
 const allowed = {
 	protocol: [],
 	engine: ["protocol"],
 	client: ["protocol"],
 	"storage-fsa": ["protocol"],
-	ui: ["client", "protocol"],
+	ui: ["client", "protocol", "storage-fsa"],
+};
+
+/** Pure leaf modules a package may import from a package it otherwise may not. */
+const leaves = {
+	ui: ["@lorebat/engine/links"],
 };
 
 const packages = Object.keys(allowed);
 
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+/** Matches `@lorebat/<p>` and its subpaths for every forbidden `p`, except the allowed leaves. */
+function forbidden(name) {
+	const banned = packages.filter((p) => p !== name && !allowed[name].includes(p));
+	const except = (leaves[name] ?? []).map((l) => `(?!${escape(l)}$)`).join("");
+	return `^${except}@lorebat/(${banned.map(escape).join("|")})(/.*)?$`;
+}
+
 export default tseslint.config(
-	{ ignores: ["**/dist/**", "**/node_modules/**", "**/*.gen.ts"] },
+	{ ignores: ["**/dist/**", "**/.tsbuild/**", "**/node_modules/**", "**/*.gen.ts", "packages/ui/vite.config.ts"] },
 	...tseslint.configs.recommended,
 	...packages.map((name) => ({
 		files: [`packages/${name}/**/*.ts`],
@@ -26,10 +40,8 @@ export default tseslint.config(
 				{
 					patterns: [
 						{
-							group: packages
-								.filter((p) => p !== name && !allowed[name].includes(p))
-								.map((p) => `@wedit/${p}`),
-							message: `@wedit/${name} may import only: ${allowed[name].map((p) => `@wedit/${p}`).join(", ") || "nothing from @wedit"}.`,
+							regex: forbidden(name),
+							message: `@lorebat/${name} may import only: ${[...allowed[name].map((p) => `@lorebat/${p}`), ...(leaves[name] ?? [])].join(", ") || "nothing from @lorebat"}.`,
 						},
 					],
 				},

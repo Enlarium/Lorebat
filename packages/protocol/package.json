@@ -1,5 +1,5 @@
 {
-	"name": "@wedit/protocol",
+	"name": "@lorebat/protocol",
 	"private": true,
 	"type": "module",
 	"exports": { ".": "./src/index.ts" }
