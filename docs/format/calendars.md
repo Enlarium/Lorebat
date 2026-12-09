@@ -6,7 +6,7 @@ Dec 7, 2026 · @Xav
 
 This document defines calendar arithmetic exactly. It covers how a calendar turns day numbers into dates and back, and how weekdays, time differences, recurrence periods, ages and calendar edits are computed. Two clients that follow it give the same date, weekday and time-difference result for every input.
 
-- **Scope.** The arithmetic behind every `calendar` entity, and every operation that reads one. The stored shape of calendars, the timeline's span and its astronomical cycles is in the [data model](./data-model.md) and [`schemas/`](../../schemas/); the [Project Format specification](./specification.md#validity) says what makes a project fail to open, using the computability rules below.
+- **Scope.** The arithmetic behind every `calendar` entity, and every operation that reads one. The stored shape of calendars, the timeline's span and the bodies calendars follow is in the [data model](./data-model.md) and [`schemas/`](../../schemas/); the [Project Format specification](./specification.md#validity) says what makes a project fail to open, using the computability rules below.
 - **Status.** Normative, part of the Project Format. It binds the calendar kernel, the pure calendar leaf module and every other client. Where the [Timeline System design spec](../design/timeline-system.md) and this document differ on arithmetic, this document wins.
 - **Conformance.** The worked examples at the end are golden vectors. The TypeScript kernel and any WASM version MUST reproduce them exactly.
 - The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be read as in RFC 2119.
@@ -33,17 +33,27 @@ The timeline owns time; calendars only name it. Every stored moment is a day num
 
 ## Astronomical characteristics
 
-Calendars read the lengths they approximate from the timeline's astronomical characteristics. This document uses these fields:
+Calendars read the lengths they approximate from the project's [bodies](../design/astronomy.md). A calendar names up to two of them:
 
 | Field | Meaning |
 | --- | --- |
-| `cycles` | Astronomical cycles, each with a permanent `id` (a UUID, never reused), a display `name`, a `kind`, `solar` or `lunar`; a length in days, greater than 1; and an epoch, the timeline day and fraction of one reference instant, such as a mean new moon or a mean March equinox. The cycle's instants are epoch + j × length for every integer j. |
+| `body` | A body orbiting a star. Its orbital period is the calendar's **year**, Y. |
+| `satellite` | A body orbiting `body`, or, without one, a body orbiting some body that orbits a star. Its synodic period seen from its parent, 1 / \|1 / P<sub>satellite</sub> − 1 / P<sub>parent</sub>\|, is the calendar's **month**, M. |
 
-- **Exact decimals.** Lengths, epochs and phases are exact decimals with at most 9 fractional digits. The format stores only integers, so each is stored in billionths of a day: a cycle's length as `lengthNano` (365.2422 days is `365242200000`), its epoch as a whole `epochDay` plus `epochNano`, 0 ≤ `epochNano` < 10⁹, and a calendar's phase as `phaseNano`. Splitting the epoch keeps every stored number below 2⁵³, so JSON readers parse it exactly.
+A calendar names at least one of them, and may name both.
 
-- A solar cycle is a mean tropical year, such as 365.2422 days. A lunar cycle is a mean synodic month, such as 29.530589 days. A world may have several of each, such as two moons; each calendar names the cycles it follows.
+**Cycles.** From these bodies a calendar follows up to two cycles, each a length in days, greater than 1, and an epoch, the timeline day and fraction of one reference instant. The cycle's instants are epoch + j × length for every integer j.
+
+- **The day.** A day lasts the home world's mean solar day: the timeline's `home`, or 24 hours when it names none or the solar day can't be computed. Periods in seconds become days through it. A home world whose spin or orbit is given in local days (`localDay`) can't set the day it is measured in; it gets the warning `homeDay` and 24-hour days, unless the two agree.
+- **The year.** Its length is the body's sidereal orbital period. Its epoch is the first instant on or after the orbit's `epochDay` at which the body's mean longitude, Ω + ω + M, is 0: with the reference direction at the equinox, the mean March equinox.
+- **The month.** Its length is the satellite's synodic period. Its epoch is the first instant on or after the satellite's orbit's `epochDay` of mean conjunction: the satellite's mean longitude is 180° from its parent's (the satellite stands between its parent and the star), the mean new moon.
+- Mean longitudes are measured in each orbit's own plane, and grow linearly with time, so no orbit needs solving and the result depends only on the given values.
+
+- **Exact decimals.** Lengths, epochs and phases are rounded to exact decimals with 9 fractional digits, and the kernel only sees those. The format stores only integers, so each is held in billionths of a day: a length as `lengthNano` (365.2422 days is `365242200000`), an epoch as a whole `epochDay` plus `epochNano`, 0 ≤ `epochNano` < 10⁹, and a calendar's phase as `phaseNano`. Splitting the epoch keeps every number below 2⁵³. Rounding is done in IEEE double arithmetic, so every client derives the same cycles from the same bodies.
 - **Exact arithmetic.** The kernel works on these values scaled by 10⁹ and computes every floor and ceiling in exact 64-bit or wider integers, never in floating point, so all clients agree.
-- Changing a cycle's length is a calendar edit for every calendar that follows it in mean intercalation (see Editing a calendar).
+- A world may have several moons, each giving its own month; each calendar names the bodies it follows.
+- Changing a body, or the home world, so that a calendar's cycles change is a calendar edit for every calendar that follows them in mean intercalation (see Editing a calendar).
+- **Tropical year.** A calendar year is usually the tropical year, which axial precession makes slightly shorter than the sidereal period. Precession isn't modelled yet, so the year is the sidereal period: give the orbit the tropical year as its period to follow it.
 
 ## Definition and validity
 
@@ -54,7 +64,7 @@ A calendar is a view onto the timeline's day count. Its fields are those of the 
 | `name` | Display name |
 | `kind` | `solar`, `lunar` or `lunisolar` |
 | `intercalation` | `rules`: explicit leap rules. `mean`: structure derived from the lengths of the cycles it follows |
-| `solarCycle`, `lunarCycle` | The ids of the astronomical cycles it follows |
+| `body`, `satellite` | The bodies whose year and month it follows (see Astronomical characteristics) |
 | `align` | Mean intercalation only: `cycles` (default) takes phases from the cycle epochs; `manual` uses `phaseNano` (see Year structure) |
 | `phaseNano` | With `align: manual` only: the phase φ in billionths of a day, 0 ≤ φ < 1, default 0, where mean intercalation starts within a cycle |
 | `epochDay` | The timeline day on which year `epochYear` starts |
@@ -68,15 +78,15 @@ A calendar is a view onto the timeline's day count. Its fields are those of the 
 | `weekdays` | Weekday names, in order; the first one starts the week |
 | `leapRules` | Each rule's `every`, `offset`, target `month` id and `days` added; always empty with `mean` intercalation |
 
-Which cycles, month fields and other fields each kind needs depends on its intercalation:
+Which bodies, month fields and other fields each kind needs depends on its intercalation. A solar calendar names `body` and no `satellite`, a lunar one `satellite` (and may name its parent as `body`), and a lunisolar one both:
 
 | `kind` | `rules` | `mean` |
 | --- | --- | --- |
-| `solar` | Base `length` per month, `leapRules`; `solarCycle` optional, for drift | `solarCycle`, base `length` per month summing to at most ⌊Y⌋, `leapMonth` |
-| `lunar` | Base `length` per month, `leapRules`; `lunarCycle` optional | `lunarCycle`; no `length`; no intercalary or leap months |
-| `lunisolar` | Base `length` per month, `leapRules`; a leap month has base 0 and takes its days from a rule; both cycles optional | Both cycles, Y ≥ M; no `length`; R̄ = ⌊Y / M⌋ regular months that are not leap months, exactly one leap month, no intercalary months |
+| `solar` | Base `length` per month, `leapRules` | Base `length` per month summing to at most ⌊Y⌋, `leapMonth` |
+| `lunar` | Base `length` per month, `leapRules` | No `length`; no intercalary or leap months |
+| `lunisolar` | Base `length` per month, `leapRules`; a leap month has base 0 and takes its days from a rule | Y ≥ M; no `length`; R̄ = ⌊Y / M⌋ regular months that are not leap months, exactly one leap month, no intercalary months |
 
-Y and M are the lengths of the solar and lunar cycles.
+Y and M are the lengths of the calendar's year and month. A rules calendar doesn't read them except to show drift.
 
 **Regular, intercalary and leap months.** A month flagged `intercalary` holds days that belong to the year but to no regular month, such as festival days. Month arithmetic treats its days as part of the regular month it attaches to: the one before it (`attach: previous`, the default, for end-of-period days such as epagomenal days) or the one after it (`attach: next`, for start-of-period days such as a new-year festival). A month flagged `leap` is a regular month that exists only in some years: in a year where it has 0 days it is absent, and month arithmetic skips it there. Every other month is regular in every year. Let R(y) be the number of regular months present in year y, and W the number of weekdays.
 
@@ -84,7 +94,7 @@ A calendar is computable only if all of these hold. A project whose calendars ar
 
 - Month ids and names are unique, a deleted month's id is never reused, and at least one month is regular and not a leap month.
 - Weekday names are unique, W ≥ 1, and 0 ≤ `epochWeekday` < W.
-- Its fields match its kind and intercalation, as in the table above, and every cycle it names exists with that kind.
+- Its fields match its kind and intercalation, as in the table above. Its `body` exists and orbits a star, its `satellite` exists and orbits `body` (or a body that orbits a star), and each gives a cycle: a period that can be computed, more than a day long.
 - With `mean` intercalation and `align: cycles`, `epochDay` qualifies as described under Alignment: it contains an instant t₀ of the governing cycle, and a lunisolar calendar also has the solar instant tₛ it needs. Otherwise φ is undefined.
 - Every leap rule has `every` ≥ 1 and 0 ≤ `offset` < `every`, and its `month` is a month id of this calendar, as is `leapMonth`.
 - `minYear` ≤ `maxYear`.
@@ -124,7 +134,7 @@ A calendar's structure gives `length(m, y)`, the days of month m in year y, and 
 - **Month length.** `length(m, y)` is month m's base `length` plus the `days` of every rule that matches y and targets m. Rules add up, so nested cycles such as Gregorian 4 / 100 / 400 need no special cases.
 - **Year starts.** `yearStart(epochYear) = epochDay`, and `yearStart(y + 1) = yearStart(y) + yearLength(y)` in both directions.
 - **Any kind.** A lunar calendar uses rules for a tabular cycle, such as 12 months alternating 30 and 29 days with one rule per leap year adding a day to the last month. A fixed lunisolar calendar gives its leap month base length 0 and a rule that adds a month's days. Any fixed cyclic placement works the same way: several leap months, each with base length 0 and its own rules, let the extra month fall in different places in different years of the cycle.
-- **Drift.** When a rules calendar names its cycles, a client SHOULD show how far its mean year, and its mean month for lunar kinds, differ from the cycle lengths. Its mean year is the sum of base lengths plus `days / every` summed over its rules.
+- **Drift.** A client SHOULD show how far its mean year, and its mean month for lunar kinds, differ from the lengths of its bodies' year and month. Its mean year is the sum of base lengths plus `days / every` summed over its rules.
 
 The Gregorian calendar, with `"Feb"` of base length 28:
 
@@ -134,7 +144,7 @@ The Gregorian calendar, with `"Feb"` of base length 28:
 | 100 | 0 | Feb | −1 |
 | 400 | 0 | Feb | +1 |
 
-In that calendar, year 2000 has a 29-day February (all three rules match), 1900 has 28 (the first two match), and year −4 has 29 (5 BC, since `−4 mod 4 = 0`). Its mean year is 365.2425 days; against a solar cycle of 365.2422 it drifts 1 day in about 3,333 years.
+In that calendar, year 2000 has a 29-day February (all three rules match), 1900 has 28 (the first two match), and year −4 has 29 (5 BC, since `−4 mod 4 = 0`). Its mean year is 365.2425 days; against a year of 365.2422 days it drifts 1 day in about 3,333 years.
 
 **Mean intercalation.** With Y and M the lengths of the solar and lunar cycles, φ the phase and δ the solar offset (see Alignment below), e the `epochYear` and N the number of months, all in exact arithmetic:
 
@@ -148,9 +158,9 @@ Lunation k, counted from `epochYear`'s first month, starts on `epochDay + ⌊k �
 
 **Alignment.** With `align: cycles`, the default, φ and δ come from the cycle epochs, so every calendar following a cycle agrees on where its instants fall.
 
-- The governing cycle is the lunar one for lunar and lunisolar calendars and the solar one for solar calendars. `epochDay` MUST contain one of its instants, t₀, and φ = t₀ − `epochDay`. Months then start on the day of each mean new moon, or years on the day of each mean solar instant.
+- The governing cycle is the month for lunar and lunisolar calendars and the year for solar calendars. `epochDay` MUST contain one of its instants, t₀, and φ = t₀ − `epochDay`. Months then start on the day of each mean new moon, or years on the day of each mean solar instant.
 - A lunisolar calendar also needs a solar instant tₛ that makes year `epochYear` start at lunation 0: within (t₀ − M, t₀\] for `onOrAfter`, \[t₀ − M / 2, t₀ + M / 2) for `nearest`, or \[t₀, t₀ + M) for `onOrBefore`. Then δ = tₛ − t₀, and year y's mean solar start is tₛ + (y − e) × Y.
-- The editor snaps `epochDay` forward to the first day that qualifies. Changing a cycle's length or epoch re-snaps it in every aligned calendar that follows the cycle.
+- The editor snaps `epochDay` forward to the first day that qualifies. A change to the bodies or home world that moves a cycle re-snaps it in every aligned calendar that follows the cycle.
 
 With `align: manual`, φ is `phaseNano` / 10⁹ and δ = 0, so the mean solar start of `epochYear` is `epochDay` + φ.
 
@@ -266,9 +276,9 @@ A missing instance still uses up its index, so later indexes, and the overrides 
 
 **Start.** `start` is always the first day of a period, P₀, and instance 0 always exists. The editor turns the day the user asks for, d, into `start` by snapping forward: counting periods from the one containing d, `start` becomes Pⱼ for the smallest j whose instance exists and starts on or after d. A monthly recurrence on the 1st, asked to start 2026 Mar 15, gets `start` 2026 Apr 1, and its instance 0 is Apr 1. If no period before the end of the timeline span qualifies, the recurrence is invalid (`recurrence.invalid`).
 
-**Re-snap.** An edit that leaves `start` off a period start, or instance 0 missing, re-snaps in the same command. This covers edits to the recurrence's `start`, `period` or `selector`, edits to its calendar, and changes to a cycle that calendar follows. For a calendar edit, d is the old instance 0's day, mapped as the edit maps days.
+**Re-snap.** An edit that leaves `start` off a period start, or instance 0 missing, re-snaps in the same command. This covers edits to the recurrence's `start`, `period` or `selector`, edits to its calendar, and changes to the bodies that calendar follows. For a calendar edit, d is the old instance 0's day, mapped as the edit maps days.
 
-**Renumbering.** After any change that can move instances (to `start`, `period` or `selector`, to the recurrence's calendar or a cycle it follows, or a re-snap), each override moves to the index whose instance starts on its `expectedDay`. Instance days never decrease with k, so the index is found by binary search. Moving `start` earlier raises indexes and moving it later lowers them, so no index is ever negative: moving the recurrence above to start 2026 Jan 1 moves Apr 1's override from index 0 to 3. An override with no matching instance is **detached**: it moves out of `overrides` into the recurrence's `detached` list, keeping its status, `expectedDay` and content, and holds no index. Renumbering also reattaches a detached override whose `expectedDay` is again the start of an instance that has no override, so an edit that is later reversed by hand restores it. The renumbering is part of the same command and undo step.
+**Renumbering.** After any change that can move instances (to `start`, `period` or `selector`, to the recurrence's calendar or the bodies it follows, or a re-snap), each override moves to the index whose instance starts on its `expectedDay`. Instance days never decrease with k, so the index is found by binary search. Moving `start` earlier raises indexes and moving it later lowers them, so no index is ever negative: moving the recurrence above to start 2026 Jan 1 moves Apr 1's override from index 0 to 3. An override with no matching instance is **detached**: it moves out of `overrides` into the recurrence's `detached` list, keeping its status, `expectedDay` and content, and holds no index. Renumbering also reattaches a detached override whose `expectedDay` is again the start of an instance that has no override, so an edit that is later reversed by hand restores it. The renumbering is part of the same command and undo step.
 
 **Detached overrides.** They are never applied to an instance, and they raise the dismissable [`recurrence.overrideDetached`](./checks.md#recurrenceoverridedetached) while any remain. The user reattaches one to a chosen instance, which sets its `expectedDay` to that instance's start, or deletes it. A detached `materialized` override keeps its event, which stays on the timeline as an ordinary event; its `recurrence` link loses its `index` until the override is reattached. Deleting a detached `materialized` override keeps the event and removes its `recurrence` link.
 
@@ -319,7 +329,7 @@ The abbreviations and words are UI strings, which a client MAY localise. The num
 
 ## Editing a calendar
 
-A calendar edit is one `calendar.edit` command and one undo step. The user chooses keep moments or keep labels as part of the edit. Changing a calendar's `epochDay`, `epochYear`, `kind`, `intercalation`, `align`, `phaseNano` or the cycles it follows is an edit too, and so is changing a cycle's length or epoch, once for each calendar that follows it in mean intercalation.
+A calendar edit is one `calendar.edit` command and one undo step. The user chooses keep moments or keep labels as part of the edit. Changing a calendar's `epochDay`, `epochYear`, `kind`, `intercalation`, `align`, `phaseNano`, `body` or `satellite` is an edit too, and so is a change to the bodies or the home world that changes the length or epoch of a cycle, once for each calendar that follows it in mean intercalation. Such a change is still one command (`body.create`, `body.edit`, `body.setParent`, `body.delete` or `timeline.setHome`), which takes the same mode: keep labels keeps the dates of the first such calendar in the timeline's `calendars` order, and the other calendars are mapped as below. Without a mode the engine refuses it with `needsMode`, so the client can ask. A body a calendar follows can't be deleted, and a change that leaves a calendar without its year or month is refused.
 
 **Keep moments.** No stored day number changes, so some days show new dates. Bindings and recurrences re-evaluate under the new calendar. That can raise `binding.rangeViolated`, `binding.invalidated` or `recurrence.overrideOrphaned`.
 
@@ -348,7 +358,7 @@ A calendar's range limits only its own display and input, so shrinking it never 
 
 ## Worked examples
 
-These values were computed by a reference implementation of this document, and its Gregorian conversion and weekdays were checked against an independent date library over 20,000 random days. They seed the calendar kernel's golden-vector suite. Months, cycles and calendars are written by name throughout; their ids are arbitrary UUIDs. All test calendars share one timeline, whose span is days −719162 to 2932896 (the Gregorian reference calendar's years 1 to 9999), and two cycles: Sun, solar, length 365.2422 days, epoch 11036.3160 (the mean March equinox of 2000 Mar 20), and Moon, lunar, length 29.530589 days, epoch 10962.7597 (the mean new moon of 2000 Jan 6).
+These values were computed by a reference implementation of this document, and its Gregorian conversion and weekdays were checked against an independent date library over 20,000 random days. They seed the calendar kernel's golden-vector suite. Months, bodies and calendars are written by name throughout; their ids are arbitrary UUIDs. All test calendars share one timeline, whose span is days −719162 to 2932896 (the Gregorian reference calendar's years 1 to 9999), and its bodies: the Sun; Earth, the home world, with a solar day of 24 hours and an orbital period of 365.2422 days, its mean longitude 0 at day 11036.3160 (the mean March equinox of 2000 Mar 20); and the Moon, whose synodic period is 29.530589 days, a mean new moon at day 10962.7597 (2000 Jan 6). The year follows Earth, the month the Moon. The orbits' exact given values are in `packages/engine/test/golden/calendar/timeline.json`.
 
 **Gregorian reference calendar.** `epochYear` 1970, `epochDay` 0 and `epochWeekday` 3 (Thursday, with weeks starting Monday), range 1 to 9999, and the leap rules under Year structure. Solar kind, rules intercalation, era numbering with BC and AD. Its day numbers are Unix days.
 

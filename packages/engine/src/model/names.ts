@@ -3,7 +3,7 @@ import type { EntityTypeName, LinkTarget, PageRef, PageType, SubjectType, Uuid }
 import type { Entity } from "../io/load.js";
 import type { Store } from "./store.js";
 
-export const SUBJECT_TYPES: readonly SubjectType[] = ["person", "place", "event", "organization", "state", "language"];
+export const SUBJECT_TYPES: readonly SubjectType[] = ["person", "place", "event", "organization", "state", "language", "body"];
 export const PAGE_TYPES: readonly PageType[] = [...SUBJECT_TYPES, "article"];
 
 export function isSubjectType(type: string): type is SubjectType {

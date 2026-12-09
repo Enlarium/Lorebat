@@ -1,11 +1,11 @@
-// The app shell: pick a project folder, then show its wiki.
+// The start screen: pick a project folder, then show it in the app shell.
 // Draft: one project at a time; the engine, client and adapter are already per project.
 import "./style.css";
 import { NotAProjectError } from "@lorebat/storage-fsa";
 import { EngineRequestError } from "@lorebat/client";
 import { clear, h } from "./dom.js";
 import { lastFolder, openProject, rememberFolder } from "./project.js";
-import { WikiApp } from "./wiki/app.js";
+import { App } from "./shell.js";
 
 const root = document.getElementById("app")!;
 
@@ -14,7 +14,7 @@ async function start(dir: FileSystemDirectoryHandle, create?: { name: string }):
 		return showStart("Lorebat needs permission to read and write this folder.");
 	}
 	clear(root, h("p", { class: "loading" }, "Opening…"));
-	let app: WikiApp | null = null;
+	let app: App | null = null;
 	try {
 		const project = await openProject(
 			dir,
@@ -25,7 +25,7 @@ async function start(dir: FileSystemDirectoryHandle, create?: { name: string }):
 			create,
 		);
 		await rememberFolder(dir);
-		app = new WikiApp(root, project, (reload) => (reload ? void start(dir) : void showStart()));
+		app = new App(root, project, (reload) => (reload ? void start(dir) : void showStart()));
 		if (project.summary.misplaced.length > 0) console.warn("Misplaced files:", project.summary.misplaced);
 		await app.start();
 	} catch (e) {
@@ -57,7 +57,7 @@ async function showStart(error?: string): Promise<void> {
 			"div",
 			{ class: "start" },
 			h("h1", null, "Lorebat"),
-			h("p", null, "A local-first worldbuilding wiki. Projects are folders of JSON and Markdown files."),
+			h("p", null, "A worldbuilding wiki"),
 			error && h("pre", { class: "error" }, error),
 			h(
 				"div",

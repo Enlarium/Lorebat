@@ -27,6 +27,7 @@ This document explains how a Lorebat project's data is structured. The JSON Sche
   organizations/<uuid>.json
   states/<uuid>.json
   languages/<uuid>.json
+  bodies/<uuid>.json
 ```
 
 - The five **root entities** (project, timeline, wiki, settings and view) sit at the root under fixed names. Each exists exactly once *per project*; none is global to the editor, which can have many projects open at once. Every other entity lives in its type's subfolder as `<uuid>.json`.
@@ -47,12 +48,12 @@ Every entity file starts with the same three fields:
 }
 ```
 
-- `type` is one of: `project`, `timeline`, `wiki`, `settings`, `view`, `calendar`, `event`, `person`, `relationship`, `place`, `article`, `recurrence`, `binding`, `warning`, `filter`, `organization`, `state`, `language`.
+- `type` is one of: `project`, `timeline`, `wiki`, `settings`, `view`, `calendar`, `event`, `person`, `relationship`, `place`, `article`, `recurrence`, `binding`, `warning`, `filter`, `organization`, `state`, `language`, `body`.
 - `version` is the schema version this file was written against. Migrations run per file, so a project can hold files at mixed versions while it is being upgraded.
 
 ### Named entities
 
-Person, place, event, organization, state and language also have:
+Person, place, event, organization, state, language and body also have:
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -160,6 +161,15 @@ A tree with one key per node:
 - **Operators:** `and` and `or` take arrays; `not` takes a single expression.
 - **Leaves:** `participant`, `place` (includes descendants), `category`, `tag`, or `filter` (a saved filter's uuid).
 
+### Quantity and Decimal
+
+```json
+{ "m": 1989, "e": 27, "unit": "kg" }
+{ "m": 167, "e": -4 }
+```
+
+Exact decimals m × 10^e, read back as typed. A Quantity has a unit from its dimension's list; a Decimal has none. The units, their SI factors and the ranges are in the [specification](./specification.md#quantities).
+
 ## Entities
 
 ### Project (root, `project.json`)
@@ -178,15 +188,13 @@ The central entity. Its presence at a folder's root, carrying the format marker,
 
 ### Timeline (root, `timeline.json`)
 
-Model data only: the project's calendars, the span of its exact days, and the astronomical cycles calendars follow. No calendar is primary; see [Calendars](./calendars.md#timeline-and-calendars).
+Model data only: the project's calendars, the span of its exact days, and the home world whose solar day is the day. No calendar is primary; see [Calendars](./calendars.md#timeline-and-calendars).
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `calendars` | uuid[] | Every calendar of the project, for display, input and arithmetic. |
 | `span` | `{ minDay, maxDay }` | The exact days. Earlier is indeterminate past, later indeterminate future. Both between −2³¹ + 1 and 2³¹ − 2. |
-| `cycles` | Cycle[] | Solar years and lunar months that mean calendars follow and rules calendars measure drift against. |
-
-A Cycle is `{ id, name, kind, lengthNano, epochDay, epochNano }`. `id` is a permanent UUID, so renaming a cycle never breaks the calendars that follow it. `kind` is `solar` or `lunar`. The length and the epoch's fraction of a day are stored in billionths of a day, since the format stores only integers: 365.2422 days is `lengthNano: 365242200000`.
+| `home` | uuid? | The home world: the body whose days the timeline counts. Not a system. Its mean solar day is how long a day lasts in physical time; absent, a day lasts 24 hours. The day stays the unit of every span and comparison; its length turns the bodies' periods into the days calendars follow ([Calendars](./calendars.md#astronomical-characteristics)). |
 
 ### Settings (root, `settings.json`)
 
@@ -230,8 +238,9 @@ A project can have several calendars. Each is a view onto the same day count: `e
 | --- | --- | --- |
 | `name` | string | |
 | `kind` | `solar` \| `lunar` \| `lunisolar` | |
-| `intercalation` | `rules` \| `mean` | Explicit leap rules, or structure derived from the cycles. |
-| `solarCycle`, `lunarCycle` | uuid? | Cycle ids from the timeline. |
+| `intercalation` | `rules` \| `mean` | Explicit leap rules, or structure derived from its year and month. |
+| `body` | uuid? | A body orbiting a star, whose orbital period is the year. Solar and lunisolar calendars need one. |
+| `satellite` | uuid? | A body orbiting `body` (or a body that orbits a star), whose synodic period is the month. Lunar and lunisolar calendars need one; solar ones have none. |
 | `align` | `cycles` \| `manual`? | Mean only. Default `cycles`. |
 | `phaseNano` | int? | With `align: manual` only; 0 to 10⁹ − 1. Default 0. |
 | `epochDay` | int | |
@@ -311,7 +320,7 @@ An article either has a subject or stands for a generic entity, such as an objec
 | --- | --- | --- |
 | `title` | string? | Generic articles only, where it is required. An article with a subject shows its subject's `name`. |
 | `aliases` | string[]? | Generic articles only. Alternative titles, used in search. |
-| `subject` | uuid? | One person, place, event, organization, state or language. |
+| `subject` | uuid? | One person, place, event, organization, state, language or body. |
 
 - The body is a sibling file, `articles/<uuid>.md`, so diffs stay clean. It is [GitHub Flavored Markdown without raw HTML](./specification.md#markdown-dialect).
 - Links to other entities are written as `[[<uuid>]]` or `[[<uuid>|<label>]]` ([entity links](./specification.md#entity-links)). They are parsed from the body and not stored.
@@ -365,6 +374,39 @@ A warning's identity is `rule` plus `subjects`, so re-evaluation finds and updat
 | --- | --- |
 | `name` | string |
 | `expr` | FilterExpr |
+
+### Body
+
+Named entity. An astronomical body, or a **system**: the barycentre at the root of one tree of bodies. A body stores only what the user gave; everything else (periods, distances, day lengths, temperatures) is derived for display ([Astronomy](../design/astronomy.md)). A body's satellites are derived from the `parent` of the others, never stored.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `kind` | `system` \| `star` \| `planet` \| `moon` \| `minor` | Only display and defaults depend on it, except for `system`. |
+| `parent` | uuid \| null | Null for a system, which has none of the fields below; required for every other kind. |
+| `mass`, `radius` | Quantity? | Absent mass: a satellite too small to pull on its parent. |
+| `luminosity`, `temperature` | Quantity? | Stars. A star has at most two of `radius`, `luminosity` and `temperature` (effective temperature): any two fix the third. |
+| `albedo` | Decimal? | Bond albedo, 0 to 1. |
+| `orbit` | Orbit? | Absent: the body sits at its parent's centre, as the dominant star of a system does. |
+| `spin` | Spin? | Rotation. |
+| `composition` | Composition? | Stars. |
+| `age`, `activityCycle` | Quantity? | Stars: a time. |
+| `luminosityVariance` | Decimal? | Stars: half the luminosity's peak-to-peak variation over the cycle, as a fraction. |
+| `magneticField`, `uvLuminosity`, `xrayLuminosity`, `massLossRate` | Quantity? | Stars: the mean surface field, ultraviolet (10 to 400 nm) and X-ray luminosities, and the wind's mass-loss rate. Absent: modelled. |
+| `coreMassFraction` | Decimal? | Mass fraction of a rocky body's iron core, 0 to 1. Not with `radius`. |
+| `surfaceTemperature` | Quantity? | Mean surface temperature. Not with `greenhouse`. |
+| `greenhouse` | Decimal? | Greenhouse factor: surface temperature ÷ equilibrium temperature. |
+| `atmosphere` | Atmosphere? | |
+| `appearance` | string? | What the body looks like, in words. |
+
+An **Orbit** has exactly one of `semiMajorAxis` (a length) and `period` (a time, the sidereal period), at most one of `eccentricity` (a Decimal, 0 to below 1; neither means circular) and `angularMomentum` (the body's orbital angular momentum), and optionally `inclination`, `ascendingNode`, `periapsisArgument` and `meanAnomaly` (Decimals, degrees), with the `epochDay` the mean anomaly holds on.
+
+A **Spin** has exactly one of `period` (the sidereal rotation period), `solarDay` (the mean solar day) and `angularMomentum`, and optionally `retrograde`, `axialTilt` (degrees), `tiltDirection` (degrees, the true anomaly at the northern summer solstice, 0 when absent), `primeMeridian` (degrees, the prime meridian's angle east of the equinox at the orbit's epoch day, or day 0 without one; 0 when absent) and `inertiaFactor` (k = I / m r², 0.4 when absent).
+
+A **Composition** has at most two of `metallicity` ([Fe/H], dex), `hydrogen`, `helium` and `metals` (the mass fractions X, Y and Z, Decimals from 0 to 1); the others are derived.
+
+An **Atmosphere** has a `pressure` (the surface pressure) and optionally `gases`: a list of `{ gas, fraction, molarMass? }`, where `fraction` is the share by volume (0 to 1) and `gas` is one of `N2`, `O2`, `Ar`, `CO2`, `H2O`, `CH4`, `H2`, `He`, `Ne`, `Kr`, `Xe`, `CO`, `SO2`, `NH3`, `O3`, `N2O`, `H2S` and `NO2`, or any other name with its `molarMass` (g/mol).
+
+Of each pair, the user chooses which to give; the other is derived. The parent graph has no loops (`body.cycle`). A project may hold several systems; the current editor shows one at a time.
 
 ### Organization, State, Language (reserved)
 

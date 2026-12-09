@@ -27,7 +27,8 @@
 				"filter",
 				"organization",
 				"state",
-				"language"
+				"language",
+				"body"
 			]
 		},
 		"version": {

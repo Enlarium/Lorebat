@@ -1,0 +1,208 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "objects/quantity.schema.json",
+	"title": "Quantity",
+	"description": "An exact decimal m × 10^e in a unit, read back exactly as typed. The unit fixes the dimension and how the value is shown; the SI factor of each unit is in docs/format/specification.md#quantities. Use one of the $defs, which each allow the units of one dimension.",
+	"$defs": {
+		"value": {
+			"type": "object",
+			"properties": {
+				"m": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991,
+					"description": "Mantissa. Physical quantities are positive."
+				},
+				"e": {
+					"type": "integer",
+					"minimum": -60,
+					"maximum": 60,
+					"description": "Power of ten."
+				},
+				"unit": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"m",
+				"e",
+				"unit"
+			],
+			"additionalProperties": false
+		},
+		"mass": {
+			"allOf": [
+				{
+					"$ref": "#/$defs/value"
+				}
+			],
+			"properties": {
+				"unit": {
+					"enum": [
+						"kg",
+						"earthMass",
+						"jupiterMass",
+						"solarMass"
+					]
+				}
+			}
+		},
+		"length": {
+			"allOf": [
+				{
+					"$ref": "#/$defs/value"
+				}
+			],
+			"properties": {
+				"unit": {
+					"enum": [
+						"m",
+						"km",
+						"earthRadius",
+						"jupiterRadius",
+						"solarRadius",
+						"au"
+					]
+				}
+			}
+		},
+		"time": {
+			"allOf": [
+				{
+					"$ref": "#/$defs/value"
+				}
+			],
+			"properties": {
+				"unit": {
+					"enum": [
+						"s",
+						"h",
+						"earthDay",
+						"localDay",
+						"julianYear",
+						"megayear",
+						"gigayear"
+					]
+				}
+			}
+		},
+		"angularMomentum": {
+			"allOf": [
+				{
+					"$ref": "#/$defs/value"
+				}
+			],
+			"properties": {
+				"unit": {
+					"enum": [
+						"kgm2s"
+					]
+				}
+			}
+		},
+		"luminosity": {
+			"allOf": [
+				{
+					"$ref": "#/$defs/value"
+				}
+			],
+			"properties": {
+				"unit": {
+					"enum": [
+						"W",
+						"solarLuminosity"
+					]
+				}
+			}
+		},
+		"temperature": {
+			"description": "Kelvin, positive like every quantity, or degrees Celsius, whose mantissa may be zero or negative; above absolute zero either way.",
+			"type": "object",
+			"properties": {
+				"m": {
+					"type": "integer",
+					"minimum": -9007199254740991,
+					"maximum": 9007199254740991
+				},
+				"e": {
+					"type": "integer",
+					"minimum": -60,
+					"maximum": 60
+				},
+				"unit": {
+					"enum": [
+						"K",
+						"celsius"
+					]
+				}
+			},
+			"required": [
+				"m",
+				"e",
+				"unit"
+			],
+			"additionalProperties": false,
+			"if": {
+				"properties": {
+					"unit": {
+						"const": "K"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"m": {
+						"minimum": 1
+					}
+				}
+			}
+		},
+		"pressure": {
+			"allOf": [
+				{
+					"$ref": "#/$defs/value"
+				}
+			],
+			"properties": {
+				"unit": {
+					"enum": [
+						"Pa",
+						"kPa",
+						"bar",
+						"atm"
+					]
+				}
+			}
+		},
+		"magneticField": {
+			"allOf": [
+				{
+					"$ref": "#/$defs/value"
+				}
+			],
+			"properties": {
+				"unit": {
+					"enum": [
+						"gauss",
+						"tesla"
+					]
+				}
+			}
+		},
+		"massRate": {
+			"allOf": [
+				{
+					"$ref": "#/$defs/value"
+				}
+			],
+			"properties": {
+				"unit": {
+					"enum": [
+						"kgPerS",
+						"solarMassPerYear"
+					]
+				}
+			}
+		}
+	}
+}

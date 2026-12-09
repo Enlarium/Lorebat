@@ -10,6 +10,13 @@ import { encodeUtf8 } from "./io/decode.js";
 import { newProjectEntities } from "./io/create.js";
 import { Store, InvalidChange, type CommitSummary } from "./model/store.js";
 import { ArgsError, wikiCommands, type Outcome } from "./wiki/commands.js";
+import { timelineCommands } from "./timeline/commands.js";
+import { bodyCommands } from "./bodies/commands.js";
+import { astronomyDistance, astronomyEclipses, astronomyInfo, astronomyPositions, astronomySky } from "./queries/astronomy.js";
+import { calendarCompiled, calendarPreview, calendarTicks } from "./queries/calendar.js";
+
+const COMMANDS = { ...wikiCommands, ...timelineCommands, ...bodyCommands };
+import { timelineInfo, timelineWindow } from "./queries/timeline.js";
 import { articleBacklinks, articlePage, listPages, resolveLinks, search, wikiInfo } from "./wiki/queries.js";
 
 type Post = (message: EngineMessage, transfer?: Transferable[]) => void;
@@ -216,7 +223,7 @@ export class Engine {
 			if (!summary) return { status: "rejected", reason: "nothingToDo", explanation: `Nothing to ${name.slice(8)}.`, subjects: [] };
 			return this.committed(summary);
 		}
-		const handler = (wikiCommands as Record<string, (ctx: unknown, args: unknown) => Outcome>)[name];
+		const handler = (COMMANDS as Record<string, (ctx: unknown, args: unknown) => Outcome>)[name];
 		if (!handler) fail("invalidArgs", `unknown command ${name}`);
 
 		let confirmed: PromptKind[] = [];
@@ -293,6 +300,26 @@ export class Engine {
 				return search(store, args as Queries["search"]["args"]);
 			case "links.resolve":
 				return resolveLinks(store, (args["ids"] as Uuid[] | undefined) ?? []);
+			case "timeline.info":
+				return timelineInfo(store);
+			case "timeline.window":
+				return timelineWindow(store, args);
+			case "calendar.ticks":
+				return calendarTicks(store, args);
+			case "calendar.compiled":
+				return calendarCompiled(store, args);
+			case "calendar.preview":
+				return calendarPreview(store, args);
+			case "astronomy.info":
+				return astronomyInfo(store);
+			case "astronomy.positions":
+				return astronomyPositions(store, args);
+			case "astronomy.distance":
+				return astronomyDistance(store, args);
+			case "astronomy.sky":
+				return astronomySky(store, args);
+			case "astronomy.eclipses":
+				return astronomyEclipses(store, args);
 			case "entity.get":
 				return ((args["ids"] as Uuid[] | undefined) ?? []).map((id) => store.get(id) ?? null);
 			default:

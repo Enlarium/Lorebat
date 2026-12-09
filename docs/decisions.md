@@ -212,3 +212,98 @@ The open questions and proposals from the design documents, with their resolutio
 - **Question.** Should `project.open` stream files rather than send them in one message?
 - **Decision.** Yes. Opening is `project.open.begin`, then `project.open.files` chunks of about 8 MB, then `project.open.end`. Files cross as `{ path, bytes }` with transferred `Uint8Array`s, in both directions, and the engine decodes them itself.
 - **Why.** One message would hold the whole project as strings on both threads at once. Transferred bytes are never copied. Decoding in the engine with a fatal decoder is also the only way it can enforce the format's UTF-8 and BOM rules.
+
+## Timeline display
+
+### First read-only timeline
+
+*Dec 8, 2026 · [timeline display](./design/timeline-system.md#timeline-display), [engine boundary](./design/engine-boundary.md#catalog)*
+
+- **Question.** Where the spec leaves the read-only timeline open, what does the first implementation do?
+- **Decision.**
+  - **Participants.** A birth's or death's `subject` counts as a participant for filters, as relationship participants do for the events that bound them.
+  - **What clusters.** Only point-like items cluster: both ends are real days and the item spans fewer than `resolution` days. Longer spans and indeterminate items are never clustered.
+  - **Expanded ranges.** An item belongs to an expanded range if it intersects it, and a chain of nearby markers breaks across one.
+  - **Header counts.** A strand header counts the matching events of the whole timeline, not only the window, so it stays still while scrolling.
+  - **Saved filters.** A missing saved filter matches nothing, like one caught in a loop. Categories and tags match exactly.
+  - **Invalid events.** An event whose start is after its end is drawn from its earliest to its latest day; the warning belongs to the checks.
+  - **Displayed calendar.** It is UI state, not stored, and defaults to the timeline's first calendar.
+  - **Year ticks.** Year ticks align on the displayed year number, and the first year of every era always has a tick.
+  - **Recurrences.** `timeline.window` doesn't expand recurrence rules yet, since that needs the time-difference kernel. Materialized instances show as ordinary events.
+  - **New queries.** `timeline.info` gives the UI the strands from `view.json` with readable labels, each calendar's nominal lengths and compile key, the cursors and the events' extent.
+- **Why.** Each choice keeps the query stateless and the display stable, and none of them changes the format.
+
+### First timeline editing
+
+*Dec 8, 2026 · [timeline display](./design/timeline-system.md#timeline-display), [calendars](./format/calendars.md#editing-a-calendar), [engine boundary](./design/engine-boundary.md#intent-not-patches)*
+
+- **Question.** How does editing enter the app, and what do the first calendar and event editors cover?
+- **Decision.**
+  - **Editing frame.** The shell has an Editor Sidebar on the left listing the active viewport's editors, and the editor chosen opens in a panel on the right, beside the viewport. A View Mode toggle hides both (and the wiki's page actions); it is a UI preference kept in the browser, not project data. The timeline offers Event and Calendars; the wiki offers none yet.
+  - **Calendar editor.** Creates, duplicates, edits and deletes calendars with `rules` intercalation, every field included. Mean intercalation, cycles and the timeline span stay read-only for now. The draft is checked live with a new query, `calendar.preview`, and saved with one `calendar.edit`, the user choosing keep labels or keep moments in the save dialog.
+  - **New commands.** `calendar.create` (a simple default, or a copy of another calendar with fresh month ids, added last to the timeline), `calendar.delete` (refused for the last calendar and for one a recurrence or binding uses), `event.create`, `event.setName`, `event.setDetails`, beside the planned `calendar.edit`, `event.setStart`, `event.setEnd` and `event.delete`.
+  - **Keep labels without the recurrence kernel.** Recurrence starts, ends and override days are mapped like any stored day, but not re-snapped; re-snapping waits for the recurrence kernel.
+  - **Deleting an event.** Bounds it gives relationships are cleared, era boundaries naming it are removed (a calendar left with none shows astronomical years), bindings on it are deleted, and its article becomes a generic article under the event's name, after one `clearBounds` confirmation. A materialized recurrence instance can't be deleted yet.
+  - **Date entry.** Dates are entered as shown in the timeline's calendar: era, year, month and day, checked by the calendar leaf's `inputDate` (golden vectors under `input`). All four time-point states can be entered; approximate (midpoint ± radius) entry waits for the time-difference kernel. Each field of an existing event commits on its own; a new event is created in one command.
+- **Why.** The editing frame leaves the timeline visible while editing, so a calendar or date change shows in place. Limiting the calendar editor to rule-based calendars keeps the first version to what the kernel's keep-labels mapping fully handles.
+
+### App frame
+
+*Dec 8, 2026 · `layout.png`*
+
+- **Question.** How is the app window laid out around the viewports?
+- **Decision.**
+  - **Top bar.** The app icon, the project name, back and forward (browser history), one search box for the whole project (Ctrl+K; wiki pages for now, results at `#/search/…`) and a View/Edit switch.
+  - **Menu bar.** A File menu (save, undo, redo, close project), then one tab per viewport: Wiki, Timeline, and Languages and Maps, shown disabled until they exist.
+  - **Workspace.** Three columns: Editors, Display (the active viewport, with its own controls in a slim bar above it) and Open Editor. The Open Editor shows only while an editor is open; its × closes it, and its left edge drags to share the width with the Display (the width is kept in the browser; a double-click resets it). View Mode hides the two editor columns.
+  - **Wiki page actions.** Edit, Rename, Aliases, Attach subject, Wiki role and Delete sit in a compact bar under the page's type tag, above the title.
+  - **Status bar.** The save state and the undo/redo hint.
+  - **Scrolling.** The frame fills the window, and each column scrolls on its own.
+- **Why.** Fixed places for navigation, editing and status mean switching viewports moves nothing but the content, and room is already kept for the viewports to come.
+
+### Timeline and astronomical editors
+
+*Dec 8, 2026 · [calendars](./format/calendars.md#astronomical-characteristics), [data model](./format/data-model.md#timeline-root-timelinejson), [astronomy](./design/astronomy.md)*
+
+- **Question.** Where are the timeline's span, its cycles and the length of a day set?
+- **Decision.**
+  - **Editors.** The timeline lists Astronomical, Timeline, Calendars and Event, in that order. Astronomical sets the day length and the cycles; Timeline sets the span. This lifts the read-only span and cycles of [First timeline editing](#first-timeline-editing).
+  - **Day length.** The timeline gains an optional `dayLengthMs`, the length of a day in physical time, 24 hours when absent. It is informational: the day stays the unit of all arithmetic. It lets the astronomical view relate bodies to the timeline. Format 0.0.5 adds it, and still reads 0.0.4 files, which are valid 0.0.5 files.
+  - **New commands.** `timeline.setSpan` (asks `shrinkRange` when dates fall outside, and clamps the cursors), `timeline.setDayLength`, `timeline.createCycle`, `timeline.editCycle` and `timeline.deleteCycle` (refused while a calendar follows the cycle). A cycle's kind can't change.
+  - **Cycle edits.** Aligned mean calendars following the cycle are re-snapped forward onto it. Keep labels keeps the dates of the first mean calendar following it, in the timeline's order.
+  - **Entry.** The span and cycle epochs are entered as dates in the shown calendar, within its range. Lengths are exact decimals of a day, up to 9 digits; the day length is in hours.
+  - **Astronomy viewport.** Specified, not built: bodies store what the user gives, derived values are display-only, and a computed length reaches the timeline only when the user applies it. Built since: see [Bodies and systems](#bodies-and-systems).
+- **Why.** Each value already had a place in the format but no way to set it except by hand. Keeping physical bodies out of calendar arithmetic keeps calendars exact while still letting a world's sky drive them.
+
+## Astronomy
+
+### Bodies and systems
+
+*Dec 8, 2026 · [astronomy](./design/astronomy.md), [data model](./format/data-model.md#body), [specification](./format/specification.md#quantities), [checks](./format/checks.md#bodycycle)*
+
+- **Question.** How are a world's sky and its solar system stored, and what does the Astronomy tab edit?
+- **Decision.** One entity type, `body`, in `bodies/`. The format moves to 0.0.6, and still reads 0.0.4 and 0.0.5 files, which are valid 0.0.6 files.
+  - **The system is a body.** `kind: "system"` is the root of each tree: a barycentre with no mass of its own, whose mass is the total of its bodies. Dominant bodies sit at its centre (no orbit) or orbit it; small satellites need no mass. Several systems are allowed; the tab shows one at a time.
+  - **Children are derived** from `parent`, never stored, so they can't drift.
+  - **The user picks per pair.** Each pair of equivalent values stores only the one given: semi-major axis or period, eccentricity or orbital angular momentum, rotation period or spin angular momentum. The other is derived.
+  - **Quantities** are `{ m, e, unit }`: an integer mantissa, a power of ten and a unit, exact and read back as typed. The unit factors are part of the format.
+  - **The timeline** gains `home`, the home world, and each cycle an optional `body`. Both are informational.
+  - **New rule:** `body.cycle` (undismissable). Physical warnings (Hill radius, Roche limit, crossing orbits, mismatched cycles) are shown, never stored.
+  - **New commands:** `body.create`, `body.edit`, `body.setParent`, `body.delete` (asks the new `deleteSubtree`) and `timeline.setHome`; new queries `astronomy.info`, `astronomy.positions` and `astronomy.distance`.
+- **Why.** A system that is itself a body leaves room for binary stars and for several systems without another entity type. Storing only what was given, in the user's own form, keeps the files exact and diffable while letting the physics improve without migrations.
+- **Still open.** Mutual orbits around a barycentre, a shared cursor command, generated sky events, fixed skies and precession, under [Open questions](./design/astronomy.md#open-questions).
+
+### Calendars follow bodies
+
+*Dec 9, 2026 · [calendars](./format/calendars.md#astronomical-characteristics), [astronomy](./design/astronomy.md#tie-to-the-timeline), [data model](./format/data-model.md#timeline-root-timelinejson)*
+
+- **Question.** Should the timeline keep its own copy of the year, the month and the day, or take them from the bodies?
+- **Decision.** From the bodies. The format moves to 0.0.7 and reads no earlier file.
+  - **Calendars name bodies.** The timeline's `cycles` and a calendar's `solarCycle` and `lunarCycle` are gone. A calendar names `body`, a body orbiting a star, whose orbital period is its year, and `satellite`, a body orbiting it, whose synodic period is its month. It names at least one: solar calendars a body, lunar ones a satellite, lunisolar ones both. Rules calendars name them too, for drift.
+  - **The day is the home world's.** `dayLengthMs` is gone. A day lasts the home world's mean solar day, or 24 hours without one. A home world whose day depends on local days gets a warning and 24-hour days.
+  - **Exact cycles.** A cycle's length and reference instant are rounded to billionths of a day before the calendar kernel sees them. The instants come from mean longitudes: 0 for the year (the March equinox when the reference direction is the equinox), mean conjunction for the month (the new moon).
+  - **Edits that move calendars.** `body.create`, `body.edit`, `body.setParent`, `body.delete` and `timeline.setHome` take an optional `mode`. When they change the year or month of a mean calendar, they are calendar edits, rejected with `needsMode` until a mode is given, and behave as the old cycle edits did. A body a calendar follows can't be deleted.
+  - **Removed.** The Astronomical editor, `timeline.setDayLength`, `timeline.createCycle`, `timeline.editCycle` and `timeline.deleteCycle`, and the `cycleMismatch` and `dayMismatch` warnings. The Calendars editor picks the bodies.
+  - **New projects** hold the Sun, Earth (the home world) and the Moon, given so that the Gregorian calendar's cycles come out exactly as before.
+- **Why.** Two copies of the same numbers drift apart, and the links and "Use it" buttons only existed to bring them back together. Rounding to an exact decimal at the boundary keeps the calendar arithmetic exact, which was the reason for the copies.
+- **Supersedes** the cycles and day length of [Timeline and astronomical editors](#timeline-and-astronomical-editors) and the informational links of [Bodies and systems](#bodies-and-systems).

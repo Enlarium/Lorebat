@@ -10,6 +10,7 @@ import { JsonError, parseJson, type JsonValue } from "./json.js";
 import { classifyPath, isRootType, ROOT_FILES, type EntityType, type RootType } from "./layout.js";
 import { validateEntity } from "./schema.js";
 import { checkVersion } from "./version.js";
+import { checkTimeline } from "./timeline-check.js";
 import type { Version } from "@lorebat/protocol";
 
 export interface Entity {
@@ -123,6 +124,9 @@ export function loadProject(files: readonly ProjectFile[]): LoadResult {
 	}
 
 	checkRoots(roots, fail);
+
+	const timeline = roots.get("timeline");
+	if (problems.length === 0 && timeline) checkTimeline(entities, timeline, fail);
 
 	if (problems.length > 0) return { ok: false, kind: "invalidProject", problems };
 	return { ok: true, entities, bodies, misplaced };

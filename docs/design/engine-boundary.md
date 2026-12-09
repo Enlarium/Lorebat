@@ -123,7 +123,7 @@ A command is the only way to change the project.
 
 ### Intent, not patches
 
-Commands describe what the user meant, not which fields change: `event.setStart`, `person.create`, `relationship.create`, `relationship.setBound`, `binding.add`, `place.addParent`, `recurrence.materialize`, `recurrence.reattachOverride`, `recurrence.deleteDetached`, `calendar.edit`, `timeline.setSpan`, `timeline.editCycle`, `event.delete`, and for the wiki `article.create`, `article.setBody`, `article.setTitle`, `article.setAliases`, `article.setSubject`, `article.delete`, `wiki.setHome`, `wiki.setHeader`, `wiki.setSidebar`. The engine works out the consequences: cascading moving bindings, creating a birth event with a new person, clearing relationship bounds, re-snapping aligned calendars and recurrences, re-evaluating warnings.
+Commands describe what the user meant, not which fields change: `event.setStart`, `person.create`, `relationship.create`, `relationship.setBound`, `binding.add`, `place.addParent`, `recurrence.materialize`, `recurrence.reattachOverride`, `recurrence.deleteDetached`, `calendar.create`, `calendar.edit`, `calendar.delete`, `timeline.setSpan`, `event.create`, `event.setName`, `event.setDetails`, `event.delete`, for astronomy `body.create`, `body.edit`, `body.setParent`, `body.delete`, `timeline.setHome`, and for the wiki `article.create`, `article.setBody`, `article.setTitle`, `article.setAliases`, `article.setSubject`, `article.delete`, `wiki.setHome`, `wiki.setHeader`, `wiki.setSidebar`. The engine works out the consequences: cascading moving bindings, creating a birth event with a new person, clearing relationship bounds, re-snapping aligned calendars and recurrences, re-evaluating warnings.
 
 One command is one **transaction**, and one transaction is one undo step. A cascade that moves a whole chain of bound points is therefore undone in one step, as the timeline spec requires.
 
@@ -150,14 +150,15 @@ A token is valid only at the revision that issued it; after any other commit it 
 | `createStubs` | Committing an event that names people or places that don't exist | Confirm |
 | `clearBounds` | Deleting an event that bounds relationships or begins a named era (lists them) | Confirm |
 | `replaceBirthDeath` | Creating a birth or death for a person who already has one | Replace, cancel |
-| `shrinkRange` | A calendar edit, cycle edit or span change that leaves exact points outside the timeline's span | Convert to indeterminate, cancel |
+| `shrinkRange` | A calendar edit, a body or home-world change that moves calendars, or a span change, that leaves exact points outside the timeline's span | Convert to indeterminate, cancel |
 | `orphanArticle` | Deleting a person, place, event or reserved entity that has an article | Delete article, keep as generic, cancel |
 | `removeParticipant` | Deleting a generic article that is an event or relationship participant (lists them) | Confirm |
 | `clearWikiRole` | Deleting the article `wiki.json` names as `header` or `sidebar` | Confirm |
+| `deleteSubtree` | Deleting a body that other bodies orbit (lists them) | Delete them all, cancel |
 
 Deleting the article that `wiki.json` names as `home` is `rejected`: another article must become home first.
 
-The engine decides that a confirmation is needed and what it affects; the UI decides how to ask. The choice between **keep moments** and **keep labels** on a calendar edit is not a confirmation: it is an argument of `calendar.edit` and `timeline.editCycle`, since the user picks it as part of the edit. A cycle edit is a calendar edit of every mean calendar that follows the cycle ([Calendars](../format/calendars.md#editing-a-calendar)).
+The engine decides that a confirmation is needed and what it affects; the UI decides how to ask. The choice between **keep moments** and **keep labels** on a calendar edit is not a confirmation: it is an argument of `calendar.edit`, and an optional one of the body commands and `timeline.setHome`, since the user picks it as part of the edit. A body or home-world change that moves a calendar's year or month is a calendar edit of every mean calendar that follows them ([Calendars](../format/calendars.md#editing-a-calendar)); without a mode it is rejected with `needsMode`, and the client asks and sends it again.
 
 ### History
 
@@ -177,6 +178,7 @@ A query reads the project and changes nothing. Each is a pure function of the pr
 | `timeline.window` | `from`, `to`, `globalFilter`, `strands[]` (each with its filter and `expanded` ranges), `resolution`, `minClusterSize` | Per strand: exact markers, bounded ranges with middle ticks, indeterminate arrows, sub-column assignments, clusters, the count of events shown and of matching unknowns. For the whole window: snap targets. |
 | `calendar.ticks` | `calendar`, `from`, `to`, `granularity` | Labelled ticks for the date columns, in one batch. |
 | `calendar.compiled` | `calendar` | The calendar's compiled tables, for the pure leaf modules on the UI side. |
+| `calendar.preview` | `draft`, `calendar?` | A draft calendar compiled without storing it, or the problems that stop it: the calendar editor's live check and year preview. |
 | `point.display` | A point or point reference, the reference day, the `calendar` the view shows | Absolute and relative strings; an age or age range where it applies, counted in that calendar. |
 | `relationships.at` | `day`, optionally people | Each relationship's yes, no or maybe, and its effective end and why (end event or death). |
 | `familyTree.at` | `day`, root person | The relationship graph around the root as it stands at the day. Its shape is for the family tree discussion. |
@@ -187,6 +189,9 @@ A query reads the project and changes nothing. Each is a pure function of the pr
 | `article.page` | An article or a subject entity, the reference day, the `calendar` the view shows | Title, aliases, body, every entity link in the body resolved to its type and display name (or missing), the structured panel with its marks at the day, and backlinks. A subject with no article gives a virtual page with no body. |
 | `article.backlinks` | An article or entity | The articles whose bodies link to it. |
 | `article.list` | Sort, entity types | Every page: articles, and named entities without one. |
+| `astronomy.info` | None | Every system and body: given values, derived values in SI units, satellites, depth and warnings; the home world and the day length, its solar day ([Astronomy](./astronomy.md)). |
+| `astronomy.positions` | `system`, `day` (fractions allowed) | Each body's position in the system's frame, with its orbit as a path, for the orrery. |
+| `astronomy.distance` | `a`, `b`, `day`, `span?` | Their distance on the day, its least and greatest over the span, and their synodic period. |
 
 - **Layout work done in days lives in the engine.** Sub-columns for overlapping spans and clusters for dense periods depend only on days and on `resolution`: the fewest days between two markers that the UI can draw apart at its current zoom. The UI turns days into pixels.
 - **Clustering.** Markers closer than `resolution` days are grouped. A group of at least `minClusterSize` events (default 2) becomes one cluster, identified by the span of days it covers, so it needs no id. Clicking a cluster adds its span to the strand's `expanded` ranges, which the UI keeps as presentation state and sends with the query. Inside an expanded range, nothing is clustered and markers are spread over sub-columns. Zooming in expands clusters naturally, as `resolution` shrinks.

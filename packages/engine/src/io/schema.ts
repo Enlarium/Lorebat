@@ -51,3 +51,11 @@ function describe(errors: ErrorObject[]): string {
 	const where = first.instancePath === "" ? "the file" : first.instancePath;
 	return `fails its schema: ${where} ${first.message ?? "is invalid"}`;
 }
+
+/** Validates a value against a schema by `$id`, such as `objects/filter-expr.schema.json`. */
+export function validateFragment(id: string, value: unknown): SchemaResult {
+	const validate = getAjv().getSchema(id);
+	if (!validate) return { ok: false, message: `has no schema ${id}` };
+	if (validate(value)) return { ok: true };
+	return { ok: false, message: describe(validate.errors ?? []) };
+}

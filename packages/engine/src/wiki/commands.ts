@@ -2,55 +2,17 @@
 //
 // A command reads its arguments, checks them, and either changes the project through a
 // transaction, asks for a confirmation, or refuses. It never touches the store directly.
-import type { Commands, Prompt, PromptKind, Uuid } from "@lorebat/protocol";
+import type { Commands, Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
-import type { Store, Transaction } from "../model/store.js";
 import { isSubjectType, nameOf, type ArticleEntity, type NamedEntity } from "../model/names.js";
+import type { Store } from "../model/store.js";
 import { CURRENT_VERSION } from "../io/version.js";
+import { ArgsError, confirm, done, reject, stringArg, uuidArg, type CommandContext, type Handler, type Outcome } from "../commands.js";
 
-export type Outcome =
-	| { kind: "done"; created?: Uuid[] }
-	| { kind: "confirm"; prompt: Prompt }
-	| { kind: "reject"; reason: string; explanation: string; subjects: Uuid[] };
-
-export interface CommandContext {
-	store: Store;
-	tx: Transaction;
-	/** Whether the user has confirmed a prompt of this kind for this command. */
-	confirmed(kind: PromptKind): boolean;
-	newUuid(): Uuid;
-}
-
-type Handler<N extends keyof Commands> = (ctx: CommandContext, args: Commands[N]) => Outcome;
-
-export class ArgsError extends Error {
-	override name = "ArgsError";
-}
-
-const done: Outcome = { kind: "done" };
-
-function reject(reason: string, explanation: string, subjects: Uuid[] = []): Outcome {
-	return { kind: "reject", reason, explanation, subjects };
-}
-
-function confirm(kind: PromptKind, subjects: Uuid[], message: string): Outcome {
-	return { kind: "confirm", prompt: { kind, subjects, message } };
-}
+export { ArgsError, type Outcome };
 
 // ---------------------------------------------------------------------------
 // Argument checks
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-function uuidArg(v: unknown, name: string): Uuid {
-	if (typeof v !== "string" || !UUID.test(v)) throw new ArgsError(`${name} must be a lowercase uuid`);
-	return v;
-}
-
-function stringArg(v: unknown, name: string): string {
-	if (typeof v !== "string") throw new ArgsError(`${name} must be a string`);
-	return v;
-}
 
 function article(ctx: CommandContext, id: unknown): ArticleEntity {
 	const uuid = uuidArg(id, "article");
@@ -260,7 +222,7 @@ export function participations(store: Store, uuid: Uuid): Uuid[] {
 	return out;
 }
 
-export const wikiCommands: { [N in Exclude<keyof Commands, "history.undo" | "history.redo">]: Handler<N> } = {
+export const wikiCommands: { [N in Extract<keyof Commands, `article.${string}` | `wiki.${string}`>]: Handler<N> } = {
 	"article.create": create,
 	"article.setBody": setBody,
 	"article.setTitle": setTitle,

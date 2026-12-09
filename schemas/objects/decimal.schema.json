@@ -1,0 +1,24 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "objects/decimal.schema.json",
+	"title": "Decimal",
+	"description": "An exact dimensionless decimal m × 10^e, read back exactly as typed. Zero is { m: 0, e: 0 }.",
+	"type": "object",
+	"properties": {
+		"m": {
+			"type": "integer",
+			"minimum": -9007199254740991,
+			"maximum": 9007199254740991
+		},
+		"e": {
+			"type": "integer",
+			"minimum": -30,
+			"maximum": 30
+		}
+	},
+	"required": [
+		"m",
+		"e"
+	],
+	"additionalProperties": false
+}

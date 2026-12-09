@@ -24,6 +24,7 @@ export const TYPED_FOLDERS = {
 	organizations: "organization",
 	states: "state",
 	languages: "language",
+	bodies: "body",
 } as const;
 
 export type TypedFolder = keyof typeof TYPED_FOLDERS;

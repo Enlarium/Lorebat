@@ -16,8 +16,11 @@
 				}
 			},
 			"then": {
+				"required": [
+					"body"
+				],
 				"properties": {
-					"lunarCycle": false
+					"satellite": false
 				}
 			}
 		},
@@ -30,9 +33,24 @@
 				}
 			},
 			"then": {
+				"required": [
+					"satellite"
+				]
+			}
+		},
+		{
+			"if": {
 				"properties": {
-					"solarCycle": false
+					"kind": {
+						"const": "lunisolar"
+					}
 				}
+			},
+			"then": {
+				"required": [
+					"body",
+					"satellite"
+				]
 			}
 		},
 		{
@@ -114,7 +132,6 @@
 							"allOf": [
 								{
 									"required": [
-										"solarCycle",
 										"leapMonth"
 									]
 								},
@@ -147,11 +164,6 @@
 						},
 						"then": {
 							"allOf": [
-								{
-									"required": [
-										"lunarCycle"
-									]
-								},
 								{
 									"properties": {
 										"leapMonth": false,
@@ -196,12 +208,6 @@
 						},
 						"then": {
 							"allOf": [
-								{
-									"required": [
-										"solarCycle",
-										"lunarCycle"
-									]
-								},
 								{
 									"properties": {
 										"leapMonth": false
@@ -275,18 +281,20 @@
 				"mean"
 			]
 		},
-		"solarCycle": {
-			"$ref": "../common/uuid.schema.json"
+		"body": {
+			"$ref": "../common/uuid.schema.json",
+			"description": "A body orbiting a star: its orbital period is the calendar's year. Solar and lunisolar calendars need one; a lunar calendar may name one, which its satellite must orbit."
 		},
-		"lunarCycle": {
-			"$ref": "../common/uuid.schema.json"
+		"satellite": {
+			"$ref": "../common/uuid.schema.json",
+			"description": "A body orbiting body (or, without one, a body that orbits a star): its synodic period is the calendar's month. Lunar and lunisolar calendars need one; solar calendars have none."
 		},
 		"align": {
 			"enum": [
 				"cycles",
 				"manual"
 			],
-			"description": "Mean intercalation only. Default cycles."
+			"description": "Mean intercalation only: whether the calendar starts on the instants of its year and month (cycles) or at phaseNano (manual). Default cycles."
 		},
 		"phaseNano": {
 			"type": "integer",

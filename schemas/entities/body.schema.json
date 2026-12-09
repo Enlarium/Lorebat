@@ -1,0 +1,565 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "entities/body.schema.json",
+	"title": "Body",
+	"description": "An astronomical body, or a system: the barycentre at the root of one tree of bodies. A body stores only what the user gave; periods, distances and the rest are derived (docs/design/astronomy.md). Of each pair of equivalent values (semiMajorAxis or period, eccentricity or angularMomentum, spin period, solarDay or angularMomentum; radius or coreMassFraction; surfaceTemperature or greenhouse) at most one is stored, and a star stores at most two of radius, luminosity and temperature.",
+	"type": "object",
+	"allOf": [
+		{
+			"$ref": "../common/header.schema.json"
+		},
+		{
+			"$ref": "../common/named.schema.json"
+		},
+		{
+			"if": {
+				"properties": {
+					"kind": {
+						"const": "system"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"parent": {
+						"type": "null"
+					}
+				},
+				"not": {
+					"anyOf": [
+						{
+							"required": [
+								"mass"
+							]
+						},
+						{
+							"required": [
+								"radius"
+							]
+						},
+						{
+							"required": [
+								"luminosity"
+							]
+						},
+						{
+							"required": [
+								"temperature"
+							]
+						},
+						{
+							"required": [
+								"albedo"
+							]
+						},
+						{
+							"required": [
+								"orbit"
+							]
+						},
+						{
+							"required": [
+								"spin"
+							]
+						},
+						{
+							"required": [
+								"composition"
+							]
+						},
+						{
+							"required": [
+								"age"
+							]
+						},
+						{
+							"required": [
+								"luminosityVariance"
+							]
+						},
+						{
+							"required": [
+								"activityCycle"
+							]
+						},
+						{
+							"required": [
+								"magneticField"
+							]
+						},
+						{
+							"required": [
+								"uvLuminosity"
+							]
+						},
+						{
+							"required": [
+								"xrayLuminosity"
+							]
+						},
+						{
+							"required": [
+								"massLossRate"
+							]
+						},
+						{
+							"required": [
+								"coreMassFraction"
+							]
+						},
+						{
+							"required": [
+								"surfaceTemperature"
+							]
+						},
+						{
+							"required": [
+								"greenhouse"
+							]
+						},
+						{
+							"required": [
+								"atmosphere"
+							]
+						},
+						{
+							"required": [
+								"appearance"
+							]
+						}
+					]
+				}
+			},
+			"else": {
+				"properties": {
+					"parent": {
+						"$ref": "../common/uuid.schema.json"
+					}
+				}
+			}
+		},
+		{
+			"not": {
+				"required": [
+					"radius",
+					"luminosity",
+					"temperature"
+				]
+			},
+			"$comment": "Any two of a star's radius, luminosity and temperature fix the third."
+		},
+		{
+			"not": {
+				"required": [
+					"radius",
+					"coreMassFraction"
+				]
+			},
+			"$comment": "With the mass, either gives the other."
+		},
+		{
+			"not": {
+				"required": [
+					"surfaceTemperature",
+					"greenhouse"
+				]
+			},
+			"$comment": "With the equilibrium temperature, either gives the other."
+		}
+	],
+	"properties": {
+		"type": {
+			"const": "body"
+		},
+		"kind": {
+			"enum": [
+				"system",
+				"star",
+				"planet",
+				"moon",
+				"minor"
+			],
+			"description": "A system is a barycentre with no mass of its own, the root of its tree. The other kinds change only display and defaults."
+		},
+		"parent": {
+			"description": "The body this one orbits. Null for a system; required otherwise.",
+			"oneOf": [
+				{
+					"$ref": "../common/uuid.schema.json"
+				},
+				{
+					"type": "null"
+				}
+			]
+		},
+		"mass": {
+			"$ref": "../objects/quantity.schema.json#/$defs/mass",
+			"description": "Absent: treated as zero, a satellite too small to pull on its parent."
+		},
+		"radius": {
+			"$ref": "../objects/quantity.schema.json#/$defs/length"
+		},
+		"luminosity": {
+			"$ref": "../objects/quantity.schema.json#/$defs/luminosity"
+		},
+		"temperature": {
+			"$ref": "../objects/quantity.schema.json#/$defs/temperature",
+			"description": "Effective surface temperature of a star."
+		},
+		"albedo": {
+			"$ref": "../objects/decimal.schema.json",
+			"description": "Bond albedo, 0 to 1."
+		},
+		"orbit": {
+			"type": "object",
+			"description": "The orbit around the parent. Absent: the body sits at its parent's centre, as the dominant star of a system does.",
+			"properties": {
+				"semiMajorAxis": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length"
+				},
+				"period": {
+					"$ref": "../objects/quantity.schema.json#/$defs/time",
+					"description": "Sidereal orbital period."
+				},
+				"eccentricity": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "0 to below 1. Absent with no angularMomentum: circular."
+				},
+				"angularMomentum": {
+					"$ref": "../objects/quantity.schema.json#/$defs/angularMomentum",
+					"description": "Orbital angular momentum of the body around its parent, L = m √(μ a (1 − e²))."
+				},
+				"inclination": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Degrees, against the parent's reference plane. Above 90 is retrograde."
+				},
+				"ascendingNode": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Longitude of the ascending node, degrees."
+				},
+				"periapsisArgument": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Argument of periapsis, degrees."
+				},
+				"meanAnomaly": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Mean anomaly at the start of epochDay, degrees."
+				},
+				"epochDay": {
+					"type": "integer",
+					"minimum": -2147483647,
+					"maximum": 2147483646
+				}
+			},
+			"oneOf": [
+				{
+					"required": [
+						"semiMajorAxis"
+					],
+					"not": {
+						"required": [
+							"period"
+						]
+					}
+				},
+				{
+					"required": [
+						"period"
+					],
+					"not": {
+						"required": [
+							"semiMajorAxis"
+						]
+					}
+				}
+			],
+			"not": {
+				"required": [
+					"eccentricity",
+					"angularMomentum"
+				]
+			},
+			"dependentRequired": {
+				"meanAnomaly": [
+					"epochDay"
+				]
+			},
+			"additionalProperties": false
+		},
+		"spin": {
+			"type": "object",
+			"description": "Rotation about the body's own axis: exactly one of period, solarDay and angularMomentum.",
+			"properties": {
+				"period": {
+					"$ref": "../objects/quantity.schema.json#/$defs/time",
+					"description": "Sidereal rotation period."
+				},
+				"solarDay": {
+					"$ref": "../objects/quantity.schema.json#/$defs/time",
+					"description": "Mean solar day; the sidereal period follows from it and the orbital period."
+				},
+				"angularMomentum": {
+					"$ref": "../objects/quantity.schema.json#/$defs/angularMomentum",
+					"description": "Spin angular momentum, L = k m r² ω. Needs mass and radius."
+				},
+				"retrograde": {
+					"type": "boolean"
+				},
+				"axialTilt": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Degrees."
+				},
+				"tiltDirection": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Degrees: the true anomaly at the northern summer solstice, where the north pole leans most toward what the body orbits. Absent: 0."
+				},
+				"primeMeridian": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Degrees: the prime meridian's angle east of the equinox at the spin epoch, the orbit's epoch day or else day 0. Absent: 0."
+				},
+				"inertiaFactor": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Moment of inertia factor k = I / m r². Absent: 0.4, a uniform sphere."
+				}
+			},
+			"oneOf": [
+				{
+					"required": [
+						"period"
+					],
+					"not": {
+						"anyOf": [
+							{
+								"required": [
+									"solarDay"
+								]
+							},
+							{
+								"required": [
+									"angularMomentum"
+								]
+							}
+						]
+					}
+				},
+				{
+					"required": [
+						"solarDay"
+					],
+					"not": {
+						"anyOf": [
+							{
+								"required": [
+									"period"
+								]
+							},
+							{
+								"required": [
+									"angularMomentum"
+								]
+							}
+						]
+					}
+				},
+				{
+					"required": [
+						"angularMomentum"
+					],
+					"not": {
+						"anyOf": [
+							{
+								"required": [
+									"period"
+								]
+							},
+							{
+								"required": [
+									"solarDay"
+								]
+							}
+						]
+					}
+				}
+			],
+			"additionalProperties": false
+		},
+		"composition": {
+			"type": "object",
+			"description": "A star's bulk composition. At most two are given; the others follow from X + Y + Z = 1 and Z / X = 0.0181 × 10^[Fe/H], and with fewer than two, from Y = 0.2485 + 1.5 Z.",
+			"properties": {
+				"metallicity": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "[Fe/H], dex."
+				},
+				"hydrogen": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Hydrogen mass fraction X, 0 to 1."
+				},
+				"helium": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Helium mass fraction Y, 0 to 1."
+				},
+				"metals": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Metal mass fraction Z, 0 to 1."
+				}
+			},
+			"not": {
+				"anyOf": [
+					{
+						"required": [
+							"metallicity",
+							"hydrogen",
+							"helium"
+						]
+					},
+					{
+						"required": [
+							"metallicity",
+							"hydrogen",
+							"metals"
+						]
+					},
+					{
+						"required": [
+							"metallicity",
+							"helium",
+							"metals"
+						]
+					},
+					{
+						"required": [
+							"hydrogen",
+							"helium",
+							"metals"
+						]
+					}
+				]
+			},
+			"additionalProperties": false
+		},
+		"age": {
+			"$ref": "../objects/quantity.schema.json#/$defs/time",
+			"description": "A star's age."
+		},
+		"luminosityVariance": {
+			"$ref": "../objects/decimal.schema.json",
+			"description": "Half the peak-to-peak variation of a star's luminosity over its activity cycle, as a fraction."
+		},
+		"activityCycle": {
+			"$ref": "../objects/quantity.schema.json#/$defs/time",
+			"description": "Length of a star's activity cycle."
+		},
+		"magneticField": {
+			"$ref": "../objects/quantity.schema.json#/$defs/magneticField",
+			"description": "Mean surface magnetic field of a star. Absent: modelled from its rotation."
+		},
+		"uvLuminosity": {
+			"$ref": "../objects/quantity.schema.json#/$defs/luminosity",
+			"description": "Ultraviolet luminosity of a star, 10 to 400 nm. Absent: modelled as a blackbody."
+		},
+		"xrayLuminosity": {
+			"$ref": "../objects/quantity.schema.json#/$defs/luminosity",
+			"description": "X-ray luminosity of a star. Absent: modelled from its rotation."
+		},
+		"massLossRate": {
+			"$ref": "../objects/quantity.schema.json#/$defs/massRate",
+			"description": "Stellar wind mass-loss rate. Absent: modelled from its X-ray flux."
+		},
+		"coreMassFraction": {
+			"$ref": "../objects/decimal.schema.json",
+			"description": "Mass fraction of a rocky body's iron core, 0 to 1. With the mass, it gives the radius."
+		},
+		"surfaceTemperature": {
+			"$ref": "../objects/quantity.schema.json#/$defs/temperature",
+			"description": "Mean surface temperature."
+		},
+		"greenhouse": {
+			"$ref": "../objects/decimal.schema.json",
+			"description": "Greenhouse factor, the surface temperature over the equilibrium temperature."
+		},
+		"atmosphere": {
+			"type": "object",
+			"properties": {
+				"pressure": {
+					"$ref": "../objects/quantity.schema.json#/$defs/pressure",
+					"description": "Surface pressure."
+				},
+				"gases": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"gas": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 100,
+								"description": "A known gas id, or any name with its molarMass."
+							},
+							"fraction": {
+								"$ref": "../objects/decimal.schema.json",
+								"description": "Share by volume, 0 to 1."
+							},
+							"molarMass": {
+								"$ref": "../objects/decimal.schema.json",
+								"description": "g/mol. Needed for a gas that isn't one of the known ids."
+							}
+						},
+						"required": [
+							"gas",
+							"fraction"
+						],
+						"if": {
+							"not": {
+								"properties": {
+									"gas": {
+										"enum": [
+											"N2",
+											"O2",
+											"Ar",
+											"CO2",
+											"H2O",
+											"CH4",
+											"H2",
+											"He",
+											"Ne",
+											"Kr",
+											"Xe",
+											"CO",
+											"SO2",
+											"NH3",
+											"O3",
+											"N2O",
+											"H2S",
+											"NO2"
+										]
+									}
+								}
+							}
+						},
+						"then": {
+							"required": [
+								"molarMass"
+							]
+						},
+						"additionalProperties": false
+					}
+				}
+			},
+			"required": [
+				"pressure"
+			],
+			"additionalProperties": false
+		},
+		"appearance": {
+			"type": "string",
+			"maxLength": 2000,
+			"description": "What the body looks like, in words."
+		}
+	},
+	"required": [
+		"kind",
+		"parent"
+	],
+	"unevaluatedProperties": false
+}

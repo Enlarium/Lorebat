@@ -3,7 +3,7 @@ import { canonicalText, CanonicalError } from "../src/io/canonical.js";
 import { parseJson } from "../src/io/json.js";
 import { readFixture, text, uuid } from "./helpers.js";
 
-const V = { major: 0, minor: 0, patch: 4 };
+const V = { major: 0, minor: 0, patch: 7 };
 
 /** Rebuilds an object with its keys in reverse order, at every depth. */
 function reversed(v: unknown): unknown {
@@ -60,7 +60,7 @@ describe("canonicalText", () => {
 			parents: [],
 		});
 		expect(out).toBe(
-			`{\n\t"uuid": "${uuid(2)}",\n\t"type": "place",\n\t"version": {\n\t\t"major": 0,\n\t\t"minor": 0,\n\t\t"patch": 4\n\t},\n\t"name": "Nowhere",\n\t"parents": []\n}\n`,
+			`{\n\t"uuid": "${uuid(2)}",\n\t"type": "place",\n\t"version": {\n\t\t"major": 0,\n\t\t"minor": 0,\n\t\t"patch": 7\n\t},\n\t"name": "Nowhere",\n\t"parents": []\n}\n`,
 		);
 	});
 

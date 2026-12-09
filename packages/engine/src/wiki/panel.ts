@@ -1,17 +1,17 @@
 // Structured panels: docs/design/wiki.md#structured-panels.
 //
 // Draft: the panel lists the subject's full history, but dates are shown as raw day numbers
-// and nothing is marked at the cursor yet. Both need the calendar kernels, which don't exist.
+// and nothing is marked at the cursor yet. The calendar kernel exists now (kernels/calendar); the panel
+// doesn't use it yet.
 import type { EntityTypeName, PanelItem, PanelRow, PanelSection, Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
 import type { Store } from "../model/store.js";
 import { displayName, pageRef } from "../model/names.js";
 
-type Point =
-	| { state: "exact"; day: number }
-	| { state: "indeterminate"; dir: "past" | "future" }
-	| { state: "bounded"; start: Point; end: Point }
-	| { state: "unknown" };
+import { descendants } from "../model/places.js";
+import { astronomy } from "../model/bodies.js";
+import { AU, formatNumber, PLANET_CLASS_LABELS, SOLAR_LUMINOSITY } from "../kernels/orbits/index.js";
+import { sortDay, type TimePoint as Point } from "../model/points.js";
 
 interface Participant {
 	entity: Uuid;
@@ -31,6 +31,8 @@ export function buildPanel(store: Store, subject: Entity): PanelSection[] {
 			return placePanel(store, subject);
 		case "event":
 			return eventPanel(store, subject);
+		case "body":
+			return bodyPanel(store, subject);
 		case "organization":
 		case "state":
 		case "language":
@@ -65,6 +67,49 @@ function placePanel(store: Store, place: Entity): PanelSection[] {
 	if (parents.length > 0) rows.push({ label: "Part of", items: parents });
 	if (children.length > 0) rows.push({ label: "Contains", items: children.map((c) => ref(store, c.uuid)) });
 	return compact([section("Place", rows), section("Events here", eventRows(store, events))]);
+}
+
+const KIND_LABELS: Record<string, string> = { system: "System", star: "Star", planet: "Planet", moon: "Moon", minor: "Minor body" };
+
+function bodyPanel(store: Store, body: Entity): PanelSection[] {
+	const s = astronomy(store);
+	const b = s.bodies.get(body.uuid);
+	const dv = b?.derived;
+	const days = (seconds: number | null | undefined) => (seconds == null ? null : `${formatNumber((seconds * 1000) / s.dayLengthMs, 6)} days`);
+	const rows: PanelRow[] = [{ label: "Kind", items: [text(KIND_LABELS[String(body["kind"])] ?? String(body["kind"]))] }];
+	const parent = body["parent"];
+	if (typeof parent === "string") rows.push({ label: "Orbits", items: [ref(store, parent)] });
+	const children = b?.children ?? [];
+	if (children.length > 0) rows.push({ label: body["kind"] === "system" ? "Bodies" : "Orbited by", items: children.map((c) => ref(store, c)) });
+	const physical: PanelRow[] = [];
+	const add = (label: string, value: string | null) => {
+		if (value !== null) physical.push({ label, items: [text(value)] });
+	};
+	if (dv) {
+		add("Mass", dv.totalMass > 0 && body["kind"] === "system" ? `${formatNumber(dv.totalMass, 4)} kg` : dv.mass > 0 ? `${formatNumber(dv.mass, 4)} kg` : null);
+		add("Year", days(dv.period));
+		add("Distance", dv.semiMajorAxis === null ? null : `${formatNumber(dv.semiMajorAxis / AU, 5)} au`);
+		add("Eccentricity", dv.eccentricity === null || !body["orbit"] ? null : formatNumber(dv.eccentricity, 4));
+		add("Day", days(dv.solarDay));
+		add("Month", body["kind"] === "moon" ? days(dv.synodicPeriod) : null);
+		add("Surface gravity", dv.surfaceGravity === null ? null : `${formatNumber(dv.surfaceGravity, 3)} m/s²`);
+		const st = dv.star;
+		if (st) {
+			add("Type", st.spectralType);
+			add("Colour", st.colorName);
+			add("Temperature", st.temperature ? `${formatNumber(st.temperature.value, 4)} K` : null);
+			add("Luminosity", dv.luminosity === null ? null : `${formatNumber(dv.luminosity / SOLAR_LUMINOSITY, 4)} L☉`);
+		}
+		const pl = dv.planet;
+		if (pl) {
+			add("Type", pl.planetClass ? PLANET_CLASS_LABELS[pl.planetClass] : null);
+			add("Surface temperature", pl.surfaceTemperature ? `${formatNumber(pl.surfaceTemperature.value - 273.15, 3)} °C` : null);
+			add("Surface pressure", pl.atmosphere ? `${formatNumber(pl.atmosphere.pressure / 101_325, 4)} atm` : null);
+			const moons = pl.moons.filter((m) => m.major).length;
+			if (pl.moons.length > 0) add("Moons", moons === pl.moons.length ? String(moons) : `${pl.moons.length} (${moons} major)`);
+		}
+	}
+	return compact([section("Body", rows), section("Physical", physical)]);
 }
 
 function eventPanel(store: Store, event: Entity): PanelSection[] {
@@ -123,29 +168,6 @@ function participatesIn(store: Store, uuid: Uuid): Entity[] {
 	return [...store.ofType("event")].filter((e) => e["subject"] === uuid || ((e["participants"] as Participant[] | undefined) ?? []).some((p) => p.entity === uuid));
 }
 
-/** A place and every place below it. Guards against loops, which checks report elsewhere. */
-function descendants(store: Store, root: Uuid): Set<Uuid> {
-	const children = new Map<Uuid, Uuid[]>();
-	for (const p of store.ofType("place")) {
-		for (const link of (p["parents"] as { place: Uuid }[] | undefined) ?? []) {
-			const list = children.get(link.place) ?? [];
-			list.push(p.uuid);
-			children.set(link.place, list);
-		}
-	}
-	const out = new Set<Uuid>([root]);
-	const queue = [root];
-	while (queue.length > 0) {
-		for (const c of children.get(queue.pop()!) ?? []) {
-			if (!out.has(c)) {
-				out.add(c);
-				queue.push(c);
-			}
-		}
-	}
-	return out;
-}
-
 /** Days as numbers until calendar formatting exists. */
 export function formatPoint(p: Point | undefined): string {
 	if (!p) return "unknown";
@@ -158,20 +180,6 @@ export function formatPoint(p: Point | undefined): string {
 			return `between ${formatPoint(p.start)} and ${formatPoint(p.end)}`;
 		default:
 			return "unknown";
-	}
-}
-
-function sortDay(p: Point | undefined): number {
-	if (!p) return Infinity;
-	switch (p.state) {
-		case "exact":
-			return p.day;
-		case "indeterminate":
-			return p.dir === "past" ? -Infinity : Infinity;
-		case "bounded":
-			return sortDay(p.start);
-		default:
-			return Infinity;
 	}
 }
 

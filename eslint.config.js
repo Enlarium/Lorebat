@@ -15,7 +15,7 @@ const allowed = {
 
 /** Pure leaf modules a package may import from a package it otherwise may not. */
 const leaves = {
-	ui: ["@lorebat/engine/links"],
+	ui: ["@lorebat/engine/links", "@lorebat/engine/calendar", "@lorebat/engine/orbits"],
 };
 
 const packages = Object.keys(allowed);
@@ -48,4 +48,20 @@ export default tseslint.config(
 			],
 		},
 	})),
+	{
+		// Kernels are pure leaf modules (docs/design/engine-boundary.md#engine-internals): the UI
+		// bundles some of them, so they may import nothing outside kernels/.
+		files: ["packages/engine/src/kernels/**/*.ts"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{ regex: "^@lorebat/", message: "Kernels import nothing from @lorebat." },
+						{ regex: "^\\.\\./\\.\\./", message: "Kernels import nothing outside kernels/." },
+					],
+				},
+			],
+		},
+	},
 );

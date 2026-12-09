@@ -1,51 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { CommandResult, Commands, LoadSummary, Page, Queries, Request, Response, SearchHit, WriteBatch } from "@lorebat/protocol";
-import { Engine, loadProject } from "../src/index.js";
-import { readFixture, text, uuid } from "./helpers.js";
+import type { SearchHit } from "@lorebat/protocol";
+import { loadProject } from "../src/index.js";
+import { text, uuid } from "./helpers.js";
+import { Harness } from "./harness.js";
 
 const HOME = uuid(20);
 const ADA_ARTICLE = uuid(21);
 const ADA = uuid(30);
 const VALE = uuid(80);
 const OTHER_PLACE = uuid(81);
-
-type Req = Request extends infer R ? (R extends unknown ? Omit<R, "id"> : never) : never;
-
-class Harness {
-	posts: unknown[] = [];
-	private id = 1;
-	private n = 1000;
-	engine = new Engine(
-		(m) => this.posts.push(m),
-		() => uuid(this.n++),
-	);
-
-	send(req: Req): Response {
-		return this.engine.handle({ ...req, id: this.id++ } as Request);
-	}
-	ok<T>(req: Req): T {
-		const r = this.send(req);
-		if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
-		return r.result as T;
-	}
-	open(files = readFixture("minimal")): LoadSummary {
-		this.ok({ kind: "lifecycle", name: "project.open.begin", args: {} });
-		this.ok({ kind: "lifecycle", name: "project.open.files", args: { files } });
-		return this.ok({ kind: "lifecycle", name: "project.open.end", args: {} });
-	}
-	cmd<N extends keyof Commands>(name: N, args: Commands[N]): CommandResult {
-		return this.ok({ kind: "command", name, args });
-	}
-	q<N extends keyof Queries>(name: N, args: Queries[N]["args"]): Queries[N]["result"] {
-		return this.ok({ kind: "query", name, args });
-	}
-	page(id: string): Page {
-		return this.q("article.page", { id });
-	}
-	batch(): WriteBatch {
-		return this.ok({ kind: "lifecycle", name: "save.batch", args: {} });
-	}
-}
 
 let h: Harness;
 beforeEach(() => {

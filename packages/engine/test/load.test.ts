@@ -14,7 +14,7 @@ describe("loadProject", () => {
 	it("loads the minimal fixture", () => {
 		const result = loadProject(base);
 		if (!result.ok) throw new Error(JSON.stringify(result));
-		expect(result.entities.size).toBe(22);
+		expect(result.entities.size).toBe(26);
 		expect(result.entities.get(uuid(30))?.path).toBe(`people/${uuid(30)}.json`);
 		expect(result.bodies.get(uuid(21))).toBe(`# Ada\n\nAda of [[${uuid(81)}]], in [[${uuid(80)}|the Vale]].\n`);
 		expect(result.misplaced).toEqual([]);

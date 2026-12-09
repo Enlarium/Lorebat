@@ -41,60 +41,15 @@
 			],
 			"additionalProperties": false
 		},
-		"cycles": {
-			"type": "array",
-			"description": "Astronomical cycles that calendars follow. See docs/format/calendars.md#astronomical-characteristics.",
-			"items": {
-				"type": "object",
-				"properties": {
-					"id": {
-						"$ref": "../common/uuid.schema.json"
-					},
-					"name": {
-						"type": "string",
-						"minLength": 1
-					},
-					"kind": {
-						"enum": [
-							"solar",
-							"lunar"
-						]
-					},
-					"lengthNano": {
-						"type": "integer",
-						"minimum": 1000000001,
-						"maximum": 9007199254740991,
-						"description": "Length in billionths of a day, greater than one day."
-					},
-					"epochDay": {
-						"type": "integer",
-						"minimum": -2147483647,
-						"maximum": 2147483646
-					},
-					"epochNano": {
-						"type": "integer",
-						"minimum": 0,
-						"maximum": 999999999,
-						"description": "Fraction of epochDay at which the reference instant falls, in billionths of a day."
-					}
-				},
-				"required": [
-					"id",
-					"name",
-					"kind",
-					"lengthNano",
-					"epochDay",
-					"epochNano"
-				],
-				"additionalProperties": false
-			}
+		"home": {
+			"$ref": "../common/uuid.schema.json",
+			"description": "The body whose days the timeline counts: the home world. Its mean solar day is the length of a day; without one a day lasts 24 hours."
 		}
 	},
 	"required": [
 		"calendars",
-		"span",
-		"cycles"
+		"span"
 	],
 	"unevaluatedProperties": false,
-	"description": "The project's model-level timeline data: its calendars, span and astronomical cycles. No calendar is primary. View state lives in view.json, preferences in settings.json."
+	"description": "The project's model-level timeline data: its calendars, span and home world. No calendar is primary. View state lives in view.json, preferences in settings.json."
 }

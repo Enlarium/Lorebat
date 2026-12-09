@@ -100,7 +100,7 @@ One-way references, with the type each must resolve to:
 | --- | --- |
 | wiki `home`, `header`, `sidebar` | article |
 | named entity `article` | article |
-| article `subject` | person, place, event, organization, state or language |
+| article `subject` | person, place, event, organization, state, language or body |
 | event and relationship `participants[].entity` | person, organization, state, language, or an article with no `subject` |
 | event `places[]`, place `parents[].place`, recurrence `template.places[]` and override `patch.places[]` | place |
 | event `subject` | person |
@@ -115,6 +115,9 @@ One-way references, with the type each must resolve to:
 | filter expressions, in saved filters and `view.json`: `participant` | as for participants above |
 | filter expressions: `place` | place |
 | filter expressions: `filter` | filter |
+| body `parent`, when not null | body |
+| timeline `home` | body that is not a system |
+| timeline cycle `body` | body |
 
 Two-way links, which must agree on both sides:
 
@@ -127,13 +130,21 @@ Subjects: for a one-way reference, [the referring entity]. For a two-way mismatc
 
 Links inside article bodies ([entity links](./specification.md#entity-links)) are not references in the format's sense. A body link to a missing entity is shown as such by the wiki, and raises no warning.
 
-Timeline `calendars`, the cycle and month ids inside calendars (`solarCycle`, `lunarCycle`, `leapMonth`, leap-rule `month`), and the project's root references, are not covered here: a failure in them is fatal (see [Validity](./specification.md#validity)). An `at` operation's `month` is checked as usability, by `binding.invalidated` and `recurrence.invalid`.
+Timeline `calendars` and `home`, the body and month ids inside calendars (`body`, `satellite`, `leapMonth`, leap-rule `month`), and the project's root references, are not covered here: a failure in them is fatal (see [Validity](./specification.md#validity)). An `at` operation's `month` is checked as usability, by `binding.invalidated` and `recurrence.invalid`.
 
 ### place.cycle
 
 **Undismissable.** The graph of place → parent place, over references that resolve, has a strongly connected component of more than one place, or a place that is its own parent.
 
 Subjects: [every place in the component]. One warning per component.
+
+### body.cycle
+
+**Undismissable.** The graph of body → parent body, over references that resolve, has a strongly connected component of more than one body, or a body that is its own parent. Such bodies belong to no system, so nothing physical is computed for them.
+
+Subjects: [every body in the component]. One warning per component.
+
+The physical warnings of the astronomy view (an orbit beyond half its parent's Hill radius, inside its Roche limit, sibling orbits that cross, a cycle or day length that no longer matches its body) are not rules: they are computed for display and never stored ([Astronomy](../design/astronomy.md#derived-values)).
 
 ### filter.cycle
 

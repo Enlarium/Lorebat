@@ -4,10 +4,10 @@ import { canonicalText } from "../src/io/canonical.js";
 import { validateEntity } from "../src/io/schema.js";
 import { readFixture, text, uuid } from "./helpers.js";
 
-const header = (type: string) => ({ uuid: uuid(1), type, version: { major: 0, minor: 0, patch: 4 } });
+const header = (type: string) => ({ uuid: uuid(1), type, version: { major: 0, minor: 0, patch: 7 } });
 const months = (names: string[], extra: (i: number) => object = () => ({})) =>
 	names.map((name, i) => ({ id: uuid(200 + i), name, ...extra(i) }));
-const SUN = uuid(11);
+const EARTH = uuid(11);
 const MOON = uuid(12);
 
 const base = {
@@ -19,14 +19,14 @@ const base = {
 	weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
 	leapRules: [],
 };
-const crescent = { ...header("calendar"), name: "Crescent", kind: "lunar", intercalation: "mean", lunarCycle: MOON, align: "manual", phaseNano: 0, ...base, months: months(["Wolf", "Snow", "Worm"]) };
+const crescent = { ...header("calendar"), name: "Crescent", kind: "lunar", intercalation: "mean", satellite: MOON, align: "manual", phaseNano: 0, ...base, months: months(["Wolf", "Snow", "Worm"]) };
 const tide = {
 	...header("calendar"),
 	name: "Tide",
 	kind: "lunisolar",
 	intercalation: "mean",
-	solarCycle: SUN,
-	lunarCycle: MOON,
+	body: EARTH,
+	satellite: MOON,
 	align: "manual",
 	phaseNano: 0,
 	...base,
@@ -38,7 +38,7 @@ const even = {
 	name: "Even",
 	kind: "solar",
 	intercalation: "mean",
-	solarCycle: SUN,
+	body: EARTH,
 	align: "manual",
 	phaseNano: 0,
 	...base,
@@ -50,6 +50,7 @@ const reckoning = {
 	name: "Reckoning",
 	kind: "solar",
 	intercalation: "rules",
+	body: EARTH,
 	...base,
 	months: [
 		{ id: uuid(300), name: "Yule", length: 2, intercalary: true, attach: "next" },
@@ -64,7 +65,7 @@ const plain = (v: object): unknown => JSON.parse(JSON.stringify(v));
 
 describe("calendar schema", () => {
 	it("accepts each kind and intercalation", () => {
-		for (const c of [crescent, tide, even, reckoning, eras]) {
+		for (const c of [crescent, { ...crescent, body: EARTH }, tide, even, reckoning, eras]) {
 			expect(validateEntity(c), c.name).toEqual({ ok: true });
 			expect(() => canonicalText(c)).not.toThrow();
 		}
@@ -78,7 +79,11 @@ describe("calendar schema", () => {
 			["phaseNano without align manual", { ...even, align: "cycles" }],
 			["solar mean without leapMonth", { ...even, leapMonth: undefined }],
 			["lunar mean with month lengths", { ...crescent, months: months(["A"], () => ({ length: 30 })) }],
-			["lunar with a solar cycle", { ...crescent, solarCycle: SUN }],
+			["solar with a satellite", { ...even, satellite: MOON }],
+			["solar without a body", { ...reckoning, body: undefined }],
+			["lunar without a satellite", { ...crescent, satellite: undefined }],
+			["lunisolar without a body", { ...tide, body: undefined }],
+			["lunisolar without a satellite", { ...tide, satellite: undefined }],
 			["lunisolar mean without a leap month", { ...tide, months: months(["A", "B"]) }],
 			["lunisolar mean with two leap months", { ...tide, months: months(["A", "B", "C"], (i) => (i > 0 ? { leap: true } : {})) }],
 			["attach on a regular month", { ...reckoning, months: [{ id: uuid(301), name: "F", length: 30, attach: "next" }] }],

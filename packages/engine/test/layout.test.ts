@@ -28,5 +28,6 @@ describe("pathFor", () => {
 		expect(pathFor("settings", "u")).toBe("settings.json");
 		expect(pathFor("person", "u")).toBe("people/u.json");
 		expect(pathFor("language", "u")).toBe("languages/u.json");
+		expect(pathFor("body", "u")).toBe("bodies/u.json");
 	});
 });

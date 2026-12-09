@@ -46,7 +46,7 @@ The timeline owns time; calendars only name it. Every exact date is stored as a 
 
 ### Rules
 
-- **Kinds.** A calendar is solar, lunar or lunisolar. Its structure comes either from explicit leap rules (`rules`) or from the mean lengths of the timeline's astronomical cycles that it follows (`mean`), such as a tropical year and a synodic month.
+- **Kinds.** A calendar is solar, lunar or lunisolar. Its structure comes either from explicit leap rules (`rules`) or from the mean lengths of the year and month it follows (`mean`): the orbital period of a body orbiting a star and the synodic period of its satellite.
 - **Simple and consistent.** Calendars are proleptic: the same rules apply across the whole timeline, with no historical switchovers. A calendar's `range` limits only its own display and input.
 - **Years** are stored with astronomical numbering: year 0 exists and years can be negative. `yearNumbering` can show them instead as two eras (BC and AD) or as named eras that begin at events.
 - **Leap rules add up.** Every rule matching a year adds its days to its target month. Nested Gregorian-style cycles need no special cases.
@@ -335,7 +335,7 @@ A project is a folder of JSON files, one per entity, each identified by a UUID. 
 | Entity | Count per project | References |
 | --- | --- | --- |
 | Project | 1 | Timeline, wiki, settings and view |
-| Timeline | 1 | Calendars; holds the span and the astronomical cycles |
+| Timeline | 1 | Calendars; holds the span and the home world |
 | Wiki | 1 | Home, header and sidebar articles |
 | Settings | 1 | None; holds the default death state, chain limit, snap mode and strand lock |
 | View | 1 | Saved filters, via its filter expressions; holds the cursors, global filter and strand layout |
@@ -359,6 +359,8 @@ The full field-level layout, including folder structure and the per-file header,
 ## Timeline display
 
 The timeline viewport is a panel of one to four strands shown side by side. Each strand is a view of the same timeline with its own filter.
+
+**Draft status.** Strands come from `view.json`, and cursors are drawn but can't be moved. Rule-based calendars and events (their names, dates and details) can be edited from the editor panel beside the timeline. Strand and filter editing, quick strands, relative dates, snapping and dragging are still to come. See the decision log on the [first read-only timeline](../decisions.md#first-read-only-timeline) and [first timeline editing](../decisions.md#first-timeline-editing) for the choices made where this section is silent.
 
 ### Layout
 

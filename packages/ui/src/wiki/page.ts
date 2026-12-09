@@ -4,10 +4,10 @@ import type { Page, PageRef, PanelSection, SubjectType } from "@lorebat/protocol
 import { clear, h } from "../dom.js";
 import { renderMarkdown } from "./markdown.js";
 import { createEditor, type BodyEditor } from "./editor.js";
-import { run } from "./commands.js";
+import { run } from "../commands.js";
 import { pickPage } from "./picker.js";
 
-const SUBJECT_TYPES: SubjectType[] = ["person", "place", "event", "organization", "state", "language"];
+const SUBJECT_TYPES: SubjectType[] = ["person", "place", "event", "organization", "state", "language", "body"];
 
 export class PageView {
 	readonly element = h("article", { class: "page" });
@@ -166,9 +166,9 @@ export class PageView {
 		clear(
 			this.headSlot,
 			h("div", { class: "page-type" }, page.type === "article" ? "Article" : page.type, ...badges.map((b) => h("span", { class: "badge" }, b))),
+			actions.length > 0 && h("div", { class: "actions" }, actions),
 			h("h1", null, page.title),
 			page.aliases.length > 0 && h("div", { class: "aliases" }, "Also: ", page.aliases.join(" · ")),
-			h("div", { class: "actions" }, actions),
 		);
 		clear(this.panelSlot, page.panel.length > 0 && renderPanel(page.panel));
 		if (this.bodySlot.firstChild !== bodyArea || this.bodySlot.childNodes.length !== 1) clear(this.bodySlot, bodyArea);
@@ -191,7 +191,7 @@ export class PageView {
 }
 
 export function pageLink(ref: PageRef): HTMLElement {
-	return h("a", { href: `#/p/${ref.id}`, class: ref.article === null ? "virtual-link" : "" }, ref.title, h("span", { class: "type" }, ref.type));
+	return h("a", { href: `#/p/${ref.id}`, class: ref.article === null ? "virtual-link" : "", "data-title": ref.title }, ref.title, h("span", { class: "type" }, ref.type));
 }
 
 function renderPanel(sections: PanelSection[]): HTMLElement {

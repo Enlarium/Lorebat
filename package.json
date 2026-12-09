@@ -7,7 +7,7 @@
 	],
 	"scripts": {
 		"schemas": "node scripts/bundle-schemas.mjs",
-		"typecheck": "npm run schemas && tsc -b && tsc -p packages/engine/tsconfig.test.json",
+		"typecheck": "npm run schemas && tsc -b && tsc -p packages/engine/tsconfig.test.json && tsc -p packages/ui/tsconfig.test.json",
 		"test": "npm run schemas && vitest run",
 		"lint": "eslint .",
 		"check": "npm run typecheck && npm run lint && vitest run",

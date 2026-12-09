@@ -1,0 +1,36 @@
+{
+	"uuid": "00000000-0000-4000-8000-000000000011",
+	"type": "body",
+	"version": {
+		"major": 0,
+		"minor": 0,
+		"patch": 7
+	},
+	"name": "Earth",
+	"kind": "planet",
+	"parent": "00000000-0000-4000-8000-000000000014",
+	"mass": {
+		"m": 1,
+		"e": 0,
+		"unit": "earthMass"
+	},
+	"orbit": {
+		"period": {
+			"m": 3652422,
+			"e": -4,
+			"unit": "earthDay"
+		},
+		"meanAnomaly": {
+			"m": -3114645569433105,
+			"e": -16
+		},
+		"epochDay": 11036
+	},
+	"spin": {
+		"solarDay": {
+			"m": 24,
+			"e": 0,
+			"unit": "h"
+		}
+	}
+}

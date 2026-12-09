@@ -4,12 +4,12 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 4
+		"patch": 7
 	},
 	"name": "Gregorian",
 	"kind": "solar",
 	"intercalation": "rules",
-	"solarCycle": "00000000-0000-4000-8000-000000000011",
+	"body": "00000000-0000-4000-8000-000000000011",
 	"epochDay": 0,
 	"epochYear": 1970,
 	"epochWeekday": 3,
