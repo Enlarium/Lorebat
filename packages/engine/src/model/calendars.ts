@@ -1,5 +1,8 @@
 // Calendars on the host side: from entities to the kernel's numeric spec, compiled tables
 // cached per calendar, and names (with era boundaries resolved from events) per revision.
+//
+// Stored moments are instants (SI seconds); each calendar counts its own local days from its
+// `epoch`, through its clock (kernels/time/clock.ts), so the spec's epochDay is always 0.
 import type { Uuid } from "@lorebat/protocol";
 import {
 	F_ATTACH_NEXT,
@@ -25,6 +28,7 @@ import {
 	type Numbering,
 } from "../kernels/calendar/index.js";
 import type { Solution } from "../kernels/orbits/index.js";
+import { dayOf, MAX_DAY, MIN_DAY, startOf, type Clock } from "../kernels/time/index.js";
 import type { Entity } from "../io/load.js";
 import { astronomy } from "./bodies.js";
 import { calendarCycles, type CycleField } from "./cycles.js";
@@ -44,7 +48,21 @@ type YearNumberingField =
 	| { kind: "era"; before: string; after: string }
 	| { kind: "eras"; boundaries: { name: string; event: Uuid; firstYear?: number }[]; before?: string };
 
-export type SpecResult = { ok: true; spec: CalendarSpec } | { ok: false; message: string };
+export type SpecResult = { ok: true; spec: CalendarSpec; clock: Clock } | { ok: false; message: string };
+
+/** The timeline's span, SI seconds. */
+export interface Span {
+	min: number;
+	max: number;
+}
+
+/** The local days whose first second lies in the span, clamped to the days the kernel represents. */
+export function localSpan(clock: Clock, span: Span): [number, number] {
+	let lo = dayOf(clock, span.min);
+	if (startOf(clock, lo) < span.min) lo++;
+	const hi = dayOf(clock, span.max);
+	return [Math.min(MAX_DAY, Math.max(MIN_DAY, lo)), Math.min(MAX_DAY, Math.max(MIN_DAY, hi))];
+}
 
 /**
  * Turns a calendar entity into the kernel's spec, checking what the kernel can't see: ids, names
@@ -66,7 +84,7 @@ export function specFromEntity(cal: Entity, timeline: Entity, sky: Solution): Sp
 
 	const cycles = calendarCycles(cal, sky);
 	if (!cycles.ok) return no(cycles.message);
-	const { sun, moon } = cycles;
+	const { sun, moon, clock } = cycles;
 
 	const rules: number[] = [];
 	for (const r of cal["leapRules"] as { every: number; offset: number; month: Uuid; days: number }[]) {
@@ -82,18 +100,18 @@ export function specFromEntity(cal: Entity, timeline: Entity, sky: Solution): Sp
 	}
 	const startRule = cal["yearStart"] === "nearest" ? NEAREST : cal["yearStart"] === "onOrBefore" ? ON_OR_BEFORE : ON_OR_AFTER;
 	const range = cal["range"] as { minYear: number; maxYear: number };
-	const span = timeline["span"] as { minDay: number; maxDay: number };
+	const [spanMin, spanMax] = localSpan(clock, timeline["span"] as Span);
 	const spec: CalendarSpec = {
 		kind,
 		mean,
-		epochDay: cal["epochDay"] as number,
+		epochDay: 0,
 		epochYear: cal["epochYear"] as number,
 		epochWeekday: cal["epochWeekday"] as number,
 		weekdays: (cal["weekdays"] as string[]).length,
 		minYear: range.minYear,
 		maxYear: range.maxYear,
-		spanMin: span.minDay,
-		spanMax: span.maxDay,
+		spanMin,
+		spanMax,
 		monthBase: Int32Array.from(months, (m) => m.length ?? 0),
 		monthFlags: Uint8Array.from(months, (m) => (m.intercalary ? F_INTERCALARY : 0) | (m.leap ? F_LEAP : 0) | (m.intercalary && m.attach === "next" ? F_ATTACH_NEXT : 0)),
 		rules: Int32Array.from(rules),
@@ -111,16 +129,16 @@ export function specFromEntity(cal: Entity, timeline: Entity, sky: Solution): Sp
 			const toCycle = (c: CycleField | null): Cycle | null => (c ? cycleOf(c.epochDay, c.epochNano, c.lengthNano) : null);
 			const governing = toCycle(kind === SOLAR ? sun : moon);
 			if (!governing) return no("is aligned to cycles, but follows no governing cycle");
-			const a = alignOn(kind, governing, toCycle(sun), startRule, spec.epochDay);
-			if (!a) return no(`is aligned to its cycles, but epochDay ${spec.epochDay} holds no instant it can start on`);
+			const a = alignOn(kind, governing, toCycle(sun), startRule, 0);
+			if (!a) return no("is aligned to its cycles, but its epoch begins no day it can start on");
 			spec.phaseNano = a.phaseNano;
 			spec.deltaNano = a.deltaNano;
 		}
 	}
-	return { ok: true, spec };
+	return { ok: true, spec, clock };
 }
 
-export type CompiledResult = { ok: true; tables: CompiledCalendar; spec: CalendarSpec } | { ok: false; message: string };
+export type CompiledResult = { ok: true; tables: CompiledCalendar; spec: CalendarSpec; clock: Clock } | { ok: false; message: string };
 
 /** Compiles a calendar entity: the spec, then the kernel. */
 export function compileEntity(cal: Entity, timeline: Entity, sky: Solution): CompiledResult {
@@ -128,11 +146,11 @@ export function compileEntity(cal: Entity, timeline: Entity, sky: Solution): Com
 	if (!spec.ok) return spec;
 	const r = compile(spec.spec);
 	if (r.status !== OK || !r.compiled) return { ok: false, message: `calendar ${String(cal["name"])} ${statusMessage(r.status)}` };
-	return { ok: true, tables: r.compiled, spec: spec.spec };
+	return { ok: true, tables: r.compiled, spec: spec.spec, clock: spec.clock };
 }
 
-/** The display names of a calendar, with era boundaries resolved to days by `eraDay`. */
-export function namesFromEntity(cal: Entity, eraDay: (event: Uuid) => number | null): CalendarNames {
+/** The display names of a calendar, with era boundaries resolved to instants by `eraStart` and to the calendar's days by `clock`. */
+export function namesFromEntity(cal: Entity, eraStart: (event: Uuid) => number | null, clock: Clock): CalendarNames {
 	const months = (cal["months"] as MonthField[]).map((m) => ({
 		name: m.name,
 		intercalary: m.intercalary === true,
@@ -144,8 +162,8 @@ export function namesFromEntity(cal: Entity, eraDay: (event: Uuid) => number | n
 	if (yn.kind === "eras") {
 		const eras: Era[] = [];
 		for (const b of yn.boundaries) {
-			const day = eraDay(b.event);
-			if (day !== null) eras.push({ startDay: day, name: b.name, firstYear: b.firstYear ?? 1 });
+			const t = eraStart(b.event);
+			if (t !== null) eras.push({ startDay: dayOf(clock, t), name: b.name, firstYear: b.firstYear ?? 1 });
 		}
 		// Stable: on a tie the later boundary stays last, and wins.
 		eras.sort((a, b) => a.startDay - b.startDay);
@@ -156,12 +174,12 @@ export function namesFromEntity(cal: Entity, eraDay: (event: Uuid) => number | n
 	return { calendarName: String(cal["name"]), months, weekdays: [...(cal["weekdays"] as string[])], numbering };
 }
 
-/** An event's exact start day, or null. */
+/** An event's exact start instant, or null. */
 export function exactStart(store: Store, event: Uuid): number | null {
 	const e = store.get(event);
 	if (e?.type !== "event") return null;
-	const start = e["start"] as { state: string; day?: number } | undefined;
-	return start?.state === "exact" && typeof start.day === "number" ? start.day : null;
+	const start = e["start"] as { state: string; t?: number } | undefined;
+	return start?.state === "exact" && typeof start.t === "number" ? start.t : null;
 }
 
 export interface CalendarEntry {
@@ -198,10 +216,10 @@ export function calendarEntry(store: Store, id: Uuid): CalendarEntry | null {
 		const e = cached.value as CalendarEntry;
 		if (e.view.tables === tables.result.tables) return e;
 	}
-	const names = namesFromEntity(cal, (ev) => exactStart(store, ev));
+	const names = namesFromEntity(cal, (ev) => exactStart(store, ev), tables.result.clock);
 	const entry: CalendarEntry = {
 		id,
-		view: { tables: tables.result.tables, names },
+		view: { tables: tables.result.tables, names, clock: tables.result.clock },
 		spec: tables.result.spec,
 		key: `${tables.serial}:${hash(JSON.stringify(names))}`,
 	};

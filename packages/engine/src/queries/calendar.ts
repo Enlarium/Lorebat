@@ -1,6 +1,6 @@
 // calendar.ticks, calendar.compiled and calendar.preview: docs/design/engine-boundary.md#catalog.
 import type { CalendarPreview, CalendarTicks, CompiledCalendarData, Granularity, Uuid } from "@lorebat/protocol";
-import { rangeDays, ticks } from "../kernels/calendar/index.js";
+import { instantTicks, rangeDays, startOf } from "../kernels/calendar/index.js";
 import { astronomy } from "../model/bodies.js";
 import { calendarEntry, compileEntity, exactStart, namesFromEntity, timelineOf } from "../model/calendars.js";
 import { validateEntity } from "../io/schema.js";
@@ -27,17 +27,19 @@ export function calendarTicks(store: Store, args: { calendar?: unknown; from?: u
 	const e = entry(store, args.calendar);
 	const { from, to } = args;
 	if (typeof from !== "number" || typeof to !== "number" || !Number.isFinite(from) || !Number.isFinite(to) || from > to) {
-		throw new ArgsError("from and to must be days, from <= to");
+		throw new ArgsError("from and to must be instants, from <= to");
 	}
 	const g = args.granularity as Granularity | undefined;
 	if (!g || typeof g !== "object" || !(g.unit in STEPS) || !STEPS[g.unit](g.step)) throw new ArgsError(`invalid granularity ${JSON.stringify(g)}`);
-	const list = ticks(e.view, Math.floor(from), Math.ceil(to), g);
+	const list = instantTicks(e.view, Math.floor(from), Math.ceil(to), g);
 	if (!list) throw new ArgsError("too many ticks: choose a coarser granularity");
 	const [first, last] = rangeDays(e.view.tables);
+	const firstT = startOf(e.view.clock, first);
+	const afterT = startOf(e.view.clock, last + 1);
 	return {
 		ticks: list,
-		before: from < first ? first - 1 : null,
-		after: to > last ? last + 1 : null,
+		before: from < firstT ? firstT - 1 : null,
+		after: to >= afterT ? afterT : null,
 		calendarName: e.view.names.calendarName,
 	};
 }
@@ -64,5 +66,5 @@ export function calendarPreview(store: Store, args: { draft?: unknown; calendar?
 	if (entity["intercalation"] === "mean") return { ok: false, problems: ["Calendars with mean intercalation can't be edited here yet."] };
 	const compiled = compileEntity(entity, timeline, astronomy(store));
 	if (!compiled.ok) return { ok: false, problems: [`This ${compiled.message}.`] };
-	return { ok: true, view: { tables: compiled.tables, names: namesFromEntity(entity, (ev) => exactStart(store, ev)) } };
+	return { ok: true, view: { tables: compiled.tables, names: namesFromEntity(entity, (ev) => exactStart(store, ev), compiled.clock), clock: compiled.clock } };
 }

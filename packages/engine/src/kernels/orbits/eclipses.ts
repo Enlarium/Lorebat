@@ -10,7 +10,7 @@
 import type { Vec3 } from "./kepler.js";
 import { synodic } from "./derived.js";
 import { angularRadius, lightOf } from "./sky.js";
-import { positionOf, type Solution } from "./system.js";
+import { positionOf, valueOf, type Solution } from "./system.js";
 import { angleBetween, norm, sub } from "./vec.js";
 
 type Uuid = string;
@@ -54,7 +54,7 @@ export interface Occultation extends Pairing {
 }
 
 export interface Eclipse extends Pairing {
-	/** Days, fractional: first contact, greatest, last contact anywhere on the observing body. */
+	/** Instants, s, fractional: first contact, greatest, last contact anywhere on the observing body. */
 	start: number;
 	peak: number;
 	end: number;
@@ -75,17 +75,17 @@ export function pairings(s: Solution, observer: Uuid): Pairing[] {
 	if (light !== null) {
 		for (const c of o.children) {
 			const m = s.bodies.get(c)!;
-			if (!m.record.orbit || (m.derived.luminosity ?? 0) > 0) continue;
+			if (!m.elements || (valueOf(m.derived, "luminosity") ?? 0) > 0) continue;
 			out.push({ kind: "solar", from: observer, near: c, far: light });
 			if (lightOf(s, c) === light) out.push({ kind: "lunar", from: c, near: observer, far: light });
 		}
 		const parent = o.record.parent === null ? undefined : s.bodies.get(o.record.parent);
-		const a = o.derived.semiMajorAxis;
+		const a = valueOf(o.derived, "semiMajorAxis");
 		if (parent && a !== null) {
 			for (const c of parent.children) {
 				const sib = s.bodies.get(c)!;
-				const sa = sib.derived.semiMajorAxis;
-				if (c === observer || !sib.record.orbit || sa === null || sa >= a || (sib.derived.luminosity ?? 0) > 0) continue;
+				const sa = valueOf(sib.derived, "semiMajorAxis");
+				if (c === observer || !sib.elements || sa === null || sa >= a || (valueOf(sib.derived, "luminosity") ?? 0) > 0) continue;
 				if (lightOf(s, c) === light) out.push({ kind: "transit", from: observer, near: c, far: light });
 			}
 		}
@@ -102,15 +102,15 @@ interface Geometry {
 	rNearBest: number;
 }
 
-function geometry(s: Solution, p: Pairing, day: number, from?: Vec3): Geometry | null {
-	const o = from ?? positionOf(s, p.from, day);
-	const n = positionOf(s, p.near, day);
-	const f = positionOf(s, p.far, day);
+function geometry(s: Solution, p: Pairing, t: number, from?: Vec3): Geometry | null {
+	const o = from ?? positionOf(s, p.from, t);
+	const n = positionOf(s, p.near, t);
+	const f = positionOf(s, p.far, t);
 	if (!o || !n || !f) return null;
 	const toNear = sub(n, o), toFar = sub(f, o);
 	const dn = norm(toNear), df = norm(toFar);
 	if (!(dn > 0) || !(df > 0) || dn >= df) return { sep: Math.PI, rNear: 0, rFar: 0, parallax: 0, rNearBest: 0 };
-	const R = (id: Uuid) => s.bodies.get(id)!.derived.radius;
+	const R = (id: Uuid) => valueOf(s.bodies.get(id)!.derived, "radius");
 	const rFrom = from ? 0 : (R(p.from) ?? 0);
 	const rNear = angularRadius(R(p.near), dn);
 	return {
@@ -126,13 +126,13 @@ const margin = (g: Geometry) => g.sep - (g.rFar + g.rNear + g.parallax);
 const best = (g: Geometry) => discOverlap(Math.max(0, g.sep - g.parallax), g.rFar, g.rNearBest);
 
 /**
- * The eclipses and transits in progress on a day, seen from a body and its moons; or, given a
+ * The eclipses and transits in progress at an instant, seen from a body and its moons; or, given a
  * point (a place on the body's surface, in the system's frame), those seen from exactly there.
  */
-export function occultationsAt(s: Solution, observer: Uuid, day: number, from?: Vec3): Occultation[] {
+export function occultationsAt(s: Solution, observer: Uuid, t: number, from?: Vec3): Occultation[] {
 	const out: Occultation[] = [];
 	for (const p of pairings(s, observer)) {
-		const g = geometry(s, p, day, p.from === observer ? from : undefined);
+		const g = geometry(s, p, t, p.from === observer ? from : undefined);
 		if (!g || margin(g) >= 0) continue;
 		const o = best(g);
 		if (o.type !== "none") out.push({ ...p, separation: g.sep, ...o });
@@ -154,23 +154,22 @@ const MAX_RESULTS = 500;
 const GOLDEN = (Math.sqrt(5) - 1) / 2;
 
 /**
- * Every eclipse and transit seen from a body or its moons between two days, by peak. Each pairing's
+ * Every eclipse and transit seen from a body or its moons between two instants, by peak. Each pairing's
  * separation is sampled a few dozen times per synodic period; every closest approach is refined to
  * its least margin, and when that is below contact, the contacts are found by bisection.
  */
 export function findEclipses(s: Solution, observer: Uuid, from: number, to: number): EclipseSearch {
-	const daySeconds = s.dayLengthMs / 1000;
 	const found: Eclipse[] = [];
 	let budget = MAX_SAMPLES;
 	let until = to;
 	let truncated = false;
 	for (const p of pairings(s, observer)) {
 		const near = s.bodies.get(p.near)!, from_ = s.bodies.get(p.from)!;
-		const period = p.kind === "transit" ? synodic(near.derived.period, from_.derived.period) : p.kind === "solar" ? near.derived.synodicPeriod : from_.derived.synodicPeriod;
+		const period = p.kind === "transit" ? synodic(valueOf(near.derived, "period"), valueOf(from_.derived, "period")) : p.kind === "solar" ? valueOf(near.derived, "synodicPeriod") : valueOf(from_.derived, "synodicPeriod");
 		if (period === null || !(period > 0)) continue;
-		const step = period / daySeconds / SAMPLES_PER_PERIOD;
-		const m = (day: number): number => {
-			const g = geometry(s, p, day);
+		const step = period / SAMPLES_PER_PERIOD;
+		const m = (t: number): number => {
+			const g = geometry(s, p, t);
 			return g ? margin(g) : Infinity;
 		};
 		let samples = Math.ceil((to - from) / step) + 2;
@@ -195,7 +194,7 @@ export function findEclipses(s: Solution, observer: Uuid, from: number, to: numb
 		// Golden-section search for the least margin.
 		let x1 = b - GOLDEN * (b - a), x2 = a + GOLDEN * (b - a);
 		let f1 = m(x1), f2 = m(x2);
-		for (let k = 0; k < 80 && b - a > 1e-7; k++) {
+		for (let k = 0; k < 80 && b - a > 1e-2; k++) {
 			if (f1 < f2) {
 				b = x2; x2 = x1; f2 = f1; x1 = b - GOLDEN * (b - a); f1 = m(x1);
 			} else {
@@ -208,7 +207,7 @@ export function findEclipses(s: Solution, observer: Uuid, from: number, to: numb
 			let out = inside + dir * step;
 			for (let k = 0; k < 1000 && m(out) < 0; k++) out += dir * step;
 			let lo = inside, hi = out;
-			for (let k = 0; k < 60 && Math.abs(hi - lo) > 1e-7; k++) {
+			for (let k = 0; k < 60 && Math.abs(hi - lo) > 1e-2; k++) {
 				const mid = (lo + hi) / 2;
 				if (m(mid) < 0) lo = mid;
 				else hi = mid;

@@ -1,18 +1,20 @@
 // Timeline commands: the timeline's span, calendars
-// (docs/format/calendars.md#editing-a-calendar) and events (docs/design/timeline-system.md#events). Names follow docs/design/engine-boundary.md#intent-not-patches.
+// (docs/format/calendars.md#editing-a-calendar), events (docs/design/timeline-system.md#events)
+// and the calendar each view displays. Names follow docs/design/engine-boundary.md#intent-not-patches.
 import type { CalendarDraft, Commands, TimePoint, Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
 import { validateEntity, validateFragment } from "../io/schema.js";
 import { astronomy } from "../model/bodies.js";
-import { yearOf } from "../model/cycles.js";
+import { solarDayOf, yearOf } from "../model/cycles.js";
 import { CURRENT_VERSION } from "../io/version.js";
-import { compileEntity, timelineOf } from "../model/calendars.js";
-import { applySpanShrink, labelMap, outsideSpan, remapProject } from "../model/calendar-edit.js";
+import { compileEntity, timelineOf, type Span } from "../model/calendars.js";
+import { applySpanShrink, instantLabelMap, outsideSpan, remapProject } from "../model/calendar-edit.js";
+import { MAX_T, MIN_T } from "../kernels/time/index.js";
 import { brokenCalendar, shrinkTo } from "./sky-change.js";
 import { nameOf } from "../model/names.js";
 import { ArgsError, confirm, done, reject, stringArg, uuidArg, type CommandContext, type Handler } from "../commands.js";
 
-type TimelineCommand = Exclude<Extract<keyof Commands, `timeline.${string}` | `calendar.${string}` | `event.${string}`>, "timeline.setHome">;
+type TimelineCommand = Extract<keyof Commands, `timeline.${string}` | `calendar.${string}` | `event.${string}` | `view.${string}`>;
 
 
 /** The draft's fields, in a fresh object: unknown keys are left for the schema to refuse. */
@@ -39,29 +41,20 @@ function timeline(ctx: CommandContext): Entity {
 // ---------------------------------------------------------------------------
 // The timeline's span
 
-interface Span {
-	minDay: number;
-	maxDay: number;
-}
-
-/** The first day and last day the engine can represent between its two sentinels. */
-const FIRST_DAY = -2147483647;
-const LAST_DAY = 2147483646;
-
 function intArg(v: unknown, name: string): number {
 	if (typeof v !== "number" || !Number.isSafeInteger(v)) throw new ArgsError(`${name} must be an integer`);
 	return v;
 }
 
 const timelineSetSpan: Handler<"timeline.setSpan"> = (ctx, args) => {
-	const minDay = intArg(args.minDay, "minDay");
-	const maxDay = intArg(args.maxDay, "maxDay");
-	if (minDay < FIRST_DAY || maxDay > LAST_DAY) return reject("invalidSpan", "The timeline can't reach that far: days run from −2,147,483,647 to 2,147,483,646.");
-	if (minDay > maxDay) return reject("invalidSpan", "The timeline must start on or before the day it ends.");
+	const min = intArg(args.min, "min");
+	const max = intArg(args.max, "max");
+	if (min < MIN_T || max > MAX_T) return reject("invalidSpan", "The timeline can't reach that far: instants run to about 285 million years either side of t = 0.");
+	if (min > max) return reject("invalidSpan", "The timeline must start on or before the instant it ends.");
 	const t = timeline(ctx);
 	const old = t["span"] as Span;
-	if (old.minDay === minDay && old.maxDay === maxDay) return done;
-	const span = { minDay, maxDay };
+	if (old.min === min && old.max === max) return done;
+	const span = { min, max };
 	const next = ctx.tx.update(t.uuid, (c) => (c["span"] = span));
 	const broken = brokenCalendar(ctx, next);
 	if (broken) return reject("invalidSpan", `The calendars can't cover this span: ${broken.message}.`, [broken.id]);
@@ -75,16 +68,12 @@ const DEFAULT_MONTHS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", 
 
 /**
  * The body a new calendar follows: that of the timeline's first calendar that names one, else the
- * home world, else the first body orbiting a star; any of them only if it has a year.
+ * first body orbiting a star; either only if it has a year and a day.
  */
 function defaultBody(ctx: CommandContext, t: Entity): Uuid | null {
 	const sky = astronomy(ctx.store);
-	const candidates = [
-		...(t["calendars"] as Uuid[]).map((id) => ctx.store.get(id)?.["body"] as Uuid | undefined),
-		t["home"] as Uuid | undefined,
-		...sky.order,
-	];
-	return candidates.find((id): id is Uuid => id !== undefined && typeof yearOf(sky, id) !== "string") ?? null;
+	const candidates = [...(t["calendars"] as Uuid[]).map((id) => ctx.store.get(id)?.["body"] as Uuid | undefined), ...sky.order];
+	return candidates.find((id): id is Uuid => id !== undefined && typeof yearOf(sky, id) !== "string" && typeof solarDayOf(sky, id) !== "string") ?? null;
 }
 
 const calendarCreate: Handler<"calendar.create"> = (ctx, args) => {
@@ -108,8 +97,8 @@ const calendarCreate: Handler<"calendar.create"> = (ctx, args) => {
 		entity = { ...copy, uuid, name };
 	} else {
 		const body = defaultBody(ctx, t);
-		if (body === null) return reject("noBody", "A calendar follows the year of a body orbiting a star. Add one in the astronomical view first.");
-		// Twelve months of thirty days and a seven-day week, numbered from the timeline's day 0.
+		if (body === null) return reject("noBody", "A calendar follows the year and day of a body orbiting a star. Add one in the astronomical view first.");
+		// Twelve months of thirty days and a seven-day week, its year 1 beginning at t = 0.
 		entity = {
 			uuid,
 			type: "calendar",
@@ -118,7 +107,7 @@ const calendarCreate: Handler<"calendar.create"> = (ctx, args) => {
 			kind: "solar",
 			intercalation: "rules",
 			body,
-			epochDay: 0,
+			epoch: 0,
 			epochYear: 1,
 			epochWeekday: 0,
 			yearNumbering: { kind: "astronomical" },
@@ -155,7 +144,7 @@ const calendarEdit: Handler<"calendar.edit"> = (ctx, args) => {
 		const oldC = compileEntity(old, t, astronomy(ctx.store));
 		if (!oldC.ok) return reject("invalidCalendar", `The calendar as stored can't be computed, so its labels can't be kept: ${oldC.message}.`, [old.uuid]);
 		const ids = (e: Entity) => (e["months"] as { id: Uuid }[]).map((m) => m.id);
-		remapProject(ctx.tx, ctx.store, old.uuid, labelMap(oldC.tables, ids(old), newC.tables, ids(next)), t, astronomy(ctx.store));
+		remapProject(ctx.tx, ctx.store, old.uuid, instantLabelMap(oldC, ids(old), newC, ids(next)), t, astronomy(ctx.store));
 		// A re-snapped or remapped other calendar must still compute.
 		for (const id of t["calendars"] as Uuid[]) {
 			const other = ctx.store.get(id);
@@ -163,7 +152,7 @@ const calendarEdit: Handler<"calendar.edit"> = (ctx, args) => {
 			const r = compileEntity(other, t, astronomy(ctx.store));
 			if (!r.ok) return reject("invalidCalendar", `Keeping labels would break another calendar: ${r.message}.`, [old.uuid, id]);
 		}
-		const span = t["span"] as { minDay: number; maxDay: number };
+		const span = t["span"] as Span;
 		const outside = outsideSpan(ctx.store, span);
 		if (outside.length > 0) {
 			if (!ctx.confirmed("shrinkRange")) {
@@ -188,7 +177,33 @@ const calendarDelete: Handler<"calendar.delete"> = (ctx, args) => {
 		return reject("inUse", `${String(cal["name"])} is used by ${names}. Change them to another calendar first.`, [cal.uuid, ...users]);
 	}
 	ctx.tx.update(t.uuid, (c) => (c["calendars"] = list.filter((id) => id !== cal.uuid)));
+	// Views that displayed it fall back to the counter.
+	const project = ctx.store.get(ctx.store.roots.project);
+	const view = project ? ctx.store.get(project["view"] as Uuid) : undefined;
+	const display = view?.["display"] as Record<string, Uuid | null> | undefined;
+	if (view && display && Object.values(display).includes(cal.uuid)) {
+		ctx.tx.update(view.uuid, (v) => (v["display"] = Object.fromEntries(Object.entries(display).map(([k, id]) => [k, id === cal.uuid ? null : id]))));
+	}
 	ctx.tx.remove(cal.uuid);
+	return done;
+};
+
+// ---------------------------------------------------------------------------
+// The calendar a view displays
+
+/**
+ * Which calendar the timeline or the astronomical view shows dates in, or null for the counter.
+ * Saved in view.json; one undo step like any other change.
+ */
+const viewSetDisplay: Handler<"view.setDisplay"> = (ctx, args) => {
+	if (args.view !== "timeline" && args.view !== "astronomy") throw new ArgsError("view must be timeline or astronomy");
+	const calendar = args.calendar === null ? null : calendarArg(ctx, args.calendar).uuid;
+	const project = ctx.store.get(ctx.store.roots.project);
+	const view = project ? ctx.store.get(project["view"] as Uuid) : undefined;
+	if (!view) throw new ArgsError("the project has no view");
+	const display = (view["display"] as Record<string, Uuid | null> | undefined) ?? { timeline: null, astronomy: null };
+	if (display[args.view] === calendar) return done;
+	ctx.tx.update(view.uuid, (v) => (v["display"] = { ...display, [args.view]: calendar }));
 	return done;
 };
 
@@ -342,6 +357,7 @@ export const timelineCommands: { [N in TimelineCommand]: Handler<N> } = {
 	"calendar.create": calendarCreate,
 	"calendar.edit": calendarEdit,
 	"calendar.delete": calendarDelete,
+	"view.setDisplay": viewSetDisplay,
 	"event.create": eventCreate,
 	"event.setStart": setPoint("start"),
 	"event.setEnd": setPoint("end"),

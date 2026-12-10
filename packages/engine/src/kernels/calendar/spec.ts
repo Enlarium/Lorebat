@@ -1,16 +1,19 @@
 // The calendar kernel's inputs and compiled form: docs/format/calendars.md and
 // docs/design/engine-boundary.md#kernel-conventions.
 //
+// The kernel counts the calendar's own days: local day 0 begins at its epoch instant, and a day is
+// the mean solar day of the body it follows. The host turns instants into local days through the
+// calendar's clock (../time/clock.ts), so `epochDay` is 0 in every spec the host builds.
+//
 // Numbers in, numbers out. The host turns a calendar entity into a CalendarSpec (month ids
 // become indices, cycles become exact lengths in billionths of a day), and the kernel compiles
 // it to typed arrays. Nothing in kernels/ imports anything outside kernels/.
 
-/** Indeterminate past and future: every real day sorts between them. */
-export const PAST = -2147483648;
-export const FUTURE = 2147483647;
-/** The days the engine can represent between the sentinels. */
-export const MIN_DAY = -2147483647;
-export const MAX_DAY = 2147483646;
+/**
+ * Local days: day 0 begins at the calendar's epoch instant (see ../time/clock.ts). The day
+ * sentinels stand for the instant sentinels, and the days a calendar can represent lie between.
+ */
+export { PAST_DAY, FUTURE_DAY, MIN_DAY, MAX_DAY } from "../time/clock.js";
 
 export const NANO = 1_000_000_000n;
 

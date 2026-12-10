@@ -1,7 +1,9 @@
 // Formatting days for display: docs/format/calendars.md#year-numbering and #outside-the-range-or-the-span.
 // The string half of the calendar leaf; the arithmetic it uses is in convert.ts.
 import { dayToDate, rangeDays, weekday, yearOf } from "./convert.js";
-import { FUTURE, PAST, type CompiledCalendar } from "./spec.js";
+import { FUTURE_DAY, PAST_DAY, type CompiledCalendar } from "./spec.js";
+import { dayOf, timeOfDay, type Clock } from "../time/clock.js";
+import { FUTURE, PAST } from "../time/instant.js";
 
 export interface MonthName {
 	name: string;
@@ -34,6 +36,8 @@ export interface CalendarNames {
 export interface CalendarView {
 	tables: CompiledCalendar;
 	names: CalendarNames;
+	/** Instants to the calendar's local days: its epoch and day length. */
+	clock: Clock;
 }
 
 /** A year as shown: its number and its era, if the numbering has one. */
@@ -85,8 +89,8 @@ const scratch = [0, 0, 0];
 
 export function formatDay(v: CalendarView, day: number): DayDisplay {
 	const c = v.tables;
-	if (day <= PAST) return { text: "Past", date: null, outside: "past" };
-	if (day >= FUTURE) return { text: "Future", date: null, outside: "future" };
+	if (day <= PAST_DAY) return { text: "Past", date: null, outside: "past" };
+	if (day >= FUTURE_DAY) return { text: "Future", date: null, outside: "future" };
 	const [first, last] = rangeDays(c);
 	if (day < first) return { text: `before ${v.names.calendarName}`, date: null, outside: "before" };
 	if (day > last) return { text: `after ${v.names.calendarName}`, date: null, outside: "after" };
@@ -99,4 +103,29 @@ export function formatDay(v: CalendarView, day: number): DayDisplay {
 		date: { year: y, month: m, day: d, yearText: yt, monthName, weekday: v.names.weekdays[weekday(c, day)] ?? "" },
 		outside: null,
 	};
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** A local time of day as hh:mm, a local hour being 1/24 of the calendar's day. */
+export function timeText(fraction: number): string {
+	const minutes = Math.min(24 * 60 - 1, Math.floor(fraction * 24 * 60 + 1e-9));
+	return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/** The local day an instant falls in. */
+export function dayAt(v: CalendarView, t: number): number {
+	return dayOf(v.clock, t);
+}
+
+/**
+ * An instant as a date of the calendar, with the local time of day unless `withTime` is false or
+ * the instant has no date (a sentinel, or outside the calendar's range).
+ */
+export function formatInstant(v: CalendarView, t: number, withTime = true): DayDisplay {
+	if (t <= PAST) return { text: "Past", date: null, outside: "past" };
+	if (t >= FUTURE) return { text: "Future", date: null, outside: "future" };
+	const d = formatDay(v, dayOf(v.clock, t));
+	if (!withTime || d.date === null) return d;
+	return { ...d, text: `${d.text} ${timeText(timeOfDay(v.clock, t))}` };
 }

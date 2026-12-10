@@ -1,8 +1,8 @@
 // Structured panels: docs/design/wiki.md#structured-panels.
 //
-// Draft: the panel lists the subject's full history, but dates are shown as raw day numbers
-// and nothing is marked at the cursor yet. The calendar kernel exists now (kernels/calendar); the panel
-// doesn't use it yet.
+// Draft: the panel lists the subject's full history, but dates are shown on the counter (a
+// duration from t = 0) and nothing is marked at the cursor yet. A display calendar for the wiki is
+// still to come.
 import type { EntityTypeName, PanelItem, PanelRow, PanelSection, Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
 import type { Store } from "../model/store.js";
@@ -10,8 +10,9 @@ import { displayName, pageRef } from "../model/names.js";
 
 import { descendants } from "../model/places.js";
 import { astronomy } from "../model/bodies.js";
-import { AU, formatNumber, PLANET_CLASS_LABELS, SOLAR_LUMINOSITY } from "../kernels/orbits/index.js";
+import { AU, COMPOSITION_LABELS, formatNumber, LIFE_STAGE_LABELS, SOLAR_LUMINOSITY, TRAIT_LABELS, typeLabel, valueOf, type BodyClass, type BodySubtype } from "../kernels/orbits/index.js";
 import { sortDay, type TimePoint as Point } from "../model/points.js";
+import { formatCounter, HOUR, STANDARD_DAY } from "../kernels/time/index.js";
 
 interface Participant {
 	entity: Uuid;
@@ -69,45 +70,54 @@ function placePanel(store: Store, place: Entity): PanelSection[] {
 	return compact([section("Place", rows), section("Events here", eventRows(store, events))]);
 }
 
-const KIND_LABELS: Record<string, string> = { system: "System", star: "Star", planet: "Planet", moon: "Moon", minor: "Minor body" };
-
 function bodyPanel(store: Store, body: Entity): PanelSection[] {
 	const s = astronomy(store);
 	const b = s.bodies.get(body.uuid);
 	const dv = b?.derived;
-	const days = (seconds: number | null | undefined) => (seconds == null ? null : `${formatNumber((seconds * 1000) / s.dayLengthMs, 6)} days`);
-	const rows: PanelRow[] = [{ label: "Kind", items: [text(KIND_LABELS[String(body["kind"])] ?? String(body["kind"]))] }];
+	const cls = body["class"] as BodyClass;
+	// Durations in SI units: hours, standard days of 86 400 s, and for the year also the body's own days.
+	const solarDay = dv ? valueOf(dv, "solarDay") : null;
+	const days = (seconds: number | null, local = false) => {
+		if (seconds === null) return null;
+		const si = seconds < 2 * STANDARD_DAY ? `${formatNumber(seconds / HOUR, 5)} h` : `${formatNumber(seconds / STANDARD_DAY, 6)} standard days`;
+		return local && solarDay !== null && solarDay > 0 ? `${si} (${formatNumber(seconds / solarDay, 6)} local days)` : si;
+	};
+	const rows: PanelRow[] = [{ label: "Type", items: [text(typeLabel(cls, body["subtype"] as BodySubtype | undefined))] }];
 	const parent = body["parent"];
 	if (typeof parent === "string") rows.push({ label: "Orbits", items: [ref(store, parent)] });
 	const children = b?.children ?? [];
-	if (children.length > 0) rows.push({ label: body["kind"] === "system" ? "Bodies" : "Orbited by", items: children.map((c) => ref(store, c)) });
+	if (children.length > 0) rows.push({ label: "Orbited by", items: children.map((c) => ref(store, c)) });
 	const physical: PanelRow[] = [];
 	const add = (label: string, value: string | null) => {
 		if (value !== null) physical.push({ label, items: [text(value)] });
 	};
 	if (dv) {
-		add("Mass", dv.totalMass > 0 && body["kind"] === "system" ? `${formatNumber(dv.totalMass, 4)} kg` : dv.mass > 0 ? `${formatNumber(dv.mass, 4)} kg` : null);
-		add("Year", days(dv.period));
-		add("Distance", dv.semiMajorAxis === null ? null : `${formatNumber(dv.semiMajorAxis / AU, 5)} au`);
-		add("Eccentricity", dv.eccentricity === null || !body["orbit"] ? null : formatNumber(dv.eccentricity, 4));
-		add("Day", days(dv.solarDay));
-		add("Month", body["kind"] === "moon" ? days(dv.synodicPeriod) : null);
-		add("Surface gravity", dv.surfaceGravity === null ? null : `${formatNumber(dv.surfaceGravity, 3)} m/s²`);
-		const st = dv.star;
-		if (st) {
-			add("Type", st.spectralType);
-			add("Colour", st.colorName);
-			add("Temperature", st.temperature ? `${formatNumber(st.temperature.value, 4)} K` : null);
-			add("Luminosity", dv.luminosity === null ? null : `${formatNumber(dv.luminosity / SOLAR_LUMINOSITY, 4)} L☉`);
+		const v = (id: Parameters<typeof valueOf>[1]) => valueOf(dv, id);
+		const n = (x: number | null, digits: number, unit: string, scale = 1) => (x === null ? null : `${formatNumber(x / scale, digits)} ${unit}`);
+		add("Mass", n(v("mass"), 4, "kg"));
+		if (children.length > 0 && body["parent"] === null) add("System mass", n(v("totalMass"), 4, "kg"));
+		add("Year", days(v("period"), true));
+		add("Distance", n(v("semiMajorAxis"), 5, "au", AU));
+		add("Eccentricity", v("eccentricity") === null ? null : formatNumber(v("eccentricity")!, 4));
+		add("Day", days(v("solarDay")));
+		const p = typeof parent === "string" ? s.bodies.get(parent) : undefined;
+		if (p && p.derived.light !== null && dv.light === p.derived.light && p.record.uuid !== dv.light) add("Month", days(v("synodicPeriod")));
+		add("Surface gravity", n(v("surfaceGravity"), 3, "m/s²"));
+		add("Spectral type", dv.spectralType);
+		add("Life stage", dv.lifeStage ? LIFE_STAGE_LABELS[dv.lifeStage] : null);
+		if (cls === "star" || cls === "remnant" || body["subtype"] === "brownDwarf") {
+			add("Temperature", n(v("temperature"), 4, "K"));
+			add("Luminosity", n(v("luminosity"), 4, "L☉", SOLAR_LUMINOSITY));
 		}
-		const pl = dv.planet;
-		if (pl) {
-			add("Type", pl.planetClass ? PLANET_CLASS_LABELS[pl.planetClass] : null);
-			add("Surface temperature", pl.surfaceTemperature ? `${formatNumber(pl.surfaceTemperature.value - 273.15, 3)} °C` : null);
-			add("Surface pressure", pl.atmosphere ? `${formatNumber(pl.atmosphere.pressure / 101_325, 4)} atm` : null);
-			const moons = pl.moons.filter((m) => m.major).length;
-			if (pl.moons.length > 0) add("Moons", moons === pl.moons.length ? String(moons) : `${pl.moons.length} (${moons} major)`);
+		add("Composition", dv.compositionLabel ? COMPOSITION_LABELS[dv.compositionLabel] : null);
+		if (cls === "terrestrial") {
+			const Ts = v("surfaceTemperature");
+			add("Surface temperature", Ts === null ? null : `${formatNumber(Ts - 273.15, 3)} °C`);
+			add("Surface pressure", n(v("pressure"), 4, "atm", 101_325));
 		}
+		const moons = children.filter((c) => s.bodies.get(c)!.record.class !== "belt").length;
+		if (moons > 0 && cls !== "star" && cls !== "remnant") add("Moons", String(moons));
+		if (dv.traits.length > 0) physical.push({ label: "Traits", items: dv.traits.map((t) => text(TRAIT_LABELS[t])) });
 	}
 	return compact([section("Body", rows), section("Physical", physical)]);
 }
@@ -168,12 +178,12 @@ function participatesIn(store: Store, uuid: Uuid): Entity[] {
 	return [...store.ofType("event")].filter((e) => e["subject"] === uuid || ((e["participants"] as Participant[] | undefined) ?? []).some((p) => p.entity === uuid));
 }
 
-/** Days as numbers until calendar formatting exists. */
+/** A point on the counter, until the wiki has a display calendar. */
 export function formatPoint(p: Point | undefined): string {
 	if (!p) return "unknown";
 	switch (p.state) {
 		case "exact":
-			return `day ${p.day}`;
+			return formatCounter(p.t);
 		case "indeterminate":
 			return p.dir === "past" ? "long ago" : "far future";
 		case "bounded":

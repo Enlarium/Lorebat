@@ -4,17 +4,17 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 7
+		"patch": 9
 	},
 	"name": "Harvest fair",
 	"kind": "general",
 	"start": {
 		"state": "exact",
-		"day": 9135
+		"t": 789264000
 	},
 	"end": {
 		"state": "exact",
-		"day": 9135
+		"t": 789264000
 	},
 	"description": "",
 	"tags": [

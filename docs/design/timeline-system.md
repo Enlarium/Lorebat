@@ -17,7 +17,7 @@ The system is a worldbuilding and writing editor. It tracks people, places, thin
 
 ## Calendar
 
-The timeline owns time; calendars only name it. Every exact date is stored as a whole-number day on the timeline, and the timeline's `span` (`minDay` to `maxDay`) holds every exact day: beyond it lie past and future indeterminate. A project defines one or more custom calendars, each a view onto that same day count, and none is primary. Calendar dates (year, month, day) are computed only for display and input, and the finest unit is one day. The exact arithmetic is normative and lives in [Calendars](../format/calendars.md).
+The timeline owns time; calendars only name it. Every exact moment is stored as an **instant**, a whole number of SI seconds from t = 0 that belongs to no world and no calendar, and the timeline's `span` (`min` to `max`) holds every exact instant: beyond it lie past and future indeterminate. A project defines one or more custom calendars, each counting the days of the world it is kept on over those same instants, and none is primary. Calendar dates (year, month, day, and a local time of day) are computed only for display and input. Without a calendar, an instant is shown on the **counter**, as time since t = 0 in SI units. The exact arithmetic is normative and lives in [Calendars](../format/calendars.md).
 
 ### Definition
 
@@ -26,7 +26,7 @@ The timeline owns time; calendars only name it. Every exact date is stored as a 
   "name": "Reckoning",
   "kind": "solar",
   "intercalation": "rules",
-  "epochDay": 0,
+  "epoch": 0,
   "epochYear": 0,
   "epochWeekday": 0,
   "yearNumbering": { "kind": "astronomical" },
@@ -52,15 +52,15 @@ The timeline owns time; calendars only name it. Every exact date is stored as a 
 - **Leap rules add up.** Every rule matching a year adds its days to its target month. Nested Gregorian-style cycles need no special cases.
 - **Months have ids.** Everything that refers to a month uses its permanent id, so months can be renamed or reordered freely.
 - **Intercalary days** (outside any regular month) are a month flagged `intercalary`, attached to the month before or after it for month arithmetic. A month flagged `leap` exists only in the years that give it days.
-- **Weeks run continuously from `epochDay`,** including through intercalary days. `epochWeekday` is the weekday of `epochDay`.
+- **Weeks run continuously from the epoch,** including through intercalary days. `epochWeekday` is the weekday of the day that starts at `epoch`.
 - **Conversion.** On load, build a table of the day each year starts on. A day converts to a date by binary search over that table, then a walk through the months.
 
 ### Editing a calendar after data exists
 
 When a calendar edit is saved, the user chooses:
 
-- **Keep moments:** day numbers are unchanged, so some dates show new labels.
-- **Keep labels:** every exact point's day number is rewritten so it keeps its old year, month and day.
+- **Keep moments:** instants are unchanged, so some dates show new labels.
+- **Keep labels:** every exact point's instant is rewritten so it keeps its old year, month, day and local time.
 
 Bindings and recurrences store rules rather than results, so they re-evaluate correctly under either choice. Shrinking the timeline's span so existing exact points fall outside it is converted to indeterminate after confirmation. Shrinking a calendar's range never needs confirmation.
 
@@ -70,7 +70,7 @@ Every time point has one of four stored states. Approximate is not a separate st
 
 | State | Stored value | Meaning | Can be bound |
 | --- | --- | --- | --- |
-| Exact | One day number | A single day | Yes |
+| Exact | One instant | A single moment | Yes |
 | Indeterminate | `past` or `future` | Outside the timeline's span in that direction (eternal or out of scope) | Yes |
 | Bounded | Start and end points, each exact or indeterminate | Somewhere within the span, inclusive | Yes, by start, middle or end |
 | Unknown | Nothing | A placeholder to be replaced | No |
@@ -90,7 +90,7 @@ Indeterminate values sort outside the range: past before every day, future after
 
 Time points show an absolute value on the left and a value relative to the reference cursor on the right.
 
-- **Absolute:** the calendar date. Indeterminate points display as **Past** or **Future**.
+- **Absolute:** the date in the view's display calendar, or the counter when it has none. Indeterminate points display as **Past** or **Future**.
 - **Relative:** a calendar-based difference such as "3y 2m 5d ago": whole years by the age rule, then whole months, then days. Any point after the reference cursor displays as **Future**, even if its absolute value is known.
 - **Bounded** points show their range in both columns.
 
@@ -176,7 +176,7 @@ A time difference is an ordered list of operations applied to a starting day, in
 
 | Operation | Meaning | Example |
 | --- | --- | --- |
-| `shift(n, unit)` | Move by n days, weeks, months or years; negative is earlier | +3 months |
+| `shift(n, unit)` | Move by n seconds, minutes, hours, days, weeks, months or years; negative is earlier | +3 months |
 | `toStart(unit)` / `toEnd(unit)` | First or last day of the current week, month or year | Start of the month |
 | `nth(n, unit, within, fit)` | The nth day, weekday, week or month of the current month or year; negative counts from the end. `fit` says whether partial weeks count | 3rd day; last full week; 5th Friday |
 | `weekday(d, n)` | The nth weekday d on or after the current day; negative n is on or before | Next Moonday |
@@ -250,9 +250,9 @@ A recurring event is a rule that generates instances on demand, for the visible 
   "end": { "type": "count | timePoint | none", "value": "..." },
   "missing": "skip | fallBack",
   "overrides": {
-    "7":  { "status": "cancelled", "expectedDay": 47830 },
-    "12": { "status": "edited", "expectedDay": 48211, "event": {} },
-    "15": { "status": "materialized", "expectedDay": 49306, "event": {} }
+    "7":  { "status": "cancelled", "expected": 4132512000 },
+    "12": { "status": "edited", "expected": 4165430400, "event": {} },
+    "15": { "status": "materialized", "expected": 4260038400, "event": {} }
   }
 }
 ```
@@ -265,7 +265,7 @@ A recurring event is a rule that generates instances on demand, for the visible 
 
 ## Cursors
 
-The project has a current-day cursor and an optional inspection cursor. Both are saved in the project's view state (`view.json`) and have no effect on warnings, constraints or bindings.
+The project has a current-moment cursor and an optional inspection cursor, both instants. Both are saved in the project's view state (`view.json`) and have no effect on warnings, constraints or bindings.
 
 |  | Current day | Inspection cursor |
 | --- | --- | --- |
@@ -335,7 +335,7 @@ A project is a folder of JSON files, one per entity, each identified by a UUID. 
 | Entity | Count per project | References |
 | --- | --- | --- |
 | Project | 1 | Timeline, wiki, settings and view |
-| Timeline | 1 | Calendars; holds the span and the home world |
+| Timeline | 1 | Calendars; holds the span |
 | Wiki | 1 | Home, header and sidebar articles |
 | Settings | 1 | None; holds the default death state, chain limit, snap mode and strand lock |
 | View | 1 | Saved filters, via its filter expressions; holds the cursors, global filter and strand layout |
@@ -366,6 +366,7 @@ The timeline viewport is a panel of one to four strands shown side by side. Each
 
 - **Time runs downward:** earlier at the top, later at the bottom. Each strand is a column.
 - **Locked by default.** Strands scroll and zoom together; a toggle unlocks them.
+- **Display calendar.** The toolbar picks the calendar the timeline shows, or the counter; the choice is saved in `view.json` as `display.timeline`. Moments are entered in the same calendar, with an optional local time, or as counter values. Ticks fall on that calendar's days, months and years, with local hours between days when zoomed in; the counter ticks at round SI steps.
 - **Date columns.** Absolute dates run down the left edge and relative dates down the right, shared by all strands. A selected or hovered point shows its own exact values.
 - **Cursors** are horizontal lines across every strand. The greyed-out future band spans all strands.
 

@@ -5,14 +5,19 @@
 // after the user chooses keep labels or keep moments. Rule-based calendars only for now.
 //
 // A calendar follows bodies (docs/format/calendars.md#astronomical-characteristics): the body
-// whose orbit is its year and the satellite whose synodic period is its month.
+// whose orbit is its year and the satellite whose synodic period is its month. Its day is the
+// mean solar day of the world it is kept on: the year's body, or the satellite's parent for a
+// lunar calendar. Its epoch is an instant, entered in the calendar the timeline shows.
 import type { EngineClient, Subscription } from "@lorebat/client";
 import type { AstronomyInfo, CalendarDraft, CalendarPreview, EntityData, MonthDraft, Uuid } from "@lorebat/protocol";
-import { formatDay, monthLength, monthStart, weekday, yearOf, yearStart, type CalendarView } from "@lorebat/engine/calendar";
+import { valueOf } from "@lorebat/engine/orbits";
+import { dayOf, formatCounter, formatDay, formatDuration, monthLength, monthStart, startOf, weekday, yearOf, yearStart, type CalendarView } from "@lorebat/engine/calendar";
 import { clear, h } from "../dom.js";
 import { run } from "../commands.js";
 import { button, checkbox, choose, field, intInput, listEditor, select, textInput } from "../form.js";
 import { pickPage } from "../wiki/picker.js";
+import { TimePointInput } from "./time-point-input.js";
+import type { Reckoning } from "./time-point-form.js";
 
 export interface CalendarPanelHost {
 	readonly client: EngineClient;
@@ -20,8 +25,10 @@ export interface CalendarPanelHost {
 	calendars(): { id: Uuid; name: string }[];
 	/** The calendar the timeline shows. */
 	shown(): Uuid | null;
-	/** The day at the centre of the timeline, where the preview starts. */
-	centerDay(): number;
+	/** The instant at the centre of the timeline, where the preview starts. */
+	centerInstant(): number;
+	/** What the timeline shows moments in, for the epoch: null for the counter, undefined while it loads. */
+	reckoning(): Reckoning | undefined;
 }
 
 type Numbering = CalendarDraft["yearNumbering"]["kind"];
@@ -182,10 +189,12 @@ export class CalendarPanel {
 			return;
 		}
 		const byId = new Map(a.bodies.map((b) => [b.uuid, b]));
-		const kindOf = (id: Uuid | null | undefined) => (id ? byId.get(id)?.given.kind : undefined);
-		const daySeconds = a.dayLengthMs / 1000;
-		const days = (s: number | null) => (s === null ? "" : `${(s / daySeconds).toFixed(6)} days`);
-		const planets = a.bodies.filter((b) => kindOf(b.given.parent) === "star");
+		// The world the calendar is kept on gives its day.
+		const world = d.kind === "lunar" && !d.body ? byId.get(byId.get(d.satellite ?? "")?.given.parent ?? "") : byId.get(d.body ?? "");
+		const daySeconds = world ? valueOf(world.derived, "solarDay") : null;
+		const days = (s: number | null) => (s === null ? "" : daySeconds ? `${(s / daySeconds).toFixed(6)} days of ${world!.given.name}` : formatDuration(s, false));
+		// Bodies that orbit their light: their orbit is a year.
+		const planets = a.bodies.filter((b) => b.derived.light !== null && b.derived.light === b.given.parent);
 		const satellites = a.bodies.filter((b) => (d.body ? b.given.parent === d.body : planets.some((p) => p.uuid === b.given.parent)));
 		const none = ["", "None"] as const;
 		const yearOptional = d.kind === "lunar";
@@ -194,7 +203,7 @@ export class CalendarPanel {
 		clear(
 			this.skyBox,
 			h("h3", null, "Astronomy"),
-			h("p", { class: "hint" }, "The body whose orbit is the year, and the satellite whose month, seen from that body, is the month."),
+			h("p", { class: "hint" }, "The body whose orbit is the year, and the satellite whose month, seen from that body, is the month. The calendar's day is the mean solar day of the world it is kept on."),
 			field(
 				"Year from",
 				select([...(yearOptional || !d.body ? [none] : []), ...planets.map((b) => [b.uuid, b.given.name] as const)], d.body ?? "", (v) => {
@@ -204,7 +213,7 @@ export class CalendarPanel {
 					this.renderSky(d, re);
 					re();
 				}),
-				h("span", { class: "hint" }, year ? days(year.derived.period) : ""),
+				h("span", { class: "hint" }, year ? days(valueOf(year.derived, "period")) : ""),
 			),
 			d.kind === "solar"
 				? null
@@ -216,12 +225,38 @@ export class CalendarPanel {
 							this.renderSky(d, re);
 							re();
 						}),
-						h("span", { class: "hint" }, month ? days(month.derived.synodicPeriod) : ""),
+						h("span", { class: "hint" }, month ? days(valueOf(month.derived, "synodicPeriod")) : ""),
 					),
+			h(
+				"p",
+				{ class: world && !daySeconds ? "hint validity" : "hint" },
+				!world
+					? "Choose a body: the calendar takes its day from it."
+					: daySeconds
+						? `A day is ${world.given.name}'s mean solar day: ${dayText(daySeconds)}.`
+						: `${world.given.name} has no solar day (it is tidally locked, or its spin is unknown), so the calendar has no day.`,
+			),
 		);
 	}
 
-	private renderForm(): void {
+	/** The epoch, entered as the timeline shows moments; the counter while that loads. */
+	private epochInput(d: CalendarDraft, ch: () => void): HTMLElement {
+		const shown = this.host.reckoning() ?? null;
+		const input = new TimePointInput(
+			shown,
+			{ state: "exact", t: d.epoch },
+			d.epoch,
+			(p) => {
+				if (p.state !== "exact") return;
+				d.epoch = p.t;
+				ch();
+			},
+			{ exactOnly: true },
+		);
+		return input.element;
+	}
+
+		private renderForm(): void {
 		const d = this.draft;
 		if (!d) return;
 		this.updateButtons();
@@ -269,14 +304,8 @@ export class CalendarPanel {
 				"section",
 				null,
 				h("h3", null, "Epoch"),
-				h("p", { class: "hint" }, "Which timeline day starts which year, and its weekday."),
-				field(
-					"Day",
-					intInput(d.epochDay, (v) => {
-						d.epochDay = v;
-						ch();
-					}),
-				),
+				h("p", { class: "hint" }, "The moment a year starts, and the weekday of the day it starts."),
+				field("Starts", this.epochInput(d, ch)),
 				field(
 					"Year",
 					intInput(d.epochYear, (v) => {
@@ -579,7 +608,7 @@ export class CalendarPanel {
 		const t = v.tables;
 		const first = t.firstYear;
 		const last = t.firstYear + t.years - 1;
-		const center = yearOf(t, this.host.centerDay());
+		const center = yearOf(t, dayOf(v.clock, this.host.centerInstant()));
 		let y = this.previewYear ?? (Number.isNaN(center) ? Math.max(first, Math.min(last, t.epochYear)) : center);
 		y = Math.max(first, Math.min(last, y));
 		this.previewYear = y;
@@ -612,7 +641,7 @@ export class CalendarPanel {
 			this.previewBox,
 			h("h3", null, "Preview"),
 			h("div", { class: "cal-year-nav" }, button("‹", () => go(-1), { disabled: y <= first, class: "icon", title: "Previous year" }), yearBox, button("›", () => go(1), { disabled: y >= last, class: "icon", title: "Next year" })),
-			h("p", { class: "hint" }, `Starts ${formatDay(v, start).text}, ${v.names.weekdays[weekday(t, start)] ?? ""}; ${length} days. Timeline day ${start}.`),
+			h("p", { class: "hint" }, `Starts ${formatDay(v, start).text}, ${v.names.weekdays[weekday(t, start)] ?? ""}; ${length} days, from ${formatCounter(startOf(v.clock, start), false)}.`),
 			h("table", { class: "cal-months" }, h("thead", null, h("tr", null, h("th", null, "Month"), h("th", null, "Days"), h("th", null, "Starts on"))), h("tbody", null, rows)),
 		);
 	}
@@ -654,4 +683,12 @@ export class CalendarPanel {
 		this.selected = null;
 		this.refresh();
 	}
+}
+
+/** A day length as hours, minutes and seconds: "24 h", "30 h 12 min 4.5 s". */
+function dayText(seconds: number): string {
+	const h = Math.floor(seconds / 3600);
+	const m = Math.floor((seconds % 3600) / 60);
+	const s = Math.round((seconds % 60) * 1000) / 1000;
+	return [`${h} h`, m ? `${m} min` : "", s ? `${s} s` : ""].filter(Boolean).join(" ");
 }

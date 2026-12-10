@@ -144,7 +144,7 @@ The commands and queries are listed in the [Engine Boundary](./engine-boundary.m
 
 The first implementation covers the wiki alone, end to end: engine, client, storage adapter and UI. What it leaves out, and why:
 
-- **Dates in structured panels** are shown as day numbers, and nothing is marked at the cursor (ages, "now", relative display). Both need the calendar kernels, which don't exist yet.
+- **Dates in structured panels** are shown on the counter, as time since t = 0, and nothing is marked at the cursor (ages, "now", relative display). A display calendar for the wiki is still to come.
 - **Viewport links** (open in timeline, open in tree) are absent, since those viewports are.
 - **`orphanArticle`** isn't raised: there are no commands yet that delete a person, place, event or reserved entity.
 - **Checks** don't run, so no warning files are created or changed. A project with warnings keeps them as they are, as a reader that runs no checks must.

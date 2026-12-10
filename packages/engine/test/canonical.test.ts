@@ -3,7 +3,7 @@ import { canonicalText, CanonicalError } from "../src/io/canonical.js";
 import { parseJson } from "../src/io/json.js";
 import { readFixture, text, uuid } from "./helpers.js";
 
-const V = { major: 0, minor: 0, patch: 7 };
+const V = { major: 0, minor: 0, patch: 9 };
 
 /** Rebuilds an object with its keys in reverse order, at every depth. */
 function reversed(v: unknown): unknown {
@@ -35,14 +35,14 @@ describe("canonicalText", () => {
 			type: "recurrence",
 			version: V,
 			template: { name: "t" },
-			start: { state: "exact", day: 0 },
+			start: { state: "exact", t: 0 },
 			period: { every: 1, unit: "day" },
 			selector: [],
 			duration: [],
 			end: { type: "none" },
 			missing: "skip",
 			overrides: Object.fromEntries(
-				["10", "9", "100", "0"].map((k) => [k, { status: "cancelled", expectedDay: Number(k) }]),
+				["10", "9", "100", "0"].map((k) => [k, { status: "cancelled", expected: Number(k) }]),
 			),
 		});
 		const keys = [...out.matchAll(/^\t\t"(\d+)": \{/gm)].map((m) => m[1]);
@@ -60,7 +60,7 @@ describe("canonicalText", () => {
 			parents: [],
 		});
 		expect(out).toBe(
-			`{\n\t"uuid": "${uuid(2)}",\n\t"type": "place",\n\t"version": {\n\t\t"major": 0,\n\t\t"minor": 0,\n\t\t"patch": 7\n\t},\n\t"name": "Nowhere",\n\t"parents": []\n}\n`,
+			`{\n\t"uuid": "${uuid(2)}",\n\t"type": "place",\n\t"version": {\n\t\t"major": 0,\n\t\t"minor": 0,\n\t\t"patch": 9\n\t},\n\t"name": "Nowhere",\n\t"parents": []\n}\n`,
 		);
 	});
 
@@ -71,14 +71,14 @@ describe("canonicalText", () => {
 			version: V,
 			name: "e",
 			kind: "general",
-			start: { end: { day: 5, state: "exact" }, start: { dir: "past", state: "indeterminate" }, state: "bounded" },
-			end: { day: 5, state: "exact" },
+			start: { end: { t: 5, state: "exact" }, start: { dir: "past", state: "indeterminate" }, state: "bounded" },
+			end: { t: 5, state: "exact" },
 			description: "",
 			tags: [],
 			participants: [],
 			places: [],
 		});
-		expect(out).toContain('"start": {\n\t\t"state": "bounded",\n\t\t"start": {\n\t\t\t"state": "indeterminate",\n\t\t\t"dir": "past"\n\t\t},\n\t\t"end": {\n\t\t\t"state": "exact",\n\t\t\t"day": 5');
+		expect(out).toContain('"start": {\n\t\t"state": "bounded",\n\t\t"start": {\n\t\t\t"state": "indeterminate",\n\t\t\t"dir": "past"\n\t\t},\n\t\t"end": {\n\t\t\t"state": "exact",\n\t\t\t"t": 5');
 	});
 
 	it("rejects non-integers and unknown fields", () => {

@@ -4,9 +4,10 @@ import { fitScale, project, radial } from "../src/astronomy/scale.js";
 import { fitSpace, sizeAt, toScene } from "../src/astronomy/space-scale.js";
 import { showDeg, showRa } from "../src/astronomy/sky-panel.js";
 import type { BodyDraft, BodyInfo } from "@lorebat/protocol";
-import { draftOf, parseDraft, stable } from "../src/astronomy/draft.js";
+import { changeClass, draftOf, draftOfGiven, FIELDS, parseDraft, pinField, releasedBy, stable, stateOf, unpinField } from "../src/astronomy/draft.js";
+import { texToMathML } from "../src/astronomy/math.js";
+import { FIELD_CATALOG, helpFor, template, TEMPLATES, VALUE_CATALOG } from "@lorebat/engine/orbits";
 
-const DAY_MS = 86_400_000;
 const AU = 149_597_870_700;
 
 describe("quantity input", () => {
@@ -31,39 +32,39 @@ describe("quantity input", () => {
 	});
 
 	it("fills a pair's other member from SI", () => {
-		expect(siToText(AU, "au", DAY_MS)).toBe("1");
-		expect(siToText(365.256 * 86_400, "localDay", DAY_MS)).toBe("365.256");
-		expect(siToText(null, "au", DAY_MS)).toBe("");
+		expect(siToText(AU, "au")).toBe("1");
+		expect(siToText(365.256 * 86_400, "earthDay")).toBe("365.256");
+		expect(siToText(null, "au")).toBe("");
 	});
 
 	it("shows values in a unit fit for their size, with a familiar one beside it", () => {
-		expect(showValue(1.98841e30, "mass", DAY_MS)).toBe("1.98841 × 10³⁰ kg (1 M☉)");
-		expect(showValue(7.12826e24, "mass", DAY_MS)).toBe("7.12826 × 10²⁴ kg (1.19358 M⊕)");
-		expect(showValue(1.67164e11, "length", DAY_MS)).toBe("1.67164 × 10⁸ km (1.11742 au)");
-		expect(showValue(384_400_000, "length", DAY_MS)).toBe("384400 km");
-		expect(showValue(727_883_000, "radius", DAY_MS)).toBe("727883 km (1.04626 R☉)");
-		expect(showValue(86_400 * 29.5, "time", DAY_MS)).toBe("29.5 days");
-		expect(showValue(86_200.47, "time", DAY_MS)).toBe("23.9446 h (23 h 56 min 40.5 s)");
-		expect(showValue(7.8819e9 * 31_557_600, "time", DAY_MS)).toBe("7.8819 billion years");
-		expect(showValue(286.15, "climate", DAY_MS)).toBe("13 °C (286.15 K)");
-		expect(showValue(121_904, "pressure", DAY_MS)).toBe("121.904 kPa (1.2031 atm)");
-		expect(showValue(5.25772e26, "luminosity", DAY_MS)).toBe("5.25772 × 10²⁶ W (1.37349 L☉)");
-		expect(showValue(null, "time", DAY_MS)).toBe("—");
+		expect(showValue(1.98841e30, "mass")).toBe("1.98841 × 10³⁰ kg (1 M☉)");
+		expect(showValue(7.12826e24, "mass")).toBe("7.12826 × 10²⁴ kg (1.19358 M⊕)");
+		expect(showValue(1.67164e11, "length")).toBe("1.67164 × 10⁸ km (1.11742 au)");
+		expect(showValue(384_400_000, "length")).toBe("384400 km");
+		expect(showValue(727_883_000, "radius")).toBe("727883 km (1.04626 R☉)");
+		expect(showValue(86_400 * 29.5, "time")).toBe("29.5 Earth days");
+		expect(showValue(86_200.47, "time")).toBe("23.9446 h (23 h 56 min 40.5 s)");
+		expect(showValue(7.8819e9 * 31_557_600, "time")).toBe("7.8819 billion years");
+		expect(showValue(286.15, "climate")).toBe("13 °C (286.15 K)");
+		expect(showValue(121_904, "pressure")).toBe("121.904 kPa (1.2031 atm)");
+		expect(showValue(5.25772e26, "luminosity")).toBe("5.25772 × 10²⁶ W (1.37349 L☉)");
+		expect(showValue(null, "time")).toBe("—");
 	});
 });
 
 describe("unit conversion in inputs", () => {
 	it("converts what is typed when the unit changes", () => {
-		expect(convertText({ text: "1", unit: "au" }, "km", DAY_MS)).toBe("149597870.7");
-		expect(convertText({ text: "13", unit: "celsius" }, "K", DAY_MS)).toBe("286.15");
-		expect(convertText({ text: "1", unit: "earthMass" }, "solarMass", DAY_MS)).toBe("3.00349e-6");
-		expect(convertText({ text: "24", unit: "h" }, "localDay", 90_000_000)).toBe("0.96");
-		expect(convertText({ text: "1.08257", unit: "solarMass" }, "kg", DAY_MS)).toBe("2.1525930137e30");
+		expect(convertText({ text: "1", unit: "au" }, "km")).toBe("149597870.7");
+		expect(convertText({ text: "13", unit: "celsius" }, "K")).toBe("286.15");
+		expect(convertText({ text: "1", unit: "earthMass" }, "solarMass")).toBe("3.00349e-6");
+		expect(convertText({ text: "36", unit: "h" }, "earthDay")).toBe("1.5");
+		expect(convertText({ text: "1.08257", unit: "solarMass" }, "kg")).toBe("2.1525930137e30");
 	});
 
 	it("keeps empty or unreadable text", () => {
-		expect(convertText({ text: "", unit: "au" }, "km", DAY_MS)).toBe("");
-		expect(convertText({ text: "lots", unit: "au" }, "km", DAY_MS)).toBe("lots");
+		expect(convertText({ text: "", unit: "au" }, "km")).toBe("");
+		expect(convertText({ text: "lots", unit: "au" }, "km")).toBe("lots");
 	});
 
 	it("moves a share between fraction and percent exactly", () => {
@@ -166,58 +167,78 @@ describe("draft comparison", () => {
 
 describe("body draft", () => {
 	const info = (given: BodyDraft) => ({ uuid: "b", given }) as unknown as BodyInfo;
-	const star: BodyDraft = { name: "Star", kind: "star", parent: "s", mass: { m: 108257, e: -5, unit: "solarMass" } };
+	const star: BodyDraft = { name: "Star", class: "star", parent: null, age: { m: 46, e: -1, unit: "gigayear" }, bulk: { mass: { m: 108257, e: -5, unit: "solarMass" }, pinned: ["mass"] }, metallicity: { m: 1, e: -1 } };
 	const planet: BodyDraft = {
 		name: "World",
-		kind: "planet",
+		class: "terrestrial",
 		parent: "a",
-		mass: { m: 119358, e: -5, unit: "earthMass" },
-		coreMassFraction: { m: 386261, e: -6 },
+		bulk: { mass: { m: 119358, e: -5, unit: "earthMass" }, coreMassFraction: { m: 386261, e: -6 }, pinned: ["coreMassFraction", "mass"] },
+		orbit: { semiMajorAxis: { m: 11, e: -1, unit: "au" }, eccentricity: { m: 2, e: -2 }, pinned: ["semiMajorAxis"], epoch: 864_000 },
 		albedo: { m: 340136, e: -6 },
-		surfaceTemperature: { m: 13, e: 0, unit: "celsius" },
+		climate: { surfaceTemperature: { m: 13, e: 0, unit: "celsius" }, pinned: ["surfaceTemperature"] },
 		atmosphere: { pressure: { m: 121904, e: -3, unit: "kPa" }, gases: [{ gas: "N2", fraction: { m: 772798, e: -6 } }, { gas: "Xenogas", fraction: { m: 227202, e: -6 }, molarMass: { m: 30, e: 0 } }] },
-		spin: { solarDay: { m: 24, e: 0, unit: "h" } },
+		spin: { solarDay: { m: 24, e: 0, unit: "h" }, pinned: ["solarDay"], axialTilt: { m: 2344, e: -2 }, tiltDirection: { m: 90, e: 0 }, primeMeridian: { m: 1205, e: -1 } },
 		appearance: "Green and blue.",
+		traits: { habitable: true },
 	};
 
 	it("reads a body back unchanged", () => {
-		const oriented: BodyDraft = { ...planet, spin: { solarDay: { m: 24, e: 0, unit: "h" }, axialTilt: { m: 2344, e: -2 }, tiltDirection: { m: 90, e: 0 }, primeMeridian: { m: 1205, e: -1 } } };
-		for (const b of [star, planet, oriented]) {
+		for (const b of [star, planet]) {
 			const r = parseDraft(draftOf(info(b)), undefined);
-			expect(r.ok && stable(r.value)).toBe(stable(b));
+			if (!r.ok) throw new Error(r.message);
+			expect(stable(r.value)).toBe(stable(b));
 		}
 	});
 
-	it("takes at most two of radius, luminosity and temperature", () => {
-		const d = draftOf(info(star));
-		d.radius.text = "1";
-		d.luminosity.text = "1";
-		expect(parseDraft(d, undefined).ok).toBe(true);
-		d.temperature.text = "5772";
-		expect(parseDraft(d, undefined)).toEqual({ ok: false, message: "Give at most two of radius, luminosity and temperature: any two fix the third." });
+	it("reads every template back unchanged", () => {
+		for (const name of Object.keys(TEMPLATES) as (keyof typeof TEMPLATES)[]) {
+			const fields = template(name);
+			const b = { name, parent: fields.orbit ? "p" : null, ...fields } as BodyDraft;
+			const r = parseDraft(draftOfGiven(b), undefined);
+			if (!r.ok) throw new Error(`${name}: ${r.message}`);
+			expect(JSON.parse(stable(r.value)), name).toEqual(JSON.parse(stable(b)));
+		}
 	});
 
-	it("takes at most two of [Fe/H], X, Y and Z", () => {
-		const d = draftOf(info(star));
-		d.metallicity = "0.1";
-		d.hydrogen.text = "0.7";
-		const r = parseDraft(d, undefined);
-		expect(r.ok && r.value.composition).toEqual({ metallicity: { m: 1, e: -1 }, hydrogen: { m: 7, e: -1 } });
-		d.helium.text = "0.28";
-		expect(parseDraft(d, undefined).ok).toBe(false);
-	});
-
-	it("gives the one of each pair the user picked, and drops what the kind hides", () => {
-		const d = draftOf(info({ ...planet, luminosity: { m: 1, e: 0, unit: "W" } }));
-		expect(d.radiusGiven).toBe("coreMassFraction");
-		expect(d.spinGiven).toBe("solarDay");
-		d.radiusGiven = "radius";
-		d.radius.text = "6608.89";
+	it("pins what is typed, releasing defaults first, then the oldest pin", () => {
+		const d = draftOf(info(planet));
+		expect(stateOf(d, "orbit.semiMajorAxis")).toBe("pinned");
+		expect(stateOf(d, "orbit.eccentricity")).toBe("default");
+		// a with T is no valid pair, so a gives way though the default e comes first.
+		expect(releasedBy(d, "orbit.period")).toEqual(["orbit.semiMajorAxis"]);
+		(d.text["orbit.period"] as { text: string }).text = "400";
+		expect(pinField(d, "orbit.period")).toEqual(["orbit.semiMajorAxis"]);
+		expect((d.text["orbit.semiMajorAxis"] as { text: string }).text).toBe("");
+		// e, a default, takes the pin; then the periapsis releases the oldest pin, T.
+		expect(pinField(d, "orbit.eccentricity")).toEqual([]);
+		(d.text["orbit.periapsis"] as { text: string }).text = "0.9";
+		expect(pinField(d, "orbit.periapsis")).toEqual(["orbit.period"]);
 		const r = parseDraft(d, undefined);
 		if (!r.ok) throw new Error(r.message);
-		expect(r.value.radius).toEqual({ m: 660889, e: -2, unit: "km" });
-		expect(r.value.coreMassFraction).toBeUndefined();
-		expect(r.value.luminosity).toBeUndefined();
+		expect(r.value.orbit).toEqual({ eccentricity: { m: 2, e: -2 }, periapsis: { m: 9, e: -1, unit: "au" }, pinned: ["eccentricity", "periapsis"], epoch: 864_000 });
+	});
+
+	it("unpins into a solved value when the group holds without it, else keeps a default", () => {
+		const bright = draftOf(info({ ...star, bulk: { mass: { m: 1, e: 0, unit: "solarMass" }, luminosity: { m: 2, e: 0, unit: "solarLuminosity" }, pinned: ["mass", "luminosity"] } }));
+		unpinField(bright, "bulk.luminosity");
+		expect(stateOf(bright, "bulk.luminosity")).toBeNull();
+		const r = parseDraft(bright, undefined);
+		expect(r.ok && r.value.bulk).toEqual({ mass: { m: 1, e: 0, unit: "solarMass" }, pinned: ["mass"] });
+		const d = draftOf(info(planet));
+		unpinField(d, "climate.surfaceTemperature");
+		expect(stateOf(d, "climate.surfaceTemperature")).toBe("default");
+	});
+
+	it("starts a new class from its template, keeping the orbit and the notes", () => {
+		const d = changeClass(draftOf(info(planet)), "giant", "iceGiant");
+		const r = parseDraft(d, undefined);
+		if (!r.ok) throw new Error(r.message);
+		expect(r.value.class).toBe("giant");
+		expect(r.value.subtype).toBe("iceGiant");
+		expect(r.value.orbit?.semiMajorAxis).toEqual(planet.orbit!.semiMajorAxis);
+		expect(r.value.appearance).toBe("Green and blue.");
+		expect(r.value.climate).toBeUndefined();
+		expect(r.value.traits).toBeUndefined();
 	});
 
 	it("needs a name and molar mass for another gas", () => {
@@ -227,11 +248,26 @@ describe("body draft", () => {
 	});
 });
 
+describe("field help", () => {
+	it("renders every formula in the catalog", () => {
+		for (const [id, e] of [...Object.entries(VALUE_CATALOG), ...Object.entries(FIELD_CATALOG)]) {
+			if (!e.formula) continue;
+			const out = texToMathML(e.formula);
+			expect(out, id).toContain("<math");
+			expect(out, id).not.toMatch(/temml-error|ParseError/);
+		}
+	});
+
+	it("has help for every field the editor draws", () => {
+		for (const path of Object.keys(FIELDS)) expect(helpFor(path), path).not.toBeNull();
+	});
+});
+
 describe("short values", () => {
 	it("keeps tables and labels to one unit", () => {
-		expect(showShort(7.12826e24, "mass", DAY_MS)).toBe("1.1936 M⊕");
-		expect(showShort(1.71794e11, "length", DAY_MS)).toBe("1.1484 au");
-		expect(showShort(86_400, "time", DAY_MS)).toBe("24 h");
-		expect(showValue(86_400, "time", DAY_MS)).toBe("24 h");
+		expect(showShort(7.12826e24, "mass")).toBe("1.1936 M⊕");
+		expect(showShort(1.71794e11, "length")).toBe("1.1484 au");
+		expect(showShort(86_400, "time")).toBe("24 h");
+		expect(showValue(86_400, "time")).toBe("24 h");
 	});
 });

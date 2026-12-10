@@ -300,10 +300,13 @@
 			"type": "integer",
 			"minimum": 0,
 			"maximum": 999999999,
-			"description": "With align manual only: the phase in billionths of a day. Default 0."
+			"description": "With align manual only: the phase in billionths of one of the calendar's days. Default 0."
 		},
-		"epochDay": {
-			"type": "integer"
+		"epoch": {
+			"type": "integer",
+			"minimum": -9007199254740990,
+			"maximum": 9007199254740990,
+			"description": "The instant, SI seconds, at which year epochYear begins. The calendar's days are counted from it, each lasting the mean solar day of the world it is kept on."
 		},
 		"epochYear": {
 			"type": "integer"
@@ -537,7 +540,7 @@
 		"name",
 		"kind",
 		"intercalation",
-		"epochDay",
+		"epoch",
 		"epochYear",
 		"epochWeekday",
 		"yearNumbering",
@@ -546,6 +549,6 @@
 		"weekdays",
 		"leapRules"
 	],
-	"description": "A view onto the timeline's day count. epochDay is the day number on which epochYear starts. Arithmetic: docs/format/calendars.md.",
+	"description": "A calendar: names for instants. It counts days of the world it is kept on (body, or for a lunar calendar without one, the satellite's parent), each its mean solar day, from epoch, where epochYear begins. Arithmetic: docs/format/calendars.md.",
 	"unevaluatedProperties": false
 }

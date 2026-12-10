@@ -167,14 +167,14 @@ export interface EnginePort {
 // ---------------------------------------------------------------------------
 // Commands: docs/design/engine-boundary.md#commands
 
-/** A time point as stored (schemas/objects/time-point.schema.json). */
+/** A time point as stored (schemas/objects/time-point.schema.json). `t` is an instant: whole SI seconds from t = 0. */
 export type TimePoint =
-	| { state: "exact"; day: number }
+	| { state: "exact"; t: number }
 	| { state: "indeterminate"; dir: "past" | "future" }
 	| { state: "bounded"; start: TimePointEndpoint; end: TimePointEndpoint }
 	| { state: "unknown" };
 
-export type TimePointEndpoint = { state: "exact"; day: number } | { state: "indeterminate"; dir: "past" | "future" };
+export type TimePointEndpoint = { state: "exact"; t: number } | { state: "indeterminate"; dir: "past" | "future" };
 
 export interface MonthDraft {
 	/** Permanent: keep it when renaming or reordering, so dates stay in their month. */
@@ -202,7 +202,8 @@ export interface CalendarDraft {
 	satellite?: Uuid;
 	align?: "cycles" | "manual";
 	phaseNano?: number;
-	epochDay: number;
+	/** The instant, s, at which year `epochYear` begins; the calendar counts its days from it. */
+	epoch: number;
 	epochYear: number;
 	epochWeekday: number;
 	yearNumbering: YearNumberingDraft;
@@ -214,7 +215,7 @@ export interface CalendarDraft {
 	leapRules: { every: number; offset: number; month: Uuid; days: number }[];
 }
 
-/** keepMoments: day numbers stay, labels may change. keepLabels: days move to keep their dates. */
+/** keepMoments: instants stay, labels may change. keepLabels: instants move to keep their dates. */
 export type CalendarEditMode = "keepMoments" | "keepLabels";
 
 export interface Commands {
@@ -239,8 +240,10 @@ export interface Commands {
 	/** Replaces a calendar's fields (docs/format/calendars.md#editing-a-calendar). May ask shrinkRange. */
 	"calendar.edit": { calendar: Uuid; value: CalendarDraft; mode: CalendarEditMode; token?: string };
 	"calendar.delete": { calendar: Uuid; token?: string };
-	/** Sets the timeline's exact days. May ask shrinkRange. */
-	"timeline.setSpan": { minDay: number; maxDay: number; token?: string };
+	/** Sets the timeline's first and last instants, s. May ask shrinkRange. */
+	"timeline.setSpan": { min: number; max: number; token?: string };
+	/** The calendar a view shows dates in, or null for the counter. Saved in view.json. */
+	"view.setDisplay": { view: DisplayView; calendar: Uuid | null };
 	/** A general event. `name` must not be blank. */
 	"event.create": { name: string; start: TimePoint; end: TimePoint; category?: string; tags?: string[]; description?: string };
 	"event.setStart": { event: Uuid; point: TimePoint };
@@ -251,20 +254,24 @@ export interface Commands {
 	/** Deletes a general event; a birth or death is set to unknown instead. */
 	"event.delete": { event: Uuid; token?: string };
 	/*
-	 * Body commands and timeline.setHome can change the year or month of calendars that follow
-	 * bodies, or the length of the day. For mean calendars that is a calendar edit: without `mode`
-	 * such a change is rejected with reason needsMode, and `mode` applies as in calendar.edit.
+	 * Body commands can change the day of calendars kept on a body, or the year or month of mean
+	 * calendars that follow bodies. That is a calendar edit: without `mode` such a change is
+	 * rejected with reason needsMode, and `mode` applies as in calendar.edit.
 	 */
-	/** A body or system. A system has no parent; every other kind needs one. */
+	/** A body. A system's central body has no parent and no orbit; every other body has both, except that a belt has no orbit. */
 	"body.create": { draft: BodyDraft; mode?: CalendarEditMode; token?: string };
-	/** Replaces a body's given values, its parent included. One undo step. */
+	/** Replaces a body's stored values, its parent and pins included. One undo step. */
 	"body.edit": { body: Uuid; draft: BodyDraft; mode?: CalendarEditMode; token?: string };
-	/** Moves a body under another. Refuses loops, a system under a body and a body without a parent. */
+	/** Moves a body under another. Refuses loops and a central body, which has no orbit. */
 	"body.setParent": { body: Uuid; parent: Uuid; mode?: CalendarEditMode; token?: string };
+	/**
+	 * Turns a star into a remnant (a white dwarf takes its mass from the initial–final mass relation,
+	 * a neutron star 1.4 M☉, a black hole the star's mass) with its cooling age, or a body into a
+	 * ring spread ±20 % about its orbit around its parent.
+	 */
+	"body.convert": { body: Uuid; to: RemnantType | "ring"; mode?: CalendarEditMode; token?: string };
 	/** Deletes a body; refuses one a calendar follows. With bodies orbiting it asks deleteSubtree. */
 	"body.delete": { body: Uuid; mode?: CalendarEditMode; token?: string };
-	/** Names the timeline's home world, whose solar day is the timeline's day, or clears it (24-hour days). */
-	"timeline.setHome": { body: Uuid | null; mode?: CalendarEditMode; token?: string };
 	"history.undo": Record<string, never>;
 	"history.redo": Record<string, never>;
 }
@@ -373,16 +380,17 @@ export type Granularity =
 	| { unit: "year"; step: number };
 
 export interface Tick {
-	day: number;
+	/** The first second of the tick's day. */
+	t: number;
 	label: string;
 	major: boolean;
 }
 
 export interface CalendarTicks {
 	ticks: Tick[];
-	/** The last day before the calendar's range, when the window reaches before it; else null. */
+	/** The last instant before the calendar's range, when the window reaches before it; else null. */
 	before: number | null;
-	/** The first day after the calendar's range, when the window reaches after it; else null. */
+	/** The first instant after the calendar's range, when the window reaches after it; else null. */
 	after: number | null;
 	calendarName: string;
 }
@@ -425,8 +433,13 @@ export interface CompiledCalendarData {
 				| { kind: "era"; before: string; after: string }
 				| { kind: "eras"; before: string | null; eras: { startDay: number; name: string; firstYear: number }[] };
 		};
+		/** The calendar's day 0 begins at `epoch`, s; each day lasts `dayNs` nanoseconds. */
+		clock: { epoch: number; dayNs: number };
 	};
 }
+
+/** The views that display dates. */
+export type DisplayView = "timeline" | "astronomy";
 
 // ---------------------------------------------------------------------------
 // Timeline: docs/design/timeline-system.md#timeline-display
@@ -442,10 +455,10 @@ export type FilterExpr =
 	| { tag: string }
 	| { filter: Uuid };
 
-/** How one of an event's points is drawn. Days may be the sentinels −2³¹ (past) and 2³¹ − 1 (future). */
+/** How one of an event's points is drawn, in instants. These may be the sentinels ∓(2⁵³ − 1) (past, future). */
 export type PointGlyph =
-	| { kind: "exact"; day: number }
-	/** A shaded range; `mid` is its middle day, or null when an end is indeterminate. */
+	| { kind: "exact"; t: number }
+	/** A shaded range; `mid` is its middle instant, or null when an end is indeterminate. */
 	| { kind: "bounded"; lo: number; hi: number; mid: number | null }
 	| { kind: "indeterminate"; dir: "past" | "future" };
 
@@ -463,7 +476,7 @@ export interface WindowItem {
 	end: PointGlyph | null;
 }
 
-/** Events too close to draw apart, shown as one marker. Identified by the days it covers. */
+/** Events too close to draw apart, shown as one marker. Identified by the instants it covers. */
 export interface WindowCluster {
 	lo: number;
 	hi: number;
@@ -487,9 +500,9 @@ export interface TimelineWindowArgs {
 	from: number;
 	to: number;
 	globalFilter: FilterExpr | null;
-	/** One to four strands. `expanded` lists day ranges [lo, hi] whose clusters were opened. */
+	/** One to four strands. `expanded` lists instant ranges [lo, hi] whose clusters were opened. */
 	strands: { filter: FilterExpr | null; expanded: [number, number][] }[];
-	/** The fewest days apart two markers can be and still be drawn apart. An integer, at least 1. */
+	/** The fewest seconds apart two markers can be and still be drawn apart. An integer, at least 1. */
 	resolution: number;
 	/** The smallest group that becomes a cluster. Default 2. */
 	minClusterSize?: number;
@@ -500,28 +513,29 @@ export interface TimelineWindow {
 	to: number;
 	resolution: number;
 	strands: StrandWindow[];
-	/** Exact days of the shown events in the window, sorted and unique, for cursor snapping. */
+	/** Exact instants of the shown events in the window, sorted and unique, for cursor snapping. */
 	snaps: number[];
 }
 
 export interface TimelineInfo {
-	span: { minDay: number; maxDay: number };
-	/** How long one day lasts, in milliseconds of physical time: the home world's solar day, or 24 hours. */
-	dayLengthMs: number;
+	/** The first and last instants, s. */
+	span: { min: number; max: number };
 	/**
 	 * The timeline's calendars in order. `key` changes when `calendar.compiled` would. `body` and
-	 * `satellite` are what it follows; `year` and `month` their lengths in days, as calendars use them.
+	 * `satellite` are what it follows. All lengths are SI seconds: `day` the calendar's day, `year`
+	 * and `month` the cycles it follows, `meanYear` and `meanMonth` its own mean year and month.
+	 * `week` is a number of days.
 	 */
-	calendars: { id: Uuid; name: string; key: string; mean: boolean; body: Uuid | null; satellite: Uuid | null; year: number | null; month: number | null; meanYear: number; meanMonth: number; week: number }[];
+	calendars: { id: Uuid; name: string; key: string; mean: boolean; body: Uuid | null; satellite: Uuid | null; day: number; year: number | null; month: number | null; meanYear: number; meanMonth: number; week: number }[];
+	/** The calendar each view shows dates in, or null for the counter. */
+	display: { timeline: Uuid | null; astronomy: Uuid | null };
 	globalFilter: FilterExpr | null;
 	globalLabel: string | null;
 	strands: { filter: FilterExpr | null; label: string }[];
 	cursors: { current: number; inspection: number | null };
-	/** The home world: the body whose days the timeline counts. */
-	home: Uuid | null;
 	locked: boolean;
 	snap: boolean;
-	/** The earliest and latest real days of any shown event, or null if there are none. */
+	/** The earliest and latest real instants of any shown event, or null if there are none. */
 	extent: { min: number; max: number } | null;
 }
 
@@ -543,13 +557,13 @@ export interface Queries {
 	"entity.get": { args: { ids: Uuid[] }; result: (EntityData | null)[] };
 	/** Every system and body, with what follows from them. */
 	"astronomy.info": { args: Record<string, never>; result: AstronomyInfo };
-	/** Where the bodies of one system are on a day (fractions allowed), for the orrery. */
-	"astronomy.positions": { args: { system: Uuid; day: number }; result: AstronomyPositions };
-	/** The distance between two bodies on a day, and over `span` days from it. */
-	"astronomy.distance": { args: { a: Uuid; b: Uuid; day: number; span?: number }; result: AstronomyDistance };
-	/** The other bodies of the observer's system as seen from it on a day: from its centre, or from a place on it (degrees). */
-	"astronomy.sky": { args: { observer: Uuid; day: number; lat?: number; lon?: number }; result: AstronomySky };
-	/** Eclipses and transits seen from a body and its moons between two days. */
+	/** Where the bodies of one system are at an instant, s (fractions allowed), for the orrery. */
+	"astronomy.positions": { args: { system: Uuid; t: number }; result: AstronomyPositions };
+	/** The distance between two bodies at an instant, and over `span` seconds from it. */
+	"astronomy.distance": { args: { a: Uuid; b: Uuid; t: number; span?: number }; result: AstronomyDistance };
+	/** The other bodies of the observer's system as seen from it at an instant: from its centre, or from a place on it (degrees). */
+	"astronomy.sky": { args: { observer: Uuid; t: number; lat?: number; lon?: number }; result: AstronomySky };
+	/** Eclipses and transits seen from a body and its moons between two instants, s. */
 	"astronomy.eclipses": { args: { observer: Uuid; from: number; to: number }; result: AstronomyEclipses };
 }
 
@@ -558,17 +572,29 @@ export type QueryName = keyof Queries;
 // ---------------------------------------------------------------------------
 // Astronomy: docs/design/astronomy.md
 
-export type BodyKind = "system" | "star" | "planet" | "moon" | "minor";
+export type BodyClass = "star" | "remnant" | "giant" | "terrestrial" | "minor" | "belt";
+export type RemnantType = "whiteDwarf" | "neutronStar" | "blackHole";
+export type GiantType = "gasGiant" | "iceGiant" | "brownDwarf";
+export type MinorType = "asteroid" | "comet" | "smallMoon";
+export type BeltType = "belt" | "ring";
+export type BodySubtype = RemnantType | GiantType | MinorType | BeltType;
+export type FormationOrigin = "native" | "captured" | "impact" | "accreted" | "artificial";
+export type MinorMaterial = "comet" | "carbonaceous" | "stony" | "metallic";
+export type BeltComposition = "ice" | "rock" | "carbonaceous" | "metal" | "mixed";
+export type RotationMode = "free" | "locked" | "resonant";
+
 export type MassUnit = "kg" | "earthMass" | "jupiterMass" | "solarMass";
 export type LengthUnit = "m" | "km" | "earthRadius" | "jupiterRadius" | "solarRadius" | "au";
-export type TimeUnit = "s" | "h" | "earthDay" | "localDay" | "julianYear" | "megayear" | "gigayear";
-export type AngularMomentumUnit = "kgm2s";
-export type LuminosityUnit = "W" | "solarLuminosity";
+export type TimeUnit = "ms" | "s" | "h" | "earthDay" | "julianYear" | "megayear" | "gigayear";
+export type LuminosityUnit = "W" | "solarLuminosity" | "bolometricMagnitude";
 export type TemperatureUnit = "K" | "celsius";
 export type PressureUnit = "Pa" | "kPa" | "bar" | "atm";
 export type MagneticFieldUnit = "gauss" | "tesla";
 export type MassRateUnit = "kgPerS" | "solarMassPerYear";
-export type QuantityUnit = MassUnit | LengthUnit | TimeUnit | AngularMomentumUnit | LuminosityUnit | TemperatureUnit | PressureUnit | MagneticFieldUnit | MassRateUnit;
+export type DensityUnit = "kgPerM3" | "gPerCm3";
+export type AccelerationUnit = "mPerS2" | "standardGravity";
+export type SpeedUnit = "mPerS" | "kmPerS";
+export type QuantityUnit = MassUnit | LengthUnit | TimeUnit | LuminosityUnit | TemperatureUnit | PressureUnit | MagneticFieldUnit | MassRateUnit | DensityUnit | AccelerationUnit | SpeedUnit;
 
 /** An exact decimal m × 10^e. */
 export interface Decimal {
@@ -581,217 +607,370 @@ export interface Quantity<U extends QuantityUnit = QuantityUnit> extends Decimal
 	unit: U;
 }
 
-/** An orbit as given: one of semiMajorAxis and period, at most one of eccentricity and angularMomentum. */
-export interface OrbitDraft {
+/**
+ * A solving group's stored inputs: each is pinned (listed in `pinned`, least recently edited
+ * first) or a default (stored but not listed). Values not stored are derived.
+ */
+export interface Pins<F extends string> {
+	pinned?: F[];
+}
+
+/** The class's physical solving group (docs/design/astronomy.md#solving-groups). */
+export interface BulkDraft extends Pins<BulkField> {
+	mass?: Quantity<MassUnit>;
+	/** Mean radius. */
+	radius?: Quantity<LengthUnit>;
+	luminosity?: Quantity<LuminosityUnit>;
+	/** Effective temperature. */
+	temperature?: Quantity<TemperatureUnit>;
+	/** Letter and subclass, such as "G2". */
+	spectralType?: string;
+	density?: Quantity<DensityUnit>;
+	gravity?: Quantity<AccelerationUnit>;
+	escapeVelocity?: Quantity<SpeedUnit>;
+	coreMassFraction?: Decimal;
+	waterFraction?: Decimal;
+}
+export type BulkField = "mass" | "radius" | "luminosity" | "temperature" | "spectralType" | "density" | "gravity" | "escapeVelocity" | "coreMassFraction" | "waterFraction";
+
+export type OrbitField = "semiMajorAxis" | "period" | "eccentricity" | "periapsis" | "apoapsis";
+
+/** An orbit: its shape is a solving group of two inputs; the angles and epoch are plain values. */
+export interface OrbitDraft extends Pins<OrbitField> {
 	semiMajorAxis?: Quantity<LengthUnit>;
 	period?: Quantity<TimeUnit>;
 	eccentricity?: Decimal;
-	angularMomentum?: Quantity<AngularMomentumUnit>;
+	periapsis?: Quantity<LengthUnit>;
+	apoapsis?: Quantity<LengthUnit>;
+	/** Degrees, from the parent's equator for a moon, from the central body's equator otherwise. */
 	inclination?: Decimal;
 	ascendingNode?: Decimal;
 	periapsisArgument?: Decimal;
 	meanAnomaly?: Decimal;
-	epochDay?: number;
+	/** The instant, s, the mean anomaly and the prime meridian hold at; absent, t = 0. */
+	epoch?: number;
 }
 
-/** Rotation as given: one of period, solarDay and angularMomentum. */
-export interface SpinDraft {
+export type SpinField = "period" | "solarDay";
+
+/** Rotation: free rotation takes one of period and solarDay; locked and resonant take neither. */
+export interface SpinDraft extends Pins<SpinField> {
+	mode?: RotationMode;
+	/** p rotations per q orbits, when resonant. */
+	resonance?: { p: number; q: number };
+	/** Sidereal rotation period. */
 	period?: Quantity<TimeUnit>;
-	/** Mean solar day; the sidereal period follows from it and the orbital period. */
+	/** Mean solar day, against the nearest luminous ancestor. */
 	solarDay?: Quantity<TimeUnit>;
-	angularMomentum?: Quantity<AngularMomentumUnit>;
-	retrograde?: boolean;
+	/** A prograde solar day longer than the year: the body spins slower than it orbits. */
+	slowBranch?: boolean;
+	/** Degrees, 0 to 180; above 90 the rotation is retrograde. */
 	axialTilt?: Decimal;
 	/** Degrees: the true anomaly at the northern summer solstice, where the north pole leans most toward what the body orbits. */
 	tiltDirection?: Decimal;
-	/** Degrees: the prime meridian's angle east of the equinox at the spin epoch (the orbit's epoch day, else day 0). */
+	/** Degrees: the prime meridian's angle east of the equinox at the spin epoch (the orbit's epoch, else t = 0). */
 	primeMeridian?: Decimal;
-	inertiaFactor?: Decimal;
 }
 
-/** A star's bulk composition: at most two of these; the rest follow (docs/design/astronomy.md#stars). */
-export interface CompositionDraft {
-	/** [Fe/H], dex. */
-	metallicity?: Decimal;
-	/** Mass fractions X, Y and Z, 0 to 1. */
-	hydrogen?: Decimal;
-	helium?: Decimal;
-	metals?: Decimal;
+export type ClimateField = "opticalDepth" | "surfaceTemperature" | "warming" | "greenhouseFactor";
+
+/** The greenhouse solving group: one input. */
+export interface ClimateDraft extends Pins<ClimateField> {
+	opticalDepth?: Decimal;
+	surfaceTemperature?: Quantity<TemperatureUnit>;
+	/** Greenhouse warming ΔT, K. */
+	warming?: Decimal;
+	/** T_s / T_eq. */
+	greenhouseFactor?: Decimal;
 }
 
 /** One gas of an atmosphere: a known id (GASES) or any name with its molar mass, g/mol. */
 export interface GasShare {
 	gas: string;
-	/** Share of the atmosphere by volume, 0 to 1. */
+	/** Mole fraction, 0 to 1. */
 	fraction: Decimal;
 	molarMass?: Decimal;
 }
 
 export interface AtmosphereDraft {
-	/** Surface pressure. */
-	pressure: Quantity<PressureUnit>;
+	/** Surface pressure; terrestrial bodies only. */
+	pressure?: Quantity<PressureUnit>;
 	gases?: GasShare[];
+	exobaseTemperature?: Quantity<TemperatureUnit>;
+}
+
+export interface BeltDraft {
+	innerRadius: Quantity<LengthUnit>;
+	outerRadius: Quantity<LengthUnit>;
+	mass: Quantity<MassUnit>;
+	composition: BeltComposition;
+	thickness?: Quantity<LengthUnit>;
+	inclination?: Decimal;
+}
+
+export interface TraitsDraft {
+	habitable?: boolean;
+	volcanic?: boolean;
+	pulsar?: boolean;
+	flareStar?: boolean;
+	differentiated?: boolean;
 }
 
 /** A body's stored fields, without its header or article. */
 export interface BodyDraft {
 	name: string;
 	aliases?: string[];
-	kind: BodyKind;
+	class: BodyClass;
+	subtype?: BodySubtype;
+	/** Null for a system's central body. */
 	parent: Uuid | null;
-	mass?: Quantity<MassUnit>;
-	radius?: Quantity<LengthUnit>;
-	luminosity?: Quantity<LuminosityUnit>;
-	temperature?: Quantity<TemperatureUnit>;
-	albedo?: Decimal;
-	orbit?: OrbitDraft;
-	spin?: SpinDraft;
-	// Stars.
-	composition?: CompositionDraft;
-	age?: Quantity<TimeUnit>;
-	/** Peak-to-peak half amplitude of the luminosity over the activity cycle, as a fraction (±). */
-	luminosityVariance?: Decimal;
-	activityCycle?: Quantity<TimeUnit>;
-	magneticField?: Quantity<MagneticFieldUnit>;
-	uvLuminosity?: Quantity<LuminosityUnit>;
-	xrayLuminosity?: Quantity<LuminosityUnit>;
-	massLossRate?: Quantity<MassRateUnit>;
-	// Planets, moons and minor bodies.
-	/** Mass fraction of the iron core, 0 to 1; with mass, it gives the radius of a rocky body. */
-	coreMassFraction?: Decimal;
-	/** Mean surface temperature, or the greenhouse factor T_surface / T_eq: at most one. */
-	surfaceTemperature?: Quantity<TemperatureUnit>;
-	greenhouse?: Decimal;
-	atmosphere?: AtmosphereDraft;
+	origin?: FormationOrigin;
+	handwave?: boolean;
+	/** Composition notes, in words. */
+	notes?: string;
 	/** What the body looks like, in words. */
 	appearance?: string;
+	/** The system's age, on its central body only. */
+	age?: Quantity<TimeUnit>;
+	bulk?: BulkDraft;
+	orbit?: OrbitDraft;
+	spin?: SpinDraft;
+	albedo?: Decimal;
+	inertiaFactor?: Decimal;
+	/** k₂/Q. */
+	tidalResponse?: Decimal;
+	magneticField?: Quantity<MagneticFieldUnit>;
+	internalHeat?: Quantity<LuminosityUnit>;
+	coreMass?: Quantity<MassUnit>;
+	/** Bands and storms, in words. */
+	features?: string;
+	climate?: ClimateDraft;
+	oceanCoverage?: Decimal;
+	atmosphere?: AtmosphereDraft;
+	/** [Fe/H], dex. */
+	metallicity?: Decimal;
+	variability?: Decimal;
+	activityCycle?: { period?: Quantity<TimeUnit>; amplitude?: Decimal };
+	coolingAge?: Quantity<TimeUnit>;
+	blackHoleSpin?: Decimal;
+	accretion?: { rate: Quantity<MassRateUnit>; efficiency?: Decimal };
+	material?: MinorMaterial;
+	axes?: { a: Quantity<LengthUnit>; b: Quantity<LengthUnit>; c: Quantity<LengthUnit> };
+	/** The belt a minor body belongs to. */
+	member?: Uuid;
+	belt?: BeltDraft;
+	traits?: TraitsDraft;
 }
 
-/** Where a derived value comes from: typed by the user, following from other given values, or a model's estimate. */
-export type ValueSource = "given" | "derived" | "model";
+/**
+ * Where a value comes from: pinned by the user, a stored default, or computed. A value that a
+ * model would also give (radius from a mass fit, a star's luminosity) carries the model's value.
+ */
+export type ValueState = "pinned" | "default" | "derived";
 
-export interface Sourced {
+export interface Value {
+	/** SI. */
 	value: number;
-	source: ValueSource;
+	state: ValueState;
+	/** What the model gives, when the value is stored and a model also gives it. */
+	model?: number;
 }
 
-export interface StarDerived {
-	/** Radius, m; luminosity, W; effective temperature, K. */
-	radius: Sourced | null;
-	luminosity: Sourced | null;
-	temperature: Sourced | null;
-	/** Such as "F9.2 V"; the class letter alone, and the luminosity class (V, IV, III, II, I or D). */
-	spectralType: string | null;
-	spectralClass: string | null;
-	luminosityClass: string | null;
-	/** A name for the star's colour, and its blackbody colour as #rrggbb. */
-	colorName: string | null;
-	color: string | null;
-	bolometricMagnitude: number | null;
-	/** s. */
-	mainSequenceLifetime: number | null;
-	age: number | null;
-	remainingLifetime: number | null;
+/** Every number the solver gives, by id; the catalog describes each (catalog.ts). */
+export type ValueId =
+	// Core.
+	| "mass"
+	| "totalMass"
+	| "radius"
+	| "density"
+	| "surfaceGravity"
+	| "escapeVelocity"
+	| "equatorialVelocity"
+	| "flattening"
+	| "equatorialRadius"
+	| "polarRadius"
+	| "inertiaFactor"
+	| "spinMomentum"
+	// Stars and remnants.
+	| "luminosity"
+	| "temperature"
+	| "bolometricMagnitude"
+	| "mainSequenceLifetime"
+	| "age"
+	| "habitableZoneInner"
+	| "habitableZoneOuter"
+	| "frostLine"
+	| "metallicity"
+	| "hydrogen"
+	| "helium"
+	| "metals"
+	| "variability"
+	| "activityPeriod"
+	| "activityAmplitude"
+	| "coolingAge"
+	| "eventHorizon"
+	| "photonSphere"
+	| "isco"
+	| "blackHoleSpin"
+	| "accretionRate"
+	| "accretionEfficiency"
+	| "magneticField"
+	// Giants.
+	| "internalHeat"
+	| "internalTemperature"
+	| "coreMass"
+	// Terrestrial bodies.
+	| "coreMassFraction"
+	| "waterFraction"
+	| "albedo"
+	| "pressure"
+	| "meanMolarMass"
+	| "airDensity"
+	| "scaleHeight"
+	| "exobaseTemperature"
+	| "opticalDepth"
+	| "surfaceTemperature"
+	| "greenhouseWarming"
+	| "greenhouseFactor"
+	| "boilingPoint"
+	| "oceanCoverage"
+	| "tidalResponse"
+	| "tidalHeating"
+	| "tidalFlux"
+	// Minor bodies.
+	| "axisA"
+	| "axisB"
+	| "axisC"
+	| "volume"
+	| "spinLimit"
+	| "activityDistance"
+	// Orbits.
+	| "semiMajorAxis"
+	| "period"
+	| "eccentricity"
+	| "periapsis"
+	| "apoapsis"
+	| "inclination"
+	| "ascendingNode"
+	| "periapsisArgument"
+	| "meanAnomaly"
+	| "orbitalMomentum"
+	| "synodicPeriod"
+	| "hillRadius"
+	| "rocheLimit"
+	| "barycenterOffset"
+	| "stableSatelliteLimit"
+	| "flux"
+	| "fluxEarth"
+	| "equilibriumTemperature"
+	| "decayRate"
+	// Rotation.
+	| "rotationPeriod"
+	| "solarDay"
+	| "axialTilt"
+	| "tropics"
+	| "polarCircles"
+	| "synchronousOrbit"
+	// Belts and rings.
+	| "innerRadius"
+	| "outerRadius"
+	| "thickness"
+	| "surfaceDensity"
+	| "innerPeriod"
+	| "outerPeriod";
+
+export type LifeStage = "mainSequence" | "giantBranch" | "ended";
+export type CompositionLabel = "iron" | "rocky" | "ocean" | "icy";
+export type Trait = "tidallyLocked" | "resonance" | "tidallyHeated" | "differentiated" | "ringed" | "liquidWater" | "inHabitableZone" | "habitable" | "volcanic" | "captured" | "pulsar" | "flareStar" | "inflated" | "binaryLike";
+
+export interface GasDerived {
+	gas: string;
+	label: string;
+	fraction: number;
+	/** Pa; null without a surface pressure. */
+	partialPressure: number | null;
+	/** Whether the body holds it for billions of years; null without the temperature or gravity to tell. */
+	retained: boolean | null;
+}
+
+/** A resonance gap in a belt, from a massive sibling: p orbits of the belt per q of the sibling. */
+export interface ResonanceGap {
+	sibling: Uuid;
+	p: number;
+	q: number;
 	/** m. */
-	frostLine: number | null;
-	composition: { metallicity: Sourced; hydrogen: Sourced; helium: Sourced; metals: Sourced } | null;
-	/** Convective turnover time, s, and Rossby number P_rot / τ. */
-	convectiveTurnover: number | null;
-	rossby: number | null;
-	/** W. */
-	xrayLuminosity: Sourced | null;
-	uvLuminosity: Sourced | null;
-	/** Mean surface field, T. */
-	magneticField: Sourced | null;
-	/** kg/s. */
-	massLossRate: Sourced | null;
-	luminosityVariance: number | null;
-	/** s. */
-	activityCycle: number | null;
+	distance: number;
 }
 
-export type PlanetClass = "dwarf" | "terrestrial" | "superEarth" | "megaEarth" | "iceWorld" | "miniNeptune" | "iceGiant" | "gasGiant" | "brownDwarf";
-
-export interface PlanetDerived {
-	/** m. */
-	radius: Sourced | null;
-	coreMassFraction: Sourced | null;
-	planetClass: PlanetClass | null;
-	/** Latitudes, degrees. */
-	tropics: number | null;
-	polarCircles: number | null;
-	/** K. */
-	surfaceTemperature: Sourced | null;
-	greenhouse: Sourced | null;
-	atmosphere: {
-		/** Pa. */
-		pressure: number;
-		/** kg/mol, kg/m³, m; null when a gas's molar mass isn't known or no temperature is. */
-		meanMolarMass: number | null;
-		density: number | null;
-		scaleHeight: number | null;
-		/** The shares as given, with their partial pressures, Pa. */
-		gases: { gas: string; label: string; fraction: number; partialPressure: number }[];
-		/** Sum of the shares. */
-		total: number;
-	} | null;
-	/** Bodies of kind moon orbiting it, nearest first; major ones are massive enough to be round. */
-	moons: { uuid: Uuid; name: string; major: boolean }[];
-}
-
-/** What follows from a body's given values, in SI units; null where it can't be computed. */
+/** What follows from a body's stored values. Numbers are SI, by id; absent where they can't be computed. */
 export interface BodyDerived {
-	/** Own mass, kg (0 when not given). */
-	mass: number;
-	/** Own mass plus everything orbiting it, kg. A system's mass. */
-	totalMass: number;
-	/** The mass this body orbits, kg, and μ = G(M + m). */
-	centralMass: number | null;
-	mu: number | null;
-	semiMajorAxis: number | null;
-	/** Sidereal orbital period, s. */
-	period: number | null;
-	eccentricity: number | null;
-	/** Orbital angular momentum, kg·m²/s. */
-	orbitalMomentum: number | null;
-	periapsis: number | null;
-	apoapsis: number | null;
-	/** Sidereal rotation period, s, and spin angular momentum. */
-	rotationPeriod: number | null;
-	spinMomentum: number | null;
-	/** Mean solar day, s. */
-	solarDay: number | null;
-	/** Synodic period seen from the parent, as the parent orbits its own parent, s (a moon's month). */
-	synodicPeriod: number | null;
-	/** Radius, m, given or modelled. */
-	radius: number | null;
-	/** Luminosity, W, given or modelled. */
-	luminosity: number | null;
-	surfaceGravity: number | null;
-	escapeVelocity: number | null;
-	density: number | null;
-	/** Flux from the system's light, W/m², and relative to Earth's. */
-	insolation: number | null;
-	insolationEarth: number | null;
-	equilibriumTemperature: number | null;
-	/** Of a luminous body, m. */
-	habitableZone: { inner: number; outer: number } | null;
-	hillRadius: number | null;
-	/** Rigid-body Roche limit of this body around its parent, m. */
-	rocheLimit: number | null;
-	/** Of a star. */
-	star: StarDerived | null;
-	/** Of a planet, moon or minor body. */
-	planet: PlanetDerived | null;
+	values: Partial<Record<ValueId, Value>>;
+	/** Such as "G2 V", "DA" or "M4.5 III". */
+	spectralType: string | null;
+	/** Blackbody colour as #rrggbb. */
+	color: string | null;
+	lifeStage: LifeStage | null;
+	compositionLabel: CompositionLabel | null;
+	liquidWater: boolean | null;
+	gases: GasDerived[];
+	/** Sum of the gases' mole fractions. */
+	gasTotal: number;
+	resonances: ResonanceGap[];
+	traits: Trait[];
+	/** The display names of periapsis and apoapsis, which follow the parent. */
+	apsides: [string, string];
+	/** Which way tides move the orbit: a prograde moon inside its parent's synchronous orbit spirals in. */
+	decay: "inward" | "outward" | null;
+	/** What an ended star becomes. */
+	remnantFate: RemnantType | null;
+	/** The nearest luminous ancestor, whose light the body gets. */
+	light: Uuid | null;
 }
 
-export type BodyWarningCode = "parentMissing" | "loop" | "orbitInvalid" | "momentumTooLarge" | "mutualOrbit" | "unstable" | "insideRoche" | "orbitsCross" | "homeDay" | "overdetermined" | "compositionInvalid" | "atmosphereSum" | "belowAbsoluteZero" | "pastMainSequence";
+export type BodyWarningCode =
+	| "parentMissing"
+	| "loop"
+	| "groupIncomplete"
+	| "groupOverdetermined"
+	| "noSolution"
+	| "heavierThanParent"
+	| "insideParent"
+	| "outsideHill"
+	| "orbitsCross"
+	| "impossibleComposition"
+	| "moleFractions"
+	| "unstable"
+	| "insideRoche"
+	| "crowded"
+	| "binaryLike"
+	| "decay"
+	| "submoon"
+	| "spinLimit"
+	| "atmosphereEscapes"
+	| "outOfRange"
+	| "moonSystemHeavy"
+	| "looksCaptured"
+	| "wouldBeGiant"
+	| "hotGiant"
+	| "icyTooHot"
+	| "habitableNoWater"
+	| "starEnded"
+	| "giantBranch"
+	| "pinnedFar"
+	| "ringRoche"
+	| "shouldBeRound";
 
-/** Shown, never stored (docs/design/astronomy.md#derived-values). */
+/** Errors break the model, warnings flag implausible setups, hints suggest. */
+export type Severity = "error" | "warning" | "hint";
+
+/** Shown, never stored (docs/design/astronomy.md#validation). */
 export interface BodyWarning {
 	code: BodyWarningCode;
+	severity: Severity;
 	message: string;
 	subjects: Uuid[];
+	/** The value or input it concerns, such as "periapsis" or "bulk.radius". */
+	field?: string;
 }
 
 export interface BodyInfo {
@@ -799,29 +978,26 @@ export interface BodyInfo {
 	/** As stored. */
 	given: BodyDraft;
 	article: Uuid | null;
-	/** The system the body belongs to, or null when its parents don't lead to one. */
+	/** The central body of its system, or null when its parents don't lead to one. */
 	system: Uuid | null;
 	/** Bodies orbiting it, nearest first. */
 	children: Uuid[];
-	/** 0 for a system. */
+	/** 0 for a central body. */
 	depth: number;
 	derived: BodyDerived;
 	warnings: BodyWarning[];
 }
 
 export interface AstronomyInfo {
-	/** Systems, by name. */
+	/** The systems' central bodies, by name. */
 	systems: Uuid[];
 	/** Every body, depth first through each system, then bodies outside any system. */
 	bodies: BodyInfo[];
-	home: Uuid | null;
-	/** How long one day of the timeline lasts, ms: the home world's solar day, or 24 hours. */
-	dayLengthMs: number;
 }
 
 export interface AstronomyPositions {
 	system: Uuid;
-	day: number;
+	t: number;
 	/** Positions, m, in the system's frame, x and y in the reference plane. */
 	bodies: AstronomyPosition[];
 }
@@ -831,7 +1007,7 @@ export interface AstronomyPosition {
 	x: number;
 	y: number;
 	z: number;
-	/** The orbit around the parent's position on the day, in the system's frame, m. */
+	/** The orbit around the parent's position at the instant, in the system's frame, m. */
 	orbit: [number, number, number][] | null;
 	/** The equatorial axes in the system's frame: x towards the equinox, z along the north pole. */
 	axes: [[number, number, number], [number, number, number], [number, number, number]];
@@ -864,12 +1040,12 @@ export type EclipseType = "partial" | "annular" | "total";
 
 export interface AstronomySky {
 	observer: Uuid;
-	day: number;
+	t: number;
 	/** Null when seen from the centre. */
 	place: { lat: number; lon: number } | null;
 	/** Null when the observer can't be placed (no orbit, or no rotation for a place). */
 	bodies: SkyBody[] | null;
-	/** Eclipses and transits in progress on the day: from the place when there is one, else anywhere on the observer or its moons. */
+	/** Eclipses and transits in progress at the instant: from the place when there is one, else anywhere on the observer or its moons. */
 	occultations: { kind: EclipseKind; from: Uuid; near: Uuid; far: Uuid; type: EclipseType; coverage: number }[];
 }
 
@@ -879,7 +1055,7 @@ export interface Eclipse {
 	from: Uuid;
 	near: Uuid;
 	far: Uuid;
-	/** Days: first contact, greatest and last contact, anywhere on `from`. */
+	/** Instants, s, fractional: first contact, greatest and last contact, anywhere on `from`. */
 	start: number;
 	peak: number;
 	end: number;

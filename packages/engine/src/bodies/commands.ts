@@ -4,13 +4,14 @@ import type { BodyDraft, Commands, Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
 import { validateEntity } from "../io/schema.js";
 import { CURRENT_VERSION } from "../io/version.js";
-import { calendarIds, timelineOf } from "../model/calendars.js";
-import { isAncestor, subtree } from "../model/bodies.js";
+import { calendarIds } from "../model/calendars.js";
+import { astronomy, isAncestor, subtree } from "../model/bodies.js";
+import { SOLAR_MASS, toDecimal, valueOf } from "../kernels/orbits/index.js";
 import { nameOf } from "../model/names.js";
 import { ArgsError, confirm, done, reject, uuidArg, type CommandContext, type Handler, type Outcome } from "../commands.js";
 import { modeArg, settleSky, skyBefore } from "../timeline/sky-change.js";
 
-type BodyCommand = Extract<keyof Commands, `body.${string}`> | "timeline.setHome";
+type BodyCommand = Extract<keyof Commands, `body.${string}`>;
 
 function bodyArg(ctx: CommandContext, id: unknown, name = "body"): Entity {
 	const uuid = uuidArg(id, name);
@@ -38,7 +39,7 @@ function problem(ctx: CommandContext, e: Entity): Outcome | null {
 	const parent = e["parent"] as Uuid | null;
 	if (parent !== null) {
 		const p = ctx.store.get(parent);
-		if (p?.type !== "body") return reject("invalidBody", "A body must orbit another body or a system.", [e.uuid]);
+		if (p?.type !== "body") return reject("invalidBody", "A body must orbit another body.", [e.uuid]);
 		if (isAncestor(ctx.store, e.uuid, parent)) return reject("loop", `${String(e["name"])} can't orbit ${String(p["name"])}, which orbits it.`, [e.uuid, parent]);
 	}
 	const ecc = (e["orbit"] as { eccentricity?: { m: number; e: number } } | undefined)?.eccentricity;
@@ -63,9 +64,6 @@ const bodyEdit: Handler<"body.edit"> = (ctx, args) => {
 	const mode = modeArg(args.mode);
 	const old = bodyArg(ctx, args.body);
 	const e = bodyEntity(old.uuid, args.draft, old["article"]);
-	if (e["kind"] !== old["kind"] && (e["kind"] === "system") !== (old["kind"] === "system")) {
-		return reject("unsupported", "A body can't become a system, or a system a body.", [old.uuid]);
-	}
 	const p = problem(ctx, e);
 	if (p) return p;
 	if (JSON.stringify({ ...e, version: null }) === JSON.stringify({ ...old, version: null })) return done;
@@ -78,7 +76,7 @@ const bodySetParent: Handler<"body.setParent"> = (ctx, args) => {
 	const mode = modeArg(args.mode);
 	const b = bodyArg(ctx, args.body);
 	const parent = bodyArg(ctx, args.parent, "parent");
-	if (b["kind"] === "system") return reject("unsupported", "A system has no parent.", [b.uuid]);
+	if (b["parent"] === null && b["class"] !== "belt") return reject("unsupported", `${String(b["name"])} is the centre of its system and has no orbit; give it one by editing it.`, [b.uuid]);
 	if (b["parent"] === parent.uuid) return done;
 	if (isAncestor(ctx.store, b.uuid, parent.uuid)) return reject("loop", `${String(b["name"])} can't orbit ${String(parent["name"])}, which orbits it.`, [b.uuid, parent.uuid]);
 	const before = skyBefore(ctx);
@@ -91,7 +89,7 @@ const bodyDelete: Handler<"body.delete"> = (ctx, args) => {
 	const b = bodyArg(ctx, args.body);
 	const gone = subtree(ctx.store, b.uuid);
 	const goneSet = new Set(gone);
-	// A calendar's bodies can't go: it would have no year or month.
+	// A calendar's bodies can't go: it would have no year, month or day.
 	const users = calendarIds(ctx.store)
 		.map((id) => ctx.store.get(id)!)
 		.filter((c) => [c["body"], c["satellite"]].some((u) => typeof u === "string" && goneSet.has(u)));
@@ -104,9 +102,6 @@ const bodyDelete: Handler<"body.delete"> = (ctx, args) => {
 		return confirm("deleteSubtree", gone, `${String(b["name"])} is orbited by ${names.join(", ")}${more}. They will be deleted too.`);
 	}
 	const before = skyBefore(ctx);
-	// The home world is cleared, as references must not break.
-	const t = timelineOf(ctx.store);
-	if (t && typeof t["home"] === "string" && goneSet.has(t["home"])) ctx.tx.update(t.uuid, (c) => delete c["home"]);
 	for (const id of gone) {
 		const e = ctx.store.get(id)!;
 		// Its article becomes a generic article under the body's name, as for events.
@@ -125,26 +120,62 @@ const bodyDelete: Handler<"body.delete"> = (ctx, args) => {
 	return settleSky(ctx, before, mode);
 };
 
-/** The home world sets the length of the timeline's day, so changing it moves the calendars that follow bodies. */
-const timelineSetHome: Handler<"timeline.setHome"> = (ctx, args) => {
+/**
+ * An ended star becomes a remnant; a body inside its Roche limit becomes a ring. The new body
+ * keeps its name, parent, article and orbit; what it can't keep is dropped.
+ */
+const bodyConvert: Handler<"body.convert"> = (ctx, args) => {
 	const mode = modeArg(args.mode);
-	const t = timelineOf(ctx.store);
-	if (!t) throw new ArgsError("the project has no timeline");
-	const home = args.body === null ? null : bodyArg(ctx, args.body);
-	if (home && home["kind"] === "system") return reject("unsupported", "The home world must be a body, not a system.", [home.uuid]);
-	if (((t["home"] as Uuid | undefined) ?? null) === (home?.uuid ?? null)) return done;
+	const old = bodyArg(ctx, args.body);
+	const solved = astronomy(ctx.store).bodies.get(old.uuid);
+	const dv = solved?.derived;
+	const m = dv ? valueOf(dv, "mass") : null;
+	if (!dv || m === null) return reject("unsupported", `${String(old["name"])} has no mass to convert.`, [old.uuid]);
+	const kept: Record<string, unknown> = { name: old["name"], parent: old["parent"] };
+	for (const k of ["aliases", "notes", "appearance", "orbit", "handwave"]) if (old[k] !== undefined) kept[k] = old[k];
+	let fields: Record<string, unknown>;
+	if (args.to === "ring") {
+		if (old["parent"] === null) return reject("unsupported", "Only a body that orbits another can become a ring.", [old.uuid]);
+		const a = valueOf(dv, "semiMajorAxis");
+		if (a === null) return reject("unsupported", `${String(old["name"])} has no orbit to spread into a ring.`, [old.uuid]);
+		const icy = (valueOf(dv, "waterFraction") ?? 0) > 0.1 || old["material"] === "comet";
+		const metal = old["material"] === "metallic";
+		const exact = (x: number) => toDecimal(x, 6)!;
+		fields = {
+			...kept,
+			class: "belt",
+			subtype: "ring",
+			belt: { innerRadius: { ...exact(a * 0.8), unit: "m" }, outerRadius: { ...exact(a * 1.2), unit: "m" }, mass: { ...exact(m), unit: "kg" }, composition: icy ? "ice" : metal ? "metal" : "rock" },
+			origin: "impact",
+		};
+		delete fields["orbit"];
+	} else {
+		if (old["class"] !== "star") return reject("unsupported", "Only a star can become a remnant.", [old.uuid]);
+		// What's left: white dwarfs by the initial–final mass relation, neutron stars at 1.4 M☉;
+		// a black hole keeps the star's mass, an upper bound to lower by hand.
+		const mf = args.to === "whiteDwarf" ? progenitorFinal(m) : args.to === "neutronStar" ? 1.4 * SOLAR_MASS : m;
+		const life = valueOf(dv, "mainSequenceLifetime"), age = valueOf(dv, "age");
+		fields = { ...kept, class: "remnant", subtype: args.to, bulk: { mass: { ...toDecimal(mf / SOLAR_MASS, 6)!, unit: "solarMass" }, pinned: ["mass"] } };
+		if (args.to === "whiteDwarf" && life !== null && age !== null && age > life) fields["coolingAge"] = { ...toDecimal((age - life) / (1e9 * 365.25 * 86_400), 6)!, unit: "gigayear" };
+		if (old["parent"] === null && old["age"] !== undefined) fields["age"] = old["age"];
+	}
+	const e = bodyEntity(old.uuid, fields as unknown as BodyDraft, old["article"]);
+	const p = problem(ctx, e);
+	if (p) return p;
 	const before = skyBefore(ctx);
-	ctx.tx.update(t.uuid, (c) => {
-		if (home) c["home"] = home.uuid;
-		else delete c["home"];
-	});
+	ctx.tx.put(e);
 	return settleSky(ctx, before, mode);
 };
+
+/** A white dwarf's mass from its progenitor's, by Kalirai et al. (2008). */
+function progenitorFinal(m: number): number {
+	return (0.109 * (m / SOLAR_MASS) + 0.394) * SOLAR_MASS;
+}
 
 export const bodyCommands: { [N in BodyCommand]: Handler<N> } = {
 	"body.create": bodyCreate,
 	"body.edit": bodyEdit,
 	"body.setParent": bodySetParent,
+	"body.convert": bodyConvert,
 	"body.delete": bodyDelete,
-	"timeline.setHome": timelineSetHome,
 };

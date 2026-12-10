@@ -1,7 +1,8 @@
-// The Distance calculator: two bodies' distance on the shown day, its least and greatest over a
+// The Distance calculator: two bodies' distance at the shown instant, its least and greatest over a
 // span, and their synodic period (docs/design/astronomy.md#display).
 import type { EngineClient } from "@lorebat/client";
 import type { AstronomyDistance, AstronomyInfo, Uuid } from "@lorebat/protocol";
+import { valueOf } from "@lorebat/engine/orbits";
 import { clear, h } from "../dom.js";
 import { showValue } from "./quantity.js";
 
@@ -9,7 +10,8 @@ export interface DistanceHost {
 	readonly client: EngineClient;
 	astronomy(): AstronomyInfo | null;
 	system(): Uuid | null;
-	day(): number | null;
+	/** The instant shown, s. */
+	t(): number | null;
 }
 
 export class DistanceCalculator {
@@ -26,8 +28,8 @@ export class DistanceCalculator {
 		void this.request();
 	}
 
-	/** After the shown day changed. */
-	dayChanged(): void {
+	/** After the shown instant changed. */
+	timeChanged(): void {
 		void this.request();
 	}
 
@@ -38,7 +40,7 @@ export class DistanceCalculator {
 			clear(this.element, h("h2", null, "Distance"), h("p", { class: "hint" }, astro ? "No solar system yet." : "Loading…"));
 			return;
 		}
-		const bodies = astro.bodies.filter((b) => b.system === system && b.given.kind !== "system");
+		const bodies = astro.bodies.filter((b) => b.system === system && b.given.class !== "belt");
 		const has = (id: Uuid | null) => bodies.some((b) => b.uuid === id);
 		if (!has(this.a)) this.a = null;
 		if (!has(this.b)) this.b = null;
@@ -50,7 +52,6 @@ export class DistanceCalculator {
 			});
 			return el;
 		};
-		const ms = astro.dayLengthMs;
 		const result = h("div", { class: "as-distance-result" });
 		// Keep the pickers while one has focus, so a refresh doesn't close an open list.
 		const old = this.element.querySelector(".as-distance-result");
@@ -62,18 +63,17 @@ export class DistanceCalculator {
 				h("div", null, pick(this.a, (v) => (this.a = v), "First body"), " to ", pick(this.b, (v) => (this.b = v), "Second body")),
 				result,
 			);
-		const day = this.host.day();
-		if (this.a === null || this.b === null || this.a === this.b || day === null) {
+		const t = this.host.t();
+		if (this.a === null || this.b === null || this.a === this.b || t === null) {
 			result.textContent = "Pick two bodies.";
 			return;
 		}
 		const run = ++this.run;
-		const first: AstronomyDistance = await this.host.client.query("astronomy.distance", { a: this.a, b: this.b, day });
-		// Over one synodic period when there is one, else a year of the home world or 365 days.
-		const homeYear = astro.bodies.find((b) => b.uuid === astro.home)?.derived.period ?? null;
-		const spanSeconds = first.synodicPeriod ?? homeYear ?? 365 * (ms / 1000);
-		const span = Math.min(1e6, spanSeconds / (ms / 1000));
-		const d = await this.host.client.query("astronomy.distance", { a: this.a, b: this.b, day, span });
+		const first: AstronomyDistance = await this.host.client.query("astronomy.distance", { a: this.a, b: this.b, t });
+		// Over one synodic period when there is one, else the longer of their orbits, or a Julian year.
+		const orbit = Math.max(...[this.a, this.b].map((id) => valueOf(astro.bodies.find((b) => b.uuid === id)!.derived, "period") ?? 0));
+		const span = Math.min(1e6 * 86_400, first.synodicPeriod ?? (orbit > 0 ? orbit : 31_557_600));
+		const d = await this.host.client.query("astronomy.distance", { a: this.a, b: this.b, t, span });
 		if (run !== this.run) return;
 		clear(
 			result,
@@ -83,10 +83,10 @@ export class DistanceCalculator {
 						"dl",
 						null,
 						h("dt", null, "Now"),
-						h("dd", null, showValue(d.now, "length", ms)),
-						h("dt", null, `Over ${showValue(span * (ms / 1000), "time", ms)}`),
-						h("dd", null, `${showValue(d.min, "length", ms)} to ${showValue(d.max, "length", ms)}`),
-						d.synodicPeriod !== null ? [h("dt", null, "Synodic period"), h("dd", null, showValue(d.synodicPeriod, "time", ms))] : null,
+						h("dd", null, showValue(d.now, "length")),
+						h("dt", null, `Over ${showValue(span, "time")}`),
+						h("dd", null, `${showValue(d.min, "length")} to ${showValue(d.max, "length")}`),
+						d.synodicPeriod !== null ? [h("dt", null, "Synodic period"), h("dd", null, showValue(d.synodicPeriod, "time"))] : null,
 					),
 		);
 	}

@@ -16,8 +16,9 @@ const SYSTEM_AXES: Axes = [
  * is seen in at the northern spring equinox), z along the north pole, y completing them.
  *
  * The pole leans `tilt` from the orbit's normal, away from the body's position at true anomaly
- * `tiltDirection`, so that there the north pole leans most toward what the body orbits. A body
- * without placed orbit elements uses the system's axes for its orbit plane.
+ * `tiltDirection`, so that there the north pole leans most toward what the body orbits. The axes
+ * are in the frame the orbit elements are measured in; a body without placed orbit elements uses
+ * that frame's axes for its orbit plane.
  */
 export function equatorialAxes(el: Elements | null, tiltDeg: number, tiltDirectionDeg: number): Axes {
 	const [p, q, n] = el ? orbitBasis(el) : SYSTEM_AXES;
@@ -35,11 +36,12 @@ export function equatorialAxes(el: Elements | null, tiltDeg: number, tiltDirecti
 
 /**
  * The prime meridian's angle east of the equinox, radians, `seconds` after the spin epoch, for a
- * body turning once in `siderealPeriod` seconds. Retrograde bodies turn the other way.
+ * body turning once in `siderealPeriod` seconds. Bodies turn counterclockwise about their north
+ * pole, the direction of their spin; a tilt above 90° makes that retrograde against the orbit.
  */
-export function rotationAngle(primeMeridianDeg: number, siderealPeriod: number, seconds: number, retrograde: boolean): number {
+export function rotationAngle(primeMeridianDeg: number, siderealPeriod: number, seconds: number): number {
 	const turned = (2 * Math.PI * seconds) / siderealPeriod;
-	const w = primeMeridianDeg * RAD + (retrograde ? -turned : turned);
+	const w = primeMeridianDeg * RAD + turned;
 	const tau = 2 * Math.PI;
 	return ((w % tau) + tau) % tau;
 }

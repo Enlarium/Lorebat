@@ -1,22 +1,28 @@
 // The astronomy viewport: docs/design/astronomy.md#display.
 //
-// One solar system at a time. The Display holds an orrery of the centred body's satellites on the
-// shown day, or a 3D view of the whole system around it, and the system's bodies as an indented
+// One solar system at a time. The Display holds an orrery of the centred body's satellites at the
+// shown instant, or a 3D view of the whole system around it, and the system's bodies as an indented
 // list. Everything else opens in the right column:
-// - editors (Edit Mode only): System (name, home world, whose solar day is the timeline's day) and
-//   Body (the selected body's fields);
+// - editors (Edit Mode only): System (name, age) and Body (the selected body's fields);
 // - viewers: System (the system at a glance) and Body (the selected body's whole sheet, given and
 //   computed; it follows the Body editor's unsaved draft);
 // - calculators: Distance, Sky position and Occultations.
-// The shown day is this viewport's own state, starting at the timeline's current cursor; it steps
-// and plays from the toolbar.
+// The shown instant (SI seconds from t = 0) is this viewport's own state, starting at the timeline's
+// current cursor; it steps and plays from the toolbar. No world's day is built in: with a display
+// calendar picked in the toolbar (view.setDisplay, saved in view.json) the steps are that
+// calendar's hours, days, months and years and the instant is shown and entered as its date; with
+// none, both are in SI seconds with metric prefixes (ks, Ms, Gs).
 import type { AstronomyInfo, AstronomyPositions, BodyInfo, CompiledCalendarData, TimelineInfo, Uuid } from "@lorebat/protocol";
-import { formatDay, type CalendarView } from "@lorebat/engine/calendar";
+import { typeLabel, valueOf } from "@lorebat/engine/orbits";
+import { formatSiCounter, parseCounter, type CalendarView } from "@lorebat/engine/calendar";
+import { run } from "../commands.js";
 import type { OpenProject } from "../project.js";
 import type { EditorEntry, Viewport } from "../shell.js";
 import { clear, h, svg } from "../dom.js";
+import { DateReadout } from "../date-readout.js";
+import { TimePointInput } from "../timeline/time-point-input.js";
 import { LiveQuery } from "../timeline/live.js";
-import { BodyPanel, KIND_LABELS, type BodyPreview } from "./body-panel.js";
+import { BodyPanel, type BodyPreview } from "./body-panel.js";
 import { BodyViewer } from "./body-view.js";
 import { DistanceCalculator } from "./distance-calc.js";
 import { createSystem, SystemPanel } from "./system-panel.js";
@@ -32,19 +38,52 @@ interface Panel {
 	readonly element: HTMLElement;
 	/** After the bodies, the system or the selection changed. */
 	refresh(): void;
-	/** After the shown day changed, for those that follow it. */
-	dayChanged?(): void;
+	/** After the shown instant changed, for those that follow it. */
+	timeChanged?(): void;
 	/** Shown and hidden, for those that keep a live query. */
 	open?(): void;
 	close?(): void;
 }
 
-const STEPS: [string, number][] = [
-	["1 day", 1],
-	["10 days", 10],
-	["100 days", 100],
-	["1,000 days", 1000],
-];
+/** A step of the shown instant: a key that keeps its meaning while the calendar loads or changes, a label and its length, s. */
+interface Step {
+	key: string;
+	label: string;
+	seconds: number;
+}
+
+/** Steps with no calendar shown: SI seconds with metric prefixes, which belong to no world. */
+const SI_STEPS: Step[] = [
+	["100 s", 100],
+	["1 ks", 1e3],
+	["10 ks", 1e4],
+	["100 ks", 1e5],
+	["1 Ms", 1e6],
+	["10 Ms", 1e7],
+	["100 Ms", 1e8],
+	["1 Gs", 1e9],
+].map(([label, seconds]) => ({ key: String(seconds), label: label as string, seconds: seconds as number }));
+
+/**
+ * Steps in a calendar's own units: its local hour (a 24th of its day), its day, and its mean month
+ * and year over the compiled table. A calendar without months has no month step.
+ */
+export function calendarSteps(v: CalendarView): Step[] {
+	const day = v.clock.dayNs / 1e9;
+	const t = v.tables;
+	const days = t.yearStart[t.years]! - t.yearStart[0]!;
+	const year = t.years > 0 ? (days / t.years) * day : 0;
+	const months = t.monthsBefore[t.years]! - t.monthsBefore[0]!;
+	const month = months > 0 && v.names.months.length > 0 ? (days / months) * day : 0;
+	const out: Step[] = [
+		{ key: "hour", label: "1 hour", seconds: day / 24 },
+		{ key: "day", label: "1 day", seconds: day },
+		{ key: "10day", label: "10 days", seconds: 10 * day },
+	];
+	if (month > 0) out.push({ key: "month", label: "1 month", seconds: month });
+	if (year > 0) out.push({ key: "year", label: "1 year", seconds: year }, { key: "10year", label: "10 years", seconds: 10 * year });
+	return out;
+}
 
 export class AstronomyViewport implements Viewport {
 	readonly element: HTMLElement;
@@ -72,8 +111,15 @@ export class AstronomyViewport implements Viewport {
 
 	private system: Uuid | null = null;
 	private selected: Uuid | null = null;
-	private day: number | null = null;
-	private step = 10;
+	/** The shown instant, s; fractional while playing. */
+	private t: number | null = null;
+	/** Seconds per step, from `stepKey` in the steps shown. */
+	private step = 1e6;
+	private stepKey = "1000000";
+	/** What the step menu was built for. */
+	private stepsFor = "";
+	/** The display calendar, from view.json; null for the counter. */
+	private calendarId: Uuid | null = null;
 	private scale: ScaleKind = "log";
 	private mode: "top" | "3d" = "top";
 	private sizes: SizeKind = "enlarged";
@@ -87,8 +133,13 @@ export class AstronomyViewport implements Viewport {
 	private preview: { id: Uuid; value: BodyPreview } | null = null;
 
 	private readonly systemSelect = h("select", { title: "System shown", hidden: true });
-	private readonly dayInput = h("input", { type: "text", class: "int as-day", "aria-label": "Shown day" });
-	private readonly dateLabel = h("span", { class: "as-date" });
+	private readonly tInput = h("input", { type: "text", class: "as-day", "aria-label": "Shown instant, time since t = 0", title: "Time since t = 0 in SI seconds: 5000 s, 12.5 ks, 3.2 Ms, 1.1 Gs" });
+	private readonly stepSelect = h("select", { title: "Step" });
+	private readonly displaySelect = h("select", { title: "Show the instant in a calendar, or as time since t = 0" });
+	private readonly dateLabel = new DateReadout("as-date");
+	/** The date in the display calendar: opens a date input to go to another. */
+	private readonly datePop = h("div", { id: `as-goto-${Math.random().toString(36).slice(2)}`, class: "as-help as-goto", popover: "auto", role: "dialog", "aria-label": "Go to a date" });
+	private readonly dateBtn = h("button", { type: "button", class: "as-date-btn", popovertarget: this.datePop.id, title: "Go to a date", hidden: true }, this.dateLabel.element);
 	private readonly playBtn = h("button", { type: "button", title: "Play (Space)" }, "▶");
 	private readonly orrery = svg("svg", { class: "as-orrery", role: "img", "aria-label": "Orrery" });
 	private readonly orreryBox = h("div", { class: "as-orrery-box" }, this.orrery);
@@ -106,8 +157,22 @@ export class AstronomyViewport implements Viewport {
 	private current: Panel | null = null;
 
 	constructor(private readonly project: OpenProject) {
-		const stepSelect = h("select", { title: "Step" }, STEPS.map(([label, n]) => h("option", { value: String(n), selected: n === this.step }, label)));
-		stepSelect.addEventListener("change", () => (this.step = Number(stepSelect.value)));
+		this.stepSelect.addEventListener("change", () => {
+			this.stepKey = this.stepSelect.value;
+			this.step = this.steps().find((s) => s.key === this.stepKey)?.seconds ?? this.step;
+		});
+		this.renderSteps();
+		this.datePop.addEventListener("toggle", (e) => {
+			if ((e as ToggleEvent).newState !== "open") return;
+			const v = this.calendarView();
+			const t = Math.round(this.t ?? 0);
+			const input = new TimePointInput(v, { state: "exact", t }, t, (p) => p.state === "exact" && this.setT(p.t), { exactOnly: true });
+			clear(this.datePop, h("h4", null, "Go to"), input.element);
+			// Placed by the button when shown, as anchor positioning isn't everywhere yet.
+			const r = this.dateBtn.getBoundingClientRect();
+			this.datePop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - this.datePop.offsetWidth - 8))}px`;
+			this.datePop.style.top = `${Math.min(r.bottom + 4, window.innerHeight - this.datePop.offsetHeight - 8)}px`;
+		});
 		const scaleSelect = h("select", { title: "Scale" }, h("option", { value: "log", selected: true }, "Log scale"), h("option", { value: "linear" }, "To scale"));
 		scaleSelect.addEventListener("change", () => {
 			this.scale = scaleSelect.value as ScaleKind;
@@ -118,9 +183,18 @@ export class AstronomyViewport implements Viewport {
 			this.selected = this.system;
 			this.update();
 		});
-		this.dayInput.addEventListener("change", () => {
-			const n = Number(this.dayInput.value.trim().replace(/^−/, "-"));
-			if (Number.isFinite(n)) this.setDay(n);
+		this.tInput.addEventListener("change", () => {
+			const t = parseCounter(this.tInput.value);
+			if (t !== null) this.setT(t);
+			else this.tInput.classList.add("invalid");
+		});
+		this.displaySelect.addEventListener("change", () => {
+			const id = this.displaySelect.value === "" ? null : this.displaySelect.value;
+			this.calendarId = id;
+			void this.loadCalendar();
+			this.renderSteps();
+			this.renderDate();
+			void run(this.project.client, "view.setDisplay", { view: "astronomy", calendar: id });
 		});
 		this.playBtn.addEventListener("click", () => this.togglePlay());
 		this.upBtn.addEventListener("click", () => {
@@ -134,13 +208,15 @@ export class AstronomyViewport implements Viewport {
 		});
 		this.toolbar = [
 			this.systemSelect,
-			h("button", { type: "button", title: "Step back", onclick: () => this.setDay((this.day ?? 0) - this.step) }, "◀"),
+			h("button", { type: "button", title: "Step back", onclick: () => this.setT((this.t ?? 0) - this.step) }, "◀"),
 			this.playBtn,
-			h("button", { type: "button", title: "Step forward", onclick: () => this.setDay((this.day ?? 0) + this.step) }, "▶|"),
-			stepSelect,
-			h("label", { class: "as-day-label" }, "Day ", this.dayInput),
-			this.dateLabel,
-			h("button", { type: "button", title: "Go to the timeline's current day", onclick: () => this.timeline && this.setDay(this.timeline.cursors.current) }, "Now"),
+			h("button", { type: "button", title: "Step forward", onclick: () => this.setT((this.t ?? 0) + this.step) }, "▶|"),
+			this.stepSelect,
+			h("label", { class: "as-day-label" }, this.tInput),
+			this.displaySelect,
+			this.dateBtn,
+			this.datePop,
+			h("button", { type: "button", title: "Go to the timeline's current moment", onclick: () => this.timeline && this.setT(this.timeline.cursors.current) }, "Now"),
 			scaleSelect,
 			this.modeSelect,
 			this.sizeSelect,
@@ -167,7 +243,7 @@ export class AstronomyViewport implements Viewport {
 			astronomy: () => this.astro,
 			selected: () => this.selected,
 			select: (id) => this.select(id),
-			day: () => this.day ?? 0,
+			t: () => this.t ?? 0,
 			preview: (id, value) => {
 				this.preview = id !== null && value !== null ? { id, value } : null;
 				if (this.current === this.panels["body-view"]) this.current.refresh();
@@ -186,8 +262,8 @@ export class AstronomyViewport implements Viewport {
 			client,
 			astronomy: () => this.astro,
 			system: () => this.system,
-			day: () => this.day,
-			setDay: (d: number) => this.setDay(d),
+			t: () => this.t,
+			setT: (t: number) => this.setT(t),
 			calendar: () => this.calendarView(),
 		};
 		this.panels = {
@@ -195,7 +271,7 @@ export class AstronomyViewport implements Viewport {
 			body: this.bodyPanel,
 			"system-view": new SystemViewer({ astronomy: () => this.astro, system: () => this.system, select: (id) => this.select(id) }),
 			"body-view": new BodyViewer({ astronomy: () => this.astro, selected: () => this.selected, preview: () => this.preview }),
-			distance: new DistanceCalculator({ client, astronomy: () => this.astro, system: () => this.system, day: () => this.day }),
+			distance: new DistanceCalculator({ client, astronomy: () => this.astro, system: () => this.system, t: () => this.t }),
 			sky: new SkyCalculator(skyHost),
 			occultations: new OccultationCalculator(skyHost),
 		};
@@ -253,8 +329,15 @@ export class AstronomyViewport implements Viewport {
 
 	private timelineChanged(i: TimelineInfo): void {
 		this.timeline = i;
-		if (this.day === null) this.setDay(i.cursors.current);
+		this.calendarId = i.display.astronomy;
+		clear(this.displaySelect, [
+			h("option", { value: "", selected: this.calendarId === null }, "Counter (SI)"),
+			...i.calendars.map((c) => h("option", { value: c.id, selected: c.id === this.calendarId }, c.name)),
+		]);
+		if (this.t === null) this.setT(i.cursors.current);
 		void this.loadCalendar();
+		this.renderSteps();
+		this.renderDate();
 	}
 
 	private astroChanged(a: AstronomyInfo): void {
@@ -262,22 +345,26 @@ export class AstronomyViewport implements Viewport {
 		const has = (id: Uuid | null) => id !== null && a.bodies.some((b) => b.uuid === id);
 		if (!has(this.system) || !a.systems.includes(this.system!)) {
 			const fromSelection = a.bodies.find((b) => b.uuid === this.selected)?.system ?? null;
-			const fromHome = a.bodies.find((b) => b.uuid === a.home)?.system ?? null;
-			this.system = fromSelection ?? fromHome ?? a.systems[0] ?? null;
+			this.system = fromSelection ?? a.systems[0] ?? null;
 		}
 		if (!has(this.selected)) this.selected = this.system;
 		this.update();
 	}
 
 	private async loadCalendar(): Promise<void> {
-		const cal = this.timeline?.calendars[0];
+		const cal = this.timeline?.calendars.find((c) => c.id === this.calendarId);
 		if (!cal || this.compiled?.key === cal.key) return;
-		this.compiled = await this.project.client.query("calendar.compiled", { calendar: cal.id });
+		const compiled = await this.project.client.query("calendar.compiled", { calendar: cal.id });
+		if (compiled.calendar !== this.calendarId) return;
+		this.compiled = compiled;
+		this.renderSteps();
 		this.renderDate();
+		this.current?.timeChanged?.();
 	}
 
+	/** The display calendar, once compiled; null for the counter or while it loads. */
 	private calendarView(): CalendarView | null {
-		return this.compiled?.view ?? null;
+		return this.compiled && this.compiled.calendar === this.calendarId ? this.compiled.view : null;
 	}
 
 	/** Everything that follows from the bodies or the selection. */
@@ -313,51 +400,72 @@ export class AstronomyViewport implements Viewport {
 	}
 
 	/**
-	 * The body both views centre on: the selection if bodies orbit it, else the nearest body it
-	 * orbits that has satellites, else the system. A body whose orbit can't be placed has no
-	 * position, so the system is shown instead.
+	 * The body both views centre on: the selection, or the parent of a selected belt or ring (it
+	 * sits at its parent's centre and has no orbit of its own), else the system. A body whose orbit
+	 * can't be placed has no position, so the system is shown instead.
 	 */
 	private focusBody(): BodyInfo | null {
-		const f = this.orbitedFocus();
-		const system = this.astro?.bodies.find((b) => b.uuid === this.system) ?? null;
+		const a = this.astro;
+		if (!a) return null;
+		const system = a.bodies.find((b) => b.uuid === this.system) ?? null;
+		let f = a.bodies.find((b) => b.uuid === this.selected && b.system === this.system) ?? null;
+		if (f?.given.class === "belt" && f.given.parent) f = a.bodies.find((b) => b.uuid === f!.given.parent) ?? null;
 		if (f && this.positions && !this.positions.bodies.some((b) => b.uuid === f.uuid)) return system;
 		return f ?? system;
 	}
 
-	private orbitedFocus(): BodyInfo | null {
-		const a = this.astro;
-		if (!a) return null;
-		const sel = a.bodies.find((b) => b.uuid === this.selected && b.system === this.system);
-		if (sel && sel.children.some((c) => a.bodies.find((b) => b.uuid === c)?.given.orbit)) return sel;
-		let at = sel;
-		while (at && at.given.parent) {
-			const p = a.bodies.find((b) => b.uuid === at!.given.parent);
-			if (!p) break;
-			if (p.given.kind === "system" || p.children.some((c) => a.bodies.find((b) => b.uuid === c)?.given.orbit)) return p;
-			at = p;
-		}
-		return a.bodies.find((b) => b.uuid === this.system) ?? null;
-	}
-
 	// -----------------------------------------------------------------------
-	// Day
+	// Time
 
-	private setDay(day: number): void {
-		this.day = day;
-		this.dayInput.value = Number.isInteger(day) ? String(day) : day.toFixed(2);
+	private setT(t: number): void {
+		const span = this.timeline?.span;
+		this.t = span ? Math.min(span.max, Math.max(span.min, t)) : t;
+		this.tInput.classList.remove("invalid");
 		this.renderDate();
 		this.requestPositions();
-		this.current?.dayChanged?.();
+		this.current?.timeChanged?.();
+	}
+
+	/** The steps offered: the display calendar's units, or SI seconds without one. */
+	private steps(): Step[] {
+		const v = this.calendarView();
+		return v ? calendarSteps(v) : SI_STEPS;
+	}
+
+	/**
+	 * Rebuilds the step menu when the display calendar changes. The step keeps its key when the new
+	 * menu has it, and otherwise becomes the one nearest in length.
+	 */
+	private renderSteps(): void {
+		const v = this.calendarView();
+		const key = v && this.compiled ? `${this.compiled.calendar} ${this.compiled.key}` : "si";
+		if (key === this.stepsFor) return;
+		this.stepsFor = key;
+		const steps = this.steps();
+		const keep =
+			steps.find((s) => s.key === this.stepKey) ??
+			steps.reduce((a, b) => (Math.abs(Math.log(b.seconds / this.step)) < Math.abs(Math.log(a.seconds / this.step)) ? b : a));
+		this.stepKey = keep.key;
+		this.step = keep.seconds;
+		clear(this.stepSelect, steps.map((s) => h("option", { value: s.key, selected: s.key === keep.key }, s.label)));
 	}
 
 	private renderDate(): void {
+		const t = this.t === null ? null : Math.round(this.t);
 		const v = this.calendarView();
-		this.dateLabel.textContent = v && this.day !== null ? formatDay(v, Math.floor(this.day)).text : "";
+		this.tInput.hidden = v !== null;
+		this.dateBtn.hidden = v === null;
+		if (document.activeElement !== this.tInput) this.tInput.value = t === null ? "" : formatSiCounter(t);
+		if (v && t !== null) this.dateLabel.showInstant(v, t);
+		else {
+			this.dateLabel.reset();
+			this.dateLabel.showText("");
+		}
 	}
 
 	private requestPositions(): void {
-		if (!this.posLive || this.system === null || this.day === null) return;
-		this.posLive.request({ system: this.system, day: this.day });
+		if (!this.posLive || this.system === null || this.t === null) return;
+		this.posLive.request({ system: this.system, t: this.t });
 	}
 
 	private togglePlay(): void {
@@ -369,7 +477,7 @@ export class AstronomyViewport implements Viewport {
 			const tick = (now: number) => {
 				if (!this.playing) return;
 				// One step per second.
-				this.setDay((this.day ?? 0) + (this.step * (now - this.lastFrame)) / 1000);
+				this.setT((this.t ?? 0) + (this.step * (now - this.lastFrame)) / 1000);
 				this.lastFrame = now;
 				this.frame = requestAnimationFrame(tick);
 			};
@@ -381,7 +489,7 @@ export class AstronomyViewport implements Viewport {
 		this.playing = false;
 		cancelAnimationFrame(this.frame);
 		this.playBtn.textContent = "▶";
-		if (this.day !== null) this.setDay(Math.round(this.day));
+		if (this.t !== null) this.setT(Math.round(this.t));
 	}
 
 	// -----------------------------------------------------------------------
@@ -429,7 +537,7 @@ export class AstronomyViewport implements Viewport {
 		const a = this.astro;
 		const p = this.positions;
 		const focus = this.focusBody();
-		this.upBtn.hidden = !focus || focus.given.kind === "system";
+		this.upBtn.hidden = !focus || focus.given.parent === null;
 		if (!a || !p || !focus || p.system !== this.system) {
 			this.orrery.replaceChildren();
 			return;
@@ -451,7 +559,7 @@ export class AstronomyViewport implements Viewport {
 		const a = this.astro;
 		const p = this.positions;
 		const focus = this.focusBody();
-		this.upBtn.hidden = !focus || focus.given.kind === "system";
+		this.upBtn.hidden = !focus || focus.given.parent === null;
 		this.spaceNote.hidden = this.spaceError === null;
 		this.spaceNote.textContent = this.spaceError ?? "";
 		if (!this.space) {
@@ -478,15 +586,14 @@ export class AstronomyViewport implements Viewport {
 			clear(this.table);
 			return;
 		}
-		const ms = a.dayLengthMs;
 		const rows = a.bodies.filter((b) => b.system === this.system);
-		const v = (x: number | null, dim: Parameters<typeof showValue>[1]) => (x === null ? "" : showShort(x, dim, ms));
+		const v = (x: number | null, dim: Parameters<typeof showValue>[1]) => (x === null ? "" : showShort(x, dim));
 		clear(
 			this.table,
 			h(
 				"table",
 				{ class: "as-table" },
-				h("thead", null, h("tr", null, ["Body", "Kind", "Distance", "Year", "Eccentricity", "Day", "Mass", ""].map((t) => h("th", null, t)))),
+				h("thead", null, h("tr", null, ["Body", "Type", "Distance", "Year", "Eccentricity", "Day", "Mass", ""].map((t) => h("th", null, t)))),
 				h(
 					"tbody",
 					null,
@@ -499,15 +606,14 @@ export class AstronomyViewport implements Viewport {
 								"td",
 								{ style: `padding-left: ${0.5 + b.depth * 1.2}rem` },
 								h("button", { type: "button", class: "link" }, b.given.name),
-								b.uuid === a.home ? h("span", { class: "as-home", title: "Home world" }, " ⌂") : null,
 							),
-							h("td", null, KIND_LABELS[b.given.kind]),
-							h("td", null, b.given.orbit ? v(d.semiMajorAxis, "length") : b.given.kind === "system" ? "" : "centre"),
-							h("td", null, v(d.period, "time")),
-							h("td", null, b.given.orbit && d.eccentricity !== null ? String(Number(d.eccentricity.toPrecision(4))) : ""),
-							h("td", null, v(d.solarDay, "time")),
-							h("td", null, b.given.kind === "system" ? v(d.totalMass || null, "mass") : v(d.mass || null, "mass")),
-							h("td", { class: "as-warn" }, b.warnings.length > 0 ? h("span", { title: b.warnings.map((w) => w.message).join("\n") }, "⚠") : null),
+							h("td", null, typeLabel(b.given.class, b.given.subtype)),
+							h("td", null, b.given.orbit ? v(valueOf(d, "semiMajorAxis"), "length") : b.given.class === "belt" ? `${v(valueOf(d, "innerRadius"), "length")}–${v(valueOf(d, "outerRadius"), "length")}` : "centre"),
+							h("td", null, v(valueOf(d, "period"), "time")),
+							h("td", null, b.given.orbit && valueOf(d, "eccentricity") !== null ? String(Number(valueOf(d, "eccentricity")!.toPrecision(4))) : ""),
+							h("td", null, v(valueOf(d, "solarDay"), "time")),
+							h("td", null, v(b.given.parent === null ? valueOf(d, "totalMass") : valueOf(d, "mass"), "mass")),
+							h("td", { class: `as-warn${b.warnings.some((w) => w.severity === "error") ? " as-error" : ""}` }, b.warnings.length > 0 ? h("span", { title: b.warnings.map((w) => w.message).join("\n") }, "⚠") : null),
 						);
 					}),
 				),

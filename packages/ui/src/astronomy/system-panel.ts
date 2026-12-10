@@ -1,12 +1,14 @@
-// The System editor: the shown system's name and the timeline's home world; the System viewer
-// shows the rest
-// (docs/design/astronomy.md#tie-to-the-timeline). One system per project for now; the format
-// allows several, and a second appears in the toolbar's system picker.
+// The System editor: the shown system's central body, its age, and the timeline's home world; the
+// System viewer shows the rest (docs/design/astronomy.md#tie-to-the-timeline). A system is a tree
+// of bodies around one central body; a project may have several, picked in the toolbar.
 import type { EngineClient } from "@lorebat/client";
 import type { AstronomyInfo, Uuid } from "@lorebat/protocol";
 import { clear, h } from "../dom.js";
 import { run } from "../commands.js";
-import { button, field, select, textInput } from "../form.js";
+import { button, field, textInput } from "../form.js";
+import { systemDraft } from "./body-panel.js";
+import { helpLabel } from "./field-help.js";
+import { formatDecimal, parseQuantity } from "./quantity.js";
 
 export interface SystemPanelHost {
 	readonly client: EngineClient;
@@ -36,12 +38,12 @@ export class SystemPanel {
 			clear(
 				this.element,
 				h("h2", null, "System"),
-				h("p", { class: "hint" }, "The project has no solar system yet. A system is the centre its bodies orbit: add a star at its centre, then planets around it."),
+				h("p", { class: "hint" }, "The project has no solar system yet. A system is a central body, usually a star, and everything that orbits it."),
 				button("Create a system", () => void createSystem(this.host.client, this.host.select), { class: "primary" }),
 			);
 			return;
 		}
-		const name = textInput(sys.given.name, () => {}, { "aria-label": "System name" });
+		const name = textInput(sys.given.name, () => {}, { "aria-label": "Central body's name" });
 		const commitName = async () => {
 			const v = name.value.trim();
 			if (v === "" || v === sys.given.name) return;
@@ -49,33 +51,37 @@ export class SystemPanel {
 		};
 		name.addEventListener("change", () => void commitName());
 		name.addEventListener("keydown", (e) => e.key === "Enter" && void commitName());
-		const worlds = astro.bodies.filter((b) => b.given.kind !== "system" && b.given.orbit !== undefined);
-		const home = select(
-			[["", "None"], ...worlds.map((b) => [b.uuid, `${"  ".repeat(Math.max(0, b.depth - 1))}${b.given.name}`] as [string, string])],
-			astro.home ?? "",
-			(v) => void run(this.host.client, "timeline.setHome", { body: v === "" ? null : v }),
-			{ "aria-label": "Home world" },
-		);
-		const homeBody = astro.bodies.find((b) => b.uuid === astro.home);
+		const age = textInput(sys.given.age ? formatDecimal(sys.given.age) : "", () => {}, { class: "as-num", "aria-label": "System age, billion years", placeholder: "4.6" });
+		const commitAge = async () => {
+			const text = age.value.trim();
+			const draft = { ...sys.given };
+			if (text === "") delete draft.age;
+			else {
+				const r = parseQuantity({ text, unit: "gigayear" }, "Age");
+				if (!r.ok || !r.value) return;
+				draft.age = r.value as NonNullable<typeof draft.age>;
+			}
+			if (JSON.stringify(draft.age) !== JSON.stringify(sys.given.age)) await run(this.host.client, "body.edit", { body: sys.uuid, draft });
+		};
+		age.addEventListener("change", () => void commitAge());
 		clear(
 			this.element,
 			h("h2", null, "System"),
-			field("Name", name),
-			field("Home world", home),
+			field("Central body", name),
+			field(helpLabel("age"), age, h("span", { class: "hint" }, "billion years")),
 			h(
 				"p",
 				{ class: "hint" },
-				"The home world is the body whose days the timeline counts. Its solar day and year can be applied to the timeline in the Astronomical editor.",
+				"Moments are kept as time since t = 0, the same on every world. A calendar kept on a world counts that world's solar days: choose its bodies in the Calendars editor of the timeline.",
 			),
-			homeBody && homeBody.system !== sys.uuid ? h("p", { class: "hint" }, `The home world, ${homeBody.given.name}, is in another system.`) : null,
 			astro.systems.length > 1 ? h("p", { class: "hint" }, `This project has ${astro.systems.length} systems; pick one in the toolbar.`) : null,
 		);
 	}
 }
 
 export async function createSystem(client: EngineClient, select: (id: Uuid | null) => void): Promise<void> {
-	const name = window.prompt("Name of the system", "Home system");
+	const name = window.prompt("Name of the system's star", "Sun");
 	if (!name?.trim()) return;
-	const r = await run(client, "body.create", { draft: { name: name.trim(), kind: "system", parent: null } });
+	const r = await run(client, "body.create", { draft: { ...systemDraft(), name: name.trim() } });
 	if (r.status === "committed") select(r.created[0] ?? null);
 }

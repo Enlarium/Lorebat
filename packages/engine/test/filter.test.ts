@@ -20,7 +20,7 @@ function match(store: Store, expr: FilterExpr | null): number[] {
 	return index.events.filter((_, h) => set[h]).map((e) => Number(e.uuid.slice(-12)));
 }
 
-const filterFile = (id: string, name: string, expr: FilterExpr) => JSON.stringify({ uuid: id, type: "filter", version: { major: 0, minor: 0, patch: 7 }, name, expr });
+const filterFile = (id: string, name: string, expr: FilterExpr) => JSON.stringify({ uuid: id, type: "filter", version: { major: 0, minor: 0, patch: 9 }, name, expr });
 
 describe("evaluateFilter", () => {
 	const store = storeOf();

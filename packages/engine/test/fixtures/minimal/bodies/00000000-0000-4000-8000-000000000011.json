@@ -4,15 +4,26 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 7
+		"patch": 9
 	},
 	"name": "Earth",
-	"kind": "planet",
+	"class": "terrestrial",
 	"parent": "00000000-0000-4000-8000-000000000014",
-	"mass": {
-		"m": 1,
-		"e": 0,
-		"unit": "earthMass"
+	"bulk": {
+		"mass": {
+			"m": 1,
+			"e": 0,
+			"unit": "earthMass"
+		},
+		"radius": {
+			"m": 1,
+			"e": 0,
+			"unit": "earthRadius"
+		},
+		"pinned": [
+			"mass",
+			"radius"
+		]
 	},
 	"orbit": {
 		"period": {
@@ -20,17 +31,31 @@
 			"e": -4,
 			"unit": "earthDay"
 		},
+		"eccentricity": {
+			"m": 167,
+			"e": -4
+		},
+		"pinned": [
+			"period"
+		],
 		"meanAnomaly": {
 			"m": -3114645569433105,
 			"e": -16
 		},
-		"epochDay": 11036
+		"epoch": 953510400
 	},
 	"spin": {
 		"solarDay": {
 			"m": 24,
 			"e": 0,
 			"unit": "h"
+		},
+		"pinned": [
+			"solarDay"
+		],
+		"axialTilt": {
+			"m": 2344,
+			"e": -2
 		}
 	}
 }

@@ -6,7 +6,7 @@
 // (the light of other stars, one day a star map) take only the rotation.
 import { orbitBasis, type Vec3 } from "./kepler.js";
 import { fixedAxes, rotationAngle } from "./orientation.js";
-import { positionOf, secondsSince, type Solution, type SolvedBody } from "./system.js";
+import { positionOf, secondsSince, valueOf, type Solution, type SolvedBody } from "./system.js";
 import { decimalValue } from "./units.js";
 import { add, fromAxes, scale, sub, toAxes, type Axes } from "./vec.js";
 
@@ -14,7 +14,7 @@ type Uuid = string;
 const RAD = Math.PI / 180;
 
 export type Frame =
-	/** Inertial; the system at the origin, z along the reference plane's normal. */
+	/** Inertial; the central body at the origin, z along its north pole: the system's reference plane. */
 	| { kind: "system" }
 	/** Inertial, centred on a body: x towards its periapsis, z along its orbit's normal. */
 	| { kind: "orbital"; body: Uuid }
@@ -25,7 +25,7 @@ export type Frame =
 	/** A place on a body's surface, latitude and longitude in degrees: x east, y north, z up (azimuth, altitude). */
 	| { kind: "topocentric"; body: Uuid; lat: number; lon: number };
 
-/** A frame placed on a day: its origin and axes in the system's frame. */
+/** A frame placed at an instant: its origin and axes in the system's frame. */
 export interface Placed {
 	origin: Vec3;
 	axes: Axes;
@@ -37,37 +37,37 @@ const IDENTITY: Axes = [
 	[0, 0, 1],
 ];
 
-/** The prime meridian's angle east of the equinox on a day, radians, or null when the body's rotation isn't known. */
-export function rotationAt(s: Solution, b: SolvedBody, day: number): number | null {
-	const period = b.derived.rotationPeriod;
+/** The prime meridian's angle east of the equinox at an instant, radians, or null when the body's rotation isn't known. */
+export function rotationAt(s: Solution, b: SolvedBody, t: number): number | null {
+	const period = valueOf(b.derived, "rotationPeriod");
 	if (period === null || !(period > 0)) return null;
 	const w0 = b.record.spin?.primeMeridian ? decimalValue(b.record.spin.primeMeridian) : 0;
-	return rotationAngle(w0, period, secondsSince(b.epochDay, day, s.dayLengthMs), b.record.spin?.retrograde ?? false);
+	return rotationAngle(w0, period, secondsSince(b.epoch, t));
 }
 
 /**
- * A frame on a day, or null when its body can't be placed (no orbit elements, outside a system)
+ * A frame at an instant, or null when its body can't be placed (no orbit elements, outside a system)
  * or, for the body-fixed and surface frames, its rotation isn't known. A body that doesn't rotate
  * has no fixed frame; that is a rotation period to give, not a locked default.
  */
-export function placeFrame(s: Solution, f: Frame, day: number): Placed | null {
+export function placeFrame(s: Solution, f: Frame, t: number): Placed | null {
 	if (f.kind === "system") return { origin: [0, 0, 0], axes: IDENTITY };
 	const b = s.bodies.get(f.body);
 	if (!b) return null;
-	const origin = positionOf(s, f.body, day);
+	const origin = positionOf(s, f.body, t);
 	if (!origin) return null;
 	switch (f.kind) {
 		case "orbital":
-			return { origin, axes: b.elements ? orbitBasis(b.elements) : IDENTITY };
+			return { origin, axes: b.elements ? (orbitBasis(b.elements).map((v) => fromAxes(b.frame, v)) as Axes) : b.frame };
 		case "equatorial":
 			return { origin, axes: b.equator };
 		case "fixed":
 		case "topocentric": {
-			const w = rotationAt(s, b, day);
+			const w = rotationAt(s, b, t);
 			if (w === null) return null;
 			const fixed = fixedAxes(b.equator, w);
 			if (f.kind === "fixed") return { origin, axes: fixed };
-			return topocentric(origin, fixed, b.derived.radius ?? 0, f.lat, f.lon);
+			return topocentric(origin, fixed, valueOf(b.derived, "radius") ?? 0, f.lat, f.lon);
 		}
 	}
 }

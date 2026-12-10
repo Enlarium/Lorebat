@@ -27,8 +27,8 @@ describe("event commands", () => {
 		const sub = h.ok<{ sub: number }>({ kind: "subscribe", name: "timeline.window", args: WINDOW });
 		const r = h.cmd("event.create", {
 			name: "  Coronation ",
-			start: { state: "bounded", start: { state: "exact", day: 500 }, end: { state: "exact", day: 520 } },
-			end: { state: "exact", day: 600 },
+			start: { state: "bounded", start: { state: "exact", t: 500 }, end: { state: "exact", t: 520 } },
+			end: { state: "exact", t: 600 },
 			category: "politics",
 			tags: ["royal", "royal", " "],
 		});
@@ -45,8 +45,8 @@ describe("event commands", () => {
 		for (const point of [
 			{ state: "unknown" as const },
 			{ state: "indeterminate" as const, dir: "past" as const },
-			{ state: "bounded" as const, start: { state: "indeterminate" as const, dir: "past" as const }, end: { state: "exact" as const, day: 9001 } },
-			{ state: "exact" as const, day: 8999 },
+			{ state: "bounded" as const, start: { state: "indeterminate" as const, dir: "past" as const }, end: { state: "exact" as const, t: 9001 } },
+			{ state: "exact" as const, t: 8999 },
 		]) {
 			expect(h.cmd("event.setStart", { event: WEDDING, point }).status).toBe("committed");
 			expect(get(h, WEDDING)!["start"]).toEqual(point);

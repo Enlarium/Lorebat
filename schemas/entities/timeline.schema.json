@@ -22,28 +22,24 @@
 		},
 		"span": {
 			"type": "object",
-			"description": "The exact days of the timeline. Days before minDay are indeterminate past, days after maxDay indeterminate future.",
+			"description": "The timeline's exact instants, SI seconds. Instants before min are indeterminate past, after max indeterminate future.",
 			"properties": {
-				"minDay": {
+				"min": {
 					"type": "integer",
-					"minimum": -2147483647,
-					"maximum": 2147483646
+					"minimum": -9007199254740990,
+					"maximum": 9007199254740990
 				},
-				"maxDay": {
+				"max": {
 					"type": "integer",
-					"minimum": -2147483647,
-					"maximum": 2147483646
+					"minimum": -9007199254740990,
+					"maximum": 9007199254740990
 				}
 			},
 			"required": [
-				"minDay",
-				"maxDay"
+				"min",
+				"max"
 			],
 			"additionalProperties": false
-		},
-		"home": {
-			"$ref": "../common/uuid.schema.json",
-			"description": "The body whose days the timeline counts: the home world. Its mean solar day is the length of a day; without one a day lasts 24 hours."
 		}
 	},
 	"required": [
@@ -51,5 +47,5 @@
 		"span"
 	],
 	"unevaluatedProperties": false,
-	"description": "The project's model-level timeline data: its calendars, span and home world. No calendar is primary. View state lives in view.json, preferences in settings.json."
+	"description": "The project's model-level timeline data: its calendars and span. No calendar is primary and no world's day is built in: moments are instants in SI seconds. View state lives in view.json, preferences in settings.json."
 }

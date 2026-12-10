@@ -1,20 +1,21 @@
-// The Timeline editor: the timeline's span, its exact days
-// (docs/format/calendars.md#timeline-and-calendars). Dates are entered in the calendar the
-// timeline shows; Apply sends one timeline.setSpan, which asks before making dates outside it
-// indeterminate.
+// The Timeline editor: the timeline's span, the instants it holds exactly
+// (docs/format/calendars.md#timeline-and-calendars). Moments are entered in the calendar the
+// timeline shows, or as counter values; Apply sends one timeline.setSpan, which asks before making
+// dates outside it indeterminate.
 import type { EngineClient } from "@lorebat/client";
 import type { TimelineInfo, TimePoint } from "@lorebat/protocol";
-import { formatDay, type CalendarView } from "@lorebat/engine/calendar";
+import { formatCounter, formatDuration, formatInstant, JULIAN_YEAR } from "@lorebat/engine/calendar";
 import { clear, h } from "../dom.js";
 import { run } from "../commands.js";
 import { button, field } from "../form.js";
 import { TimePointInput } from "./time-point-input.js";
+import type { Reckoning } from "./time-point-form.js";
 
 export interface SpanPanelHost {
 	readonly client: EngineClient;
 	info(): TimelineInfo | null;
-	/** The calendar the timeline shows, in which dates are entered. */
-	calendar(): CalendarView | null;
+	/** The calendar the timeline shows, in which moments are entered: null for the counter, undefined while it loads. */
+	calendar(): Reckoning | undefined;
 }
 
 type Span = TimelineInfo["span"];
@@ -22,7 +23,7 @@ type Span = TimelineInfo["span"];
 export class SpanPanel {
 	readonly element = h("div", { class: "editor span-panel" });
 	private draft: Span | null = null;
-	private inputs: { start: TimePointInput; end: TimePointInput; view: CalendarView } | null = null;
+	private inputs: { start: TimePointInput; end: TimePointInput; view: Reckoning } | null = null;
 	private readonly summary = h("p", { class: "hint" });
 	private readonly applyBtn = button("Apply", () => void this.apply(), { class: "primary" });
 	private readonly revertBtn = button("Revert", () => this.revert());
@@ -33,7 +34,7 @@ export class SpanPanel {
 	refresh(): void {
 		const info = this.host.info();
 		const view = this.host.calendar();
-		if (!info || !view) {
+		if (!info || view === undefined) {
 			this.inputs = null;
 			clear(this.element, h("h2", null, "Timeline"), h("p", { class: "hint" }, "Loading…"));
 			return;
@@ -41,15 +42,15 @@ export class SpanPanel {
 		if (!this.dirty()) this.draft = { ...info.span };
 		if (this.inputs?.view === view) {
 			if (!this.dirty()) {
-				this.inputs.start.set(exact(info.span.minDay));
-				this.inputs.end.set(exact(info.span.maxDay));
+				this.inputs.start.set(exact(info.span.min));
+				this.inputs.end.set(exact(info.span.max));
 			}
 			this.update();
 			return;
 		}
 		const draft = this.draft!;
-		const start = new TimePointInput(view, exact(draft.minDay), draft.minDay, (p) => this.edited("minDay", p), { exactOnly: true });
-		const end = new TimePointInput(view, exact(draft.maxDay), draft.maxDay, (p) => this.edited("maxDay", p), { exactOnly: true });
+		const start = new TimePointInput(view, exact(draft.min), draft.min, (p) => this.edited("min", p), { exactOnly: true });
+		const end = new TimePointInput(view, exact(draft.max), draft.max, (p) => this.edited("max", p), { exactOnly: true });
 		this.inputs = { start, end, view };
 		clear(
 			this.element,
@@ -57,7 +58,7 @@ export class SpanPanel {
 			h(
 				"p",
 				{ class: "hint" },
-				`The days the timeline holds exactly. Days before its start are the indeterminate past, days after its end the indeterminate future. Dates are in ${view.names.calendarName}, within its range.`,
+				`The moments the timeline holds exactly. Moments before its start are the indeterminate past, moments after its end the indeterminate future. ${view ? `Dates are in ${view.names.calendarName}, within its range.` : "Moments are entered as time since t = 0."}`,
 			),
 			h("section", null, field("Starts", start.element), field("Ends", end.element), this.summary),
 			h("div", { class: "editor-actions" }, this.revertBtn, this.applyBtn),
@@ -67,12 +68,12 @@ export class SpanPanel {
 
 	private dirty(): boolean {
 		const span = this.host.info()?.span;
-		return !!this.draft && !!span && (this.draft.minDay !== span.minDay || this.draft.maxDay !== span.maxDay);
+		return !!this.draft && !!span && (this.draft.min !== span.min || this.draft.max !== span.max);
 	}
 
 	private edited(which: keyof Span, p: TimePoint): void {
 		if (p.state !== "exact" || !this.draft) return;
-		this.draft = { ...this.draft, [which]: p.day };
+		this.draft = { ...this.draft, [which]: p.t };
 		this.update();
 	}
 
@@ -80,20 +81,19 @@ export class SpanPanel {
 		const d = this.draft;
 		const info = this.host.info();
 		if (!d || !info) return;
-		const days = d.maxDay - d.minDay + 1;
-		const year = info.calendars[0]?.meanYear ?? 365.2425;
-		const valid = d.minDay <= d.maxDay;
+		const seconds = d.max - d.min + 1;
+		const valid = d.min <= d.max;
 		this.summary.classList.toggle("validity", !valid);
 		this.summary.textContent = valid
-			? `${days.toLocaleString()} days, about ${Math.round(days / year).toLocaleString()} years.${this.dirty() ? ` Stored: ${this.describe(info.span)}.` : ""}`
-			: "The timeline must start on or before the day it ends.";
+			? `${formatDuration(seconds, false)}, about ${Math.round(seconds / JULIAN_YEAR).toLocaleString()} Julian years.${this.dirty() ? ` Stored: ${this.describe(info.span)}.` : ""}`
+			: "The timeline must start on or before the moment it ends.";
 		this.applyBtn.disabled = !valid || !this.dirty();
 		this.revertBtn.disabled = !this.dirty();
 	}
 
 	private describe(span: Span): string {
 		const view = this.host.calendar();
-		return view ? `${formatDay(view, span.minDay).text} to ${formatDay(view, span.maxDay).text}` : `days ${span.minDay} to ${span.maxDay}`;
+		return view ? `${formatInstant(view, span.min).text} to ${formatInstant(view, span.max).text}` : `${formatCounter(span.min)} to ${formatCounter(span.max)}`;
 	}
 
 	private revert(): void {
@@ -106,12 +106,12 @@ export class SpanPanel {
 
 	private async apply(): Promise<void> {
 		const d = this.draft;
-		if (!d || d.minDay > d.maxDay) return;
-		const r = await run(this.host.client, "timeline.setSpan", { minDay: d.minDay, maxDay: d.maxDay });
+		if (!d || d.min > d.max) return;
+		const r = await run(this.host.client, "timeline.setSpan", { min: d.min, max: d.max });
 		if (r.status === "committed") this.update();
 	}
 }
 
-function exact(day: number): TimePoint {
-	return { state: "exact", day };
+function exact(t: number): TimePoint {
+	return { state: "exact", t };
 }

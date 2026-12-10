@@ -3,6 +3,7 @@
 // index and a day of month give a day, or say why they don't.
 import { dateToDay, yearOf } from "./convert.js";
 import type { CalendarView, Era } from "./format.js";
+import { instantIn } from "../time/clock.js";
 
 export interface DateInput {
 	/** The era's name as shown, or null for none. */
@@ -84,4 +85,19 @@ export function inputDate(v: CalendarView, input: DateInput): InputResult {
 		suggestion ??= d;
 	}
 	return suggestion === undefined ? { ok: false, reason: "invalidDate" } : { ok: false, reason: "wrongEra", suggestion };
+}
+
+export type InstantInputResult = { ok: true; t: number } | Exclude<InputResult, { ok: true }>;
+
+/**
+ * The instant of a date entered as shown, at local time `hours:minutes` (a local hour being 1/24
+ * of the calendar's day), or at the first second of the day without a time.
+ */
+export function inputInstant(v: CalendarView, input: DateInput, time?: { hours: number; minutes: number }): InstantInputResult {
+	const r = inputDate(v, input);
+	if (!r.ok) return r;
+	if (!time) return { ok: true, t: instantIn(v.clock, r.day, 0) };
+	const { hours, minutes } = time;
+	if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return { ok: false, reason: "invalidDate" };
+	return { ok: true, t: instantIn(v.clock, r.day, (hours * 60 + minutes) / 1440) };
 }

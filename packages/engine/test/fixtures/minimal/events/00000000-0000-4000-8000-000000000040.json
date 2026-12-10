@@ -4,17 +4,17 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 7
+		"patch": 9
 	},
 	"name": "Birth of Ada",
 	"kind": "birth",
 	"start": {
 		"state": "exact",
-		"day": 0
+		"t": 0
 	},
 	"end": {
 		"state": "exact",
-		"day": 0
+		"t": 0
 	},
 	"description": "",
 	"tags": [],

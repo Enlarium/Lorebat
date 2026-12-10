@@ -167,20 +167,20 @@ Bodies ([data model](./data-model.md#body)) store physical values that span many
 | | `solarMass` | 1.988 41 × 10³⁰ kg |
 | Length | `m` | 1 m |
 | | `km` | 1 000 m |
-| | `earthRadius` | 6 378 100 m |
+| | `earthRadius` | 6 371 000 m (the mean radius) |
 | | `jupiterRadius` | 71 492 000 m |
 | | `solarRadius` | 695 700 000 m |
 | | `au` | 149 597 870 700 m |
-| Time | `s` | 1 s |
+| Time | `ms` | 0.001 s |
+| | `s` | 1 s |
 | | `h` | 3 600 s |
 | | `earthDay` | 86 400 s |
-| | `localDay` | the timeline's day: the home world's mean solar day, or 86 400 s |
 | | `julianYear` | 31 557 600 s |
 | | `megayear` | 10⁶ `julianYear` |
 | | `gigayear` | 10⁹ `julianYear` |
-| Angular momentum | `kgm2s` | 1 kg m² s⁻¹ |
 | Luminosity | `W` | 1 W |
 | | `solarLuminosity` | 3.828 × 10²⁶ W |
+| | `bolometricMagnitude` | `solarLuminosity` × 10^((4.74 − value) ÷ 2.5) |
 | Temperature | `K` | 1 K |
 | | `celsius` | 1 K, plus 273.15 K: SI = value + 273.15 |
 | Pressure | `Pa` | 1 Pa |
@@ -191,12 +191,18 @@ Bodies ([data model](./data-model.md#body)) store physical values that span many
 | | `tesla` | 1 T |
 | Mass rate | `kgPerS` | 1 kg s⁻¹ |
 | | `solarMassPerYear` | `solarMass` ÷ `julianYear` |
+| Density | `kgPerM3` | 1 kg m⁻³ |
+| | `gPerCm3` | 1 000 kg m⁻³ |
+| Acceleration | `mPerS2` | 1 m s⁻² |
+| | `standardGravity` | 9.806 65 m s⁻² |
+| Speed | `mPerS` | 1 m s⁻¹ |
+| | `kmPerS` | 1 000 m s⁻¹ |
 
-The masses are the IAU 2015 nominal GM values divided by G = 6.674 30 × 10⁻¹¹ m³ kg⁻¹ s⁻²; the radii and the solar luminosity are IAU 2015 nominal values. Everything computed from quantities is for display only and is never stored, so clients need not agree on it to the last digit.
+The masses are the IAU 2015 nominal GM values divided by G = 6.674 30 × 10⁻¹¹ m³ kg⁻¹ s⁻²; the solar and Jupiter radii and the solar luminosity are IAU 2015 nominal values, and Earth's is its mean radius, as the Astronomy module spec uses. Everything computed from quantities is for display only and is never stored, so clients need not agree on it to the last digit.
 
 ## Versioning
 
-- The schemas in `schemas/` are versioned as one unit. Each release of the schemas has a semantic version (`major.minor.patch`), and the format before 1.0.0 is `0.0.x`. The current version is **0.0.7**. It removes the timeline's `cycles` and `dayLengthMs`: a calendar names the `body` whose orbit is its year and the `satellite` whose synodic period is its month, and a day lasts the home world's solar day. Earlier files aren't read. Version 0.0.6 added the `body` entity in `bodies/`, the [quantities](#quantities) it stores, the timeline's optional `home` and a cycle's optional `body`, and the rule `body.cycle`; a 0.0.5 or 0.0.4 file is a valid 0.0.6 file, so their migrations are the identity. Version 0.0.5 added the timeline's optional `dayLengthMs`, the length of a day in physical time. Version 0.0.4 defines the wiki: article bodies get a Markdown dialect and [entity links](#entity-links), and an article with a subject loses its `title`, while a generic article gains `aliases`. Version 0.0.3 adopted [Calendars](./calendars.md): the timeline has a `span` and astronomical `cycles` instead of a primary calendar; calendars gain kinds, mean intercalation, year numbering and month ids; time differences gain `at` and the extended `nth`, and lose `lastValid`; bindings and recurrences name their `calendar`; recurrences keep detached overrides in a `detached` list; and the rules `calendar.eraUnresolved` and `recurrence.overrideDetached` are added. Version 0.0.2 added the format marker to `project.json`, required lowercase UUIDs, and added the rules `filter.cycle`, `person.deathBeforeBirth` and `recurrence.invalid`.
+- The schemas in `schemas/` are versioned as one unit. Each release of the schemas has a semantic version (`major.minor.patch`), and the format before 1.0.0 is `0.0.x`. The current version is **0.0.9**. It makes moments independent of any calendar or world: every stored moment is an instant, whole SI seconds from t = 0 (a time point's `t`, the timeline's `span` `{ min, max }`, the cursors, a recurrence override's `expected`, a calendar's `epoch` and a body orbit's `epoch`), and each calendar counts the mean solar days of the world it is kept on. The timeline's `home` and the `localDay` unit are gone, `view.json` gains `display`, the display calendar of each view, and time differences gain `second`, `minute` and `hour` shifts. Earlier files aren't read. Version 0.0.8 adopted the [Astronomy module spec](../Astronomy%20module%20spec.md): a body has a `class` and `subtype` instead of a `kind`, the `system` kind is gone (each system's root is its central body, which holds the system's `age`), and values are stored in groups with their pins in edit order. Earlier files aren't read. Version 0.0.7 removed the timeline's `cycles` and `dayLengthMs`: a calendar names the `body` whose orbit is its year and the `satellite` whose synodic period is its month, and a day lasts the home world's solar day. Earlier files aren't read. Version 0.0.6 added the `body` entity in `bodies/`, the [quantities](#quantities) it stores, the timeline's optional `home` and a cycle's optional `body`, and the rule `body.cycle`; a 0.0.5 or 0.0.4 file is a valid 0.0.6 file, so their migrations are the identity. Version 0.0.5 added the timeline's optional `dayLengthMs`, the length of a day in physical time. Version 0.0.4 defines the wiki: article bodies get a Markdown dialect and [entity links](#entity-links), and an article with a subject loses its `title`, while a generic article gains `aliases`. Version 0.0.3 adopted [Calendars](./calendars.md): the timeline has a `span` and astronomical `cycles` instead of a primary calendar; calendars gain kinds, mean intercalation, year numbering and month ids; time differences gain `at` and the extended `nth`, and lose `lastValid`; bindings and recurrences name their `calendar`; recurrences keep detached overrides in a `detached` list; and the rules `calendar.eraUnresolved` and `recurrence.overrideDetached` are added. Version 0.0.2 added the format marker to `project.json`, required lowercase UUIDs, and added the rules `filter.cycle`, `person.deathBeforeBirth` and `recurrence.invalid`.
 - Each entity file's header `version` is the schema version it was written against. One project MAY hold files at different versions while it is being upgraded.
 - A reader MUST refuse to open a project that contains a file whose version is newer than the newest version it supports. It MUST NOT open such a project read-only, guess at it, or drop what it doesn't understand.
 - A reader MUST migrate every file older than its newest supported version before using it. A writer MUST write every file at the newest version it supports.
@@ -225,9 +231,9 @@ A reader MUST refuse to open a project, and SHOULD report every offending file, 
 - A file other than the allowed ones sits inside a typed folder.
 - The timeline or its calendars can't be computed:
   - a uuid in timeline `calendars` names no calendar, or a calendar file is not listed there;
-  - the timeline's `span` has `minDay` > `maxDay`, or its `home` is not a body;
-  - a calendar breaks a computability rule of [Calendars](./calendars.md#definition-and-validity): its months, weekdays, leap rules, bodies, range, month lengths, intercalary order or alignment;
-  - a day that some calendar must compute (every day of the span, and every day of its range) falls outside −2³¹ + 1 to 2³¹ − 2, the days the engine can represent between its two sentinels.
+  - the timeline's `span` has `min` > `max`;
+  - a calendar breaks a computability rule of [Calendars](./calendars.md#definition-and-validity): its months, weekdays, leap rules, bodies, its day (the world it is kept on has a mean solar day of at least a second), range, month lengths, intercalary order or alignment;
+  - a local day that some calendar must compute (the day of every instant of the span, and every day of its range) falls outside −2³¹ + 1 to 2³¹ − 2, the days the engine can represent between its two sentinels.
 
 A client MUST NOT write to a project it has refused to open.
 

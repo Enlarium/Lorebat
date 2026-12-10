@@ -1,5 +1,6 @@
 // Typing and showing physical values (docs/format/specification.md#quantities). Pure, so it is
-// tested without a DOM.
+// tested without a DOM. Durations are SI; "days" here are Earth days of 86 400 s, never a world's
+// own day (each calendar has its own: docs/format/calendars.md#timeline-and-calendars).
 import type { Decimal, Quantity, QuantityUnit } from "@lorebat/protocol";
 import { AU, formatDecimal, formatNumber, fromSI, parseDecimal, toDecimal, unitFactor, unitsOf, UNITS, valueToSI, type Dimension } from "@lorebat/engine/orbits";
 
@@ -35,7 +36,7 @@ export function parseQuantity(t: QuantityText, label: string): Parsed<Quantity> 
 	if (!d) return { ok: false, message: `${label}: type a number, such as 5.97e24.` };
 	if (d.e < -60 || d.e > 60) return { ok: false, message: `${label} is out of range.` };
 	if (UNITS[t.unit].offset !== undefined) {
-		if (!(valueToSI(Number(`${d.m}e${d.e}`), t.unit, 0) > 0)) return { ok: false, message: `${label} must be above absolute zero.` };
+		if (!(valueToSI(Number(`${d.m}e${d.e}`), t.unit) > 0)) return { ok: false, message: `${label} must be above absolute zero.` };
 	} else if (d.m <= 0) return { ok: false, message: `${label} must be above zero.` };
 	return { ok: true, value: { m: d.m, e: d.e, unit: t.unit } };
 }
@@ -55,8 +56,15 @@ export function parseFraction(t: FractionText, label: string, maxExclusive = fal
 	const r = parseDecimalField(t.text, label, 0, t.unit === "percent" ? 100 : 1, maxExclusive);
 	if (!r.ok) return t.unit === "percent" ? { ok: false, message: r.message.replace(/to (below )?100\.$/, "to $1100 %.") } : r;
 	if (!r.value || t.unit === "fraction") return r;
-	const d = r.value.m === 0 ? r.value : { m: r.value.m, e: r.value.e - 2 };
-	return { ok: true, value: d.e < -30 ? r.value : d };
+	if (r.value.m === 0) return r;
+	// Percent to a fraction, without the zeros the shift leaves: 30 % is 0.3, not 0.30.
+	let { m, e } = r.value;
+	e -= 2;
+	while (m % 10 === 0 && e < 30) {
+		m /= 10;
+		e++;
+	}
+	return { ok: true, value: e < -30 ? r.value : { m, e } };
 }
 
 /** Significant digits of typed text, at least `min`. */
@@ -69,10 +77,10 @@ function typedDigits(d: Decimal, min: number): number {
  * 6), but a conversion exact within 15 digits stays exact: 1 au is 149597870.7 km. Empty or
  * invalid text is kept as it is.
  */
-export function convertText(t: QuantityText, to: QuantityUnit, dayLengthMs: number): string {
+export function convertText(t: QuantityText, to: QuantityUnit): string {
 	const d = parseDecimal(t.text.replace(/^−/, "-"));
 	if (!d || t.unit === to) return t.text;
-	const value = fromSI(valueToSI(Number(`${d.m}e${d.e}`), t.unit, dayLengthMs), to, dayLengthMs);
+	const value = fromSI(valueToSI(Number(`${d.m}e${d.e}`), t.unit), to);
 	return numberText(value, typedDigits(d, 6));
 }
 
@@ -96,9 +104,9 @@ function numberText(value: number, digits: number): string {
 }
 
 /** An SI value expressed in a unit, rounded to `digits` significant digits, as typed text. */
-export function siToText(value: number | null, unit: QuantityUnit, dayLengthMs: number, digits = 6): string {
+export function siToText(value: number | null, unit: QuantityUnit, digits = 6): string {
 	if (value === null || !Number.isFinite(value)) return "";
-	const d = toDecimal(fromSI(value, unit, dayLengthMs), digits);
+	const d = toDecimal(fromSI(value, unit), digits);
 	return d ? formatDecimal(d) : "";
 }
 
@@ -131,13 +139,13 @@ export function formatHms(seconds: number): string {
 	return [h > 0 ? `${h} h` : "", m > 0 ? `${m} min` : "", s > 0 || (h === 0 && m === 0) ? `${s} s` : ""].filter(Boolean).join(" ");
 }
 
-export type Shown = Dimension | "radius" | "speed" | "acceleration" | "density" | "flux" | "climate";
+export type Shown = Dimension | "radius" | "speed" | "acceleration" | "density" | "flux" | "climate" | "angularMomentum";
 
 /** A readable SI value, in a unit fit for its size and, where it helps, a familiar one beside it. */
-export function showValue(value: number | null, dimension: Shown, dayLengthMs: number): string {
+export function showValue(value: number | null, dimension: Shown): string {
 	if (value === null || !Number.isFinite(value)) return "—";
 	const n = (x: number, d = 6) => formatSci(x, d);
-	const f = (u: QuantityUnit) => unitFactor(u, dayLengthMs);
+	const f = (u: QuantityUnit) => unitFactor(u);
 	switch (dimension) {
 		case "mass": {
 			const rel = (["solarMass", "jupiterMass", "earthMass"] as const).find((u) => value >= 0.01 * f(u)) ?? (value >= 1e-6 * f("earthMass") ? "earthMass" : null);
@@ -154,9 +162,9 @@ export function showValue(value: number | null, dimension: Shown, dayLengthMs: n
 			const years = value / f("julianYear");
 			if (years >= 1e8) return `${n(years / 1e9)} billion years`;
 			if (years >= 1e5) return `${n(years / 1e6)} million years`;
-			const days = value / (dayLengthMs / 1000);
+			const days = value / f("earthDay");
 			if (years >= 30) return `${n(years)} years`;
-			if (days >= 2) return `${n(days, 7)} days`;
+			if (days >= 2) return `${n(days, 7)} Earth days`;
 			const hms = formatHms(value);
 			return /^\d+ h$/.test(hms) ? hms : `${n(value / 3600)} h (${hms})`;
 		}
@@ -186,22 +194,22 @@ export function showValue(value: number | null, dimension: Shown, dayLengthMs: n
 }
 
 /** A short form for tables and labels: one unit, the one fit for the value's size. */
-export function showShort(value: number | null, dimension: Shown, dayLengthMs: number): string {
+export function showShort(value: number | null, dimension: Shown): string {
 	if (value === null || !Number.isFinite(value)) return "—";
 	const n = (x: number) => formatSci(x, 5);
 	switch (dimension) {
 		case "mass": {
-			const rel = (["solarMass", "jupiterMass", "earthMass"] as const).find((u) => value >= 0.01 * unitFactor(u, dayLengthMs));
-			return rel ? `${n(value / unitFactor(rel, dayLengthMs))} ${UNITS[rel].label}` : `${n(value)} kg`;
+			const rel = (["solarMass", "jupiterMass", "earthMass"] as const).find((u) => value >= 0.01 * unitFactor(u));
+			return rel ? `${n(value / unitFactor(rel))} ${UNITS[rel].label}` : `${n(value)} kg`;
 		}
 		case "length":
 			return value >= 0.01 * AU ? `${n(value / AU)} au` : `${n(value / 1000)} km`;
 		case "time": {
-			const days = value / (dayLengthMs / 1000);
-			if (days >= 2) return `${formatSci(days, 7)} days`;
+			const days = value / unitFactor("earthDay");
+			if (days >= 2) return `${formatSci(days, 7)} d`;
 			return `${formatSci(value / 3600, 6)} h`;
 		}
 		default:
-			return showValue(value, dimension, dayLengthMs);
+			return showValue(value, dimension);
 	}
 }

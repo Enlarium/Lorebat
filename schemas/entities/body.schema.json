@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "entities/body.schema.json",
 	"title": "Body",
-	"description": "An astronomical body, or a system: the barycentre at the root of one tree of bodies. A body stores only what the user gave; periods, distances and the rest are derived (docs/design/astronomy.md). Of each pair of equivalent values (semiMajorAxis or period, eccentricity or angularMomentum, spin period, solarDay or angularMomentum; radius or coreMassFraction; surfaceTemperature or greenhouse) at most one is stored, and a star stores at most two of radius, luminosity and temperature.",
+	"description": "An astronomical body. A system is a tree of bodies whose root, the central body, has no parent. A body's class decides its components. Solving groups (bulk, orbit shape, spin, climate) store their inputs, pinned or default; everything else is derived (docs/design/astronomy.md).",
 	"type": "object",
 	"allOf": [
 		{
@@ -14,42 +14,703 @@
 		{
 			"if": {
 				"properties": {
-					"kind": {
-						"const": "system"
+					"class": {
+						"const": "star"
 					}
 				}
 			},
 			"then": {
 				"properties": {
-					"parent": {
-						"type": "null"
+					"bulk": {
+						"type": "object",
+						"properties": {
+							"pinned": {
+								"type": "array",
+								"items": {
+									"enum": [
+										"mass",
+										"luminosity",
+										"radius",
+										"temperature",
+										"spectralType"
+									]
+								}
+							}
+						},
+						"propertyNames": {
+							"enum": [
+								"mass",
+								"luminosity",
+								"radius",
+								"temperature",
+								"spectralType",
+								"pinned"
+							]
+						}
+					},
+					"traits": {
+						"type": "object",
+						"propertyNames": {
+							"enum": [
+								"flareStar"
+							]
+						}
 					}
 				},
 				"not": {
 					"anyOf": [
 						{
 							"required": [
-								"mass"
-							]
-						},
-						{
-							"required": [
-								"radius"
-							]
-						},
-						{
-							"required": [
-								"luminosity"
-							]
-						},
-						{
-							"required": [
-								"temperature"
+								"subtype"
 							]
 						},
 						{
 							"required": [
 								"albedo"
+							]
+						},
+						{
+							"required": [
+								"inertiaFactor"
+							]
+						},
+						{
+							"required": [
+								"tidalResponse"
+							]
+						},
+						{
+							"required": [
+								"magneticField"
+							]
+						},
+						{
+							"required": [
+								"internalHeat"
+							]
+						},
+						{
+							"required": [
+								"coreMass"
+							]
+						},
+						{
+							"required": [
+								"features"
+							]
+						},
+						{
+							"required": [
+								"climate"
+							]
+						},
+						{
+							"required": [
+								"oceanCoverage"
+							]
+						},
+						{
+							"required": [
+								"atmosphere"
+							]
+						},
+						{
+							"required": [
+								"coolingAge"
+							]
+						},
+						{
+							"required": [
+								"blackHoleSpin"
+							]
+						},
+						{
+							"required": [
+								"accretion"
+							]
+						},
+						{
+							"required": [
+								"material"
+							]
+						},
+						{
+							"required": [
+								"axes"
+							]
+						},
+						{
+							"required": [
+								"member"
+							]
+						},
+						{
+							"required": [
+								"belt"
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"class": {
+						"const": "remnant"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"subtype": {
+						"enum": [
+							"whiteDwarf",
+							"neutronStar",
+							"blackHole"
+						]
+					},
+					"bulk": {
+						"type": "object",
+						"properties": {
+							"pinned": {
+								"type": "array",
+								"items": {
+									"enum": [
+										"mass",
+										"radius",
+										"luminosity"
+									]
+								}
+							}
+						},
+						"propertyNames": {
+							"enum": [
+								"mass",
+								"radius",
+								"luminosity",
+								"pinned"
+							]
+						}
+					},
+					"traits": {
+						"type": "object",
+						"propertyNames": {
+							"enum": [
+								"pulsar"
+							]
+						}
+					}
+				},
+				"required": [
+					"subtype"
+				],
+				"not": {
+					"anyOf": [
+						{
+							"required": [
+								"albedo"
+							]
+						},
+						{
+							"required": [
+								"inertiaFactor"
+							]
+						},
+						{
+							"required": [
+								"tidalResponse"
+							]
+						},
+						{
+							"required": [
+								"internalHeat"
+							]
+						},
+						{
+							"required": [
+								"coreMass"
+							]
+						},
+						{
+							"required": [
+								"features"
+							]
+						},
+						{
+							"required": [
+								"climate"
+							]
+						},
+						{
+							"required": [
+								"oceanCoverage"
+							]
+						},
+						{
+							"required": [
+								"atmosphere"
+							]
+						},
+						{
+							"required": [
+								"metallicity"
+							]
+						},
+						{
+							"required": [
+								"variability"
+							]
+						},
+						{
+							"required": [
+								"activityCycle"
+							]
+						},
+						{
+							"required": [
+								"material"
+							]
+						},
+						{
+							"required": [
+								"axes"
+							]
+						},
+						{
+							"required": [
+								"member"
+							]
+						},
+						{
+							"required": [
+								"belt"
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"class": {
+						"const": "giant"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"subtype": {
+						"enum": [
+							"gasGiant",
+							"iceGiant",
+							"brownDwarf"
+						]
+					},
+					"bulk": {
+						"type": "object",
+						"properties": {
+							"pinned": {
+								"type": "array",
+								"items": {
+									"enum": [
+										"mass",
+										"radius",
+										"density",
+										"gravity",
+										"escapeVelocity"
+									]
+								}
+							}
+						},
+						"propertyNames": {
+							"enum": [
+								"mass",
+								"radius",
+								"density",
+								"gravity",
+								"escapeVelocity",
+								"pinned"
+							]
+						}
+					},
+					"traits": false,
+					"atmosphere": {
+						"type": "object",
+						"not": {
+							"type": "object",
+							"required": [
+								"pressure"
+							]
+						}
+					}
+				},
+				"required": [
+					"subtype"
+				],
+				"not": {
+					"anyOf": [
+						{
+							"required": [
+								"climate"
+							]
+						},
+						{
+							"required": [
+								"oceanCoverage"
+							]
+						},
+						{
+							"required": [
+								"metallicity"
+							]
+						},
+						{
+							"required": [
+								"variability"
+							]
+						},
+						{
+							"required": [
+								"activityCycle"
+							]
+						},
+						{
+							"required": [
+								"coolingAge"
+							]
+						},
+						{
+							"required": [
+								"blackHoleSpin"
+							]
+						},
+						{
+							"required": [
+								"accretion"
+							]
+						},
+						{
+							"required": [
+								"material"
+							]
+						},
+						{
+							"required": [
+								"axes"
+							]
+						},
+						{
+							"required": [
+								"member"
+							]
+						},
+						{
+							"required": [
+								"belt"
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"class": {
+						"const": "terrestrial"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"bulk": {
+						"type": "object",
+						"properties": {
+							"pinned": {
+								"type": "array",
+								"items": {
+									"enum": [
+										"mass",
+										"radius",
+										"density",
+										"gravity",
+										"escapeVelocity",
+										"coreMassFraction",
+										"waterFraction"
+									]
+								}
+							}
+						},
+						"propertyNames": {
+							"enum": [
+								"mass",
+								"radius",
+								"density",
+								"gravity",
+								"escapeVelocity",
+								"coreMassFraction",
+								"waterFraction",
+								"pinned"
+							]
+						}
+					},
+					"traits": {
+						"type": "object",
+						"propertyNames": {
+							"enum": [
+								"habitable",
+								"volcanic",
+								"differentiated"
+							]
+						}
+					},
+					"atmosphere": {
+						"type": "object",
+						"required": [
+							"pressure"
+						]
+					}
+				},
+				"not": {
+					"anyOf": [
+						{
+							"required": [
+								"subtype"
+							]
+						},
+						{
+							"required": [
+								"internalHeat"
+							]
+						},
+						{
+							"required": [
+								"coreMass"
+							]
+						},
+						{
+							"required": [
+								"features"
+							]
+						},
+						{
+							"required": [
+								"metallicity"
+							]
+						},
+						{
+							"required": [
+								"variability"
+							]
+						},
+						{
+							"required": [
+								"activityCycle"
+							]
+						},
+						{
+							"required": [
+								"coolingAge"
+							]
+						},
+						{
+							"required": [
+								"blackHoleSpin"
+							]
+						},
+						{
+							"required": [
+								"accretion"
+							]
+						},
+						{
+							"required": [
+								"material"
+							]
+						},
+						{
+							"required": [
+								"axes"
+							]
+						},
+						{
+							"required": [
+								"member"
+							]
+						},
+						{
+							"required": [
+								"belt"
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"class": {
+						"const": "minor"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"subtype": {
+						"enum": [
+							"asteroid",
+							"comet",
+							"smallMoon"
+						]
+					},
+					"bulk": {
+						"type": "object",
+						"properties": {
+							"pinned": {
+								"type": "array",
+								"items": {
+									"enum": [
+										"mass",
+										"density",
+										"gravity",
+										"escapeVelocity"
+									]
+								}
+							}
+						},
+						"propertyNames": {
+							"enum": [
+								"mass",
+								"density",
+								"gravity",
+								"escapeVelocity",
+								"pinned"
+							]
+						}
+					},
+					"traits": {
+						"type": "object",
+						"propertyNames": {
+							"enum": [
+								"differentiated"
+							]
+						}
+					}
+				},
+				"required": [
+					"subtype"
+				],
+				"not": {
+					"anyOf": [
+						{
+							"required": [
+								"inertiaFactor"
+							]
+						},
+						{
+							"required": [
+								"magneticField"
+							]
+						},
+						{
+							"required": [
+								"internalHeat"
+							]
+						},
+						{
+							"required": [
+								"coreMass"
+							]
+						},
+						{
+							"required": [
+								"features"
+							]
+						},
+						{
+							"required": [
+								"climate"
+							]
+						},
+						{
+							"required": [
+								"oceanCoverage"
+							]
+						},
+						{
+							"required": [
+								"atmosphere"
+							]
+						},
+						{
+							"required": [
+								"metallicity"
+							]
+						},
+						{
+							"required": [
+								"variability"
+							]
+						},
+						{
+							"required": [
+								"activityCycle"
+							]
+						},
+						{
+							"required": [
+								"coolingAge"
+							]
+						},
+						{
+							"required": [
+								"blackHoleSpin"
+							]
+						},
+						{
+							"required": [
+								"accretion"
+							]
+						},
+						{
+							"required": [
+								"belt"
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"class": {
+						"const": "belt"
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"subtype": {
+						"enum": [
+							"belt",
+							"ring"
+						]
+					},
+					"traits": false
+				},
+				"required": [
+					"subtype",
+					"belt"
+				],
+				"not": {
+					"anyOf": [
+						{
+							"required": [
+								"bulk"
 							]
 						},
 						{
@@ -64,22 +725,17 @@
 						},
 						{
 							"required": [
-								"composition"
+								"albedo"
 							]
 						},
 						{
 							"required": [
-								"age"
+								"inertiaFactor"
 							]
 						},
 						{
 							"required": [
-								"luminosityVariance"
-							]
-						},
-						{
-							"required": [
-								"activityCycle"
+								"tidalResponse"
 							]
 						},
 						{
@@ -89,32 +745,27 @@
 						},
 						{
 							"required": [
-								"uvLuminosity"
+								"internalHeat"
 							]
 						},
 						{
 							"required": [
-								"xrayLuminosity"
+								"coreMass"
 							]
 						},
 						{
 							"required": [
-								"massLossRate"
+								"features"
 							]
 						},
 						{
 							"required": [
-								"coreMassFraction"
+								"climate"
 							]
 						},
 						{
 							"required": [
-								"surfaceTemperature"
-							]
-						},
-						{
-							"required": [
-								"greenhouse"
+								"oceanCoverage"
 							]
 						},
 						{
@@ -124,65 +775,122 @@
 						},
 						{
 							"required": [
-								"appearance"
+								"metallicity"
 							]
+						},
+						{
+							"required": [
+								"variability"
+							]
+						},
+						{
+							"required": [
+								"activityCycle"
+							]
+						},
+						{
+							"required": [
+								"coolingAge"
+							]
+						},
+						{
+							"required": [
+								"blackHoleSpin"
+							]
+						},
+						{
+							"required": [
+								"accretion"
+							]
+						},
+						{
+							"required": [
+								"material"
+							]
+						},
+						{
+							"required": [
+								"axes"
+							]
+						},
+						{
+							"required": [
+								"member"
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"$comment": "A central body has no orbit and holds the system's age; every other body except a belt has an orbit.",
+			"if": {
+				"properties": {
+					"parent": {
+						"type": "null"
+					}
+				}
+			},
+			"then": {
+				"not": {
+					"anyOf": [
+						{
+							"required": [
+								"orbit"
+							]
+						},
+						{
+							"properties": {
+								"class": {
+									"const": "belt"
+								}
+							}
 						}
 					]
 				}
 			},
 			"else": {
-				"properties": {
-					"parent": {
-						"$ref": "../common/uuid.schema.json"
+				"not": {
+					"required": [
+						"age"
+					]
+				},
+				"if": {
+					"properties": {
+						"class": {
+							"const": "belt"
+						}
 					}
+				},
+				"else": {
+					"required": [
+						"orbit"
+					]
 				}
 			}
-		},
-		{
-			"not": {
-				"required": [
-					"radius",
-					"luminosity",
-					"temperature"
-				]
-			},
-			"$comment": "Any two of a star's radius, luminosity and temperature fix the third."
-		},
-		{
-			"not": {
-				"required": [
-					"radius",
-					"coreMassFraction"
-				]
-			},
-			"$comment": "With the mass, either gives the other."
-		},
-		{
-			"not": {
-				"required": [
-					"surfaceTemperature",
-					"greenhouse"
-				]
-			},
-			"$comment": "With the equilibrium temperature, either gives the other."
 		}
 	],
 	"properties": {
 		"type": {
 			"const": "body"
 		},
-		"kind": {
+		"class": {
 			"enum": [
-				"system",
 				"star",
-				"planet",
-				"moon",
-				"minor"
+				"remnant",
+				"giant",
+				"terrestrial",
+				"minor",
+				"belt"
 			],
-			"description": "A system is a barycentre with no mass of its own, the root of its tree. The other kinds change only display and defaults."
+			"description": "What supports the body and where its energy comes from; it decides which components the body has (docs/design/astronomy.md#body-classes)."
+		},
+		"subtype": {
+			"type": "string",
+			"description": "Remnants, giants, minor bodies and belts: see the class's enum."
 		},
 		"parent": {
-			"description": "The body this one orbits. Null for a system; required otherwise.",
+			"description": "The body this one orbits. Null for the central body of a system, the root of its tree.",
 			"oneOf": [
 				{
 					"$ref": "../common/uuid.schema.json"
@@ -192,27 +900,101 @@
 				}
 			]
 		},
-		"mass": {
-			"$ref": "../objects/quantity.schema.json#/$defs/mass",
-			"description": "Absent: treated as zero, a satellite too small to pull on its parent."
+		"origin": {
+			"enum": [
+				"native",
+				"captured",
+				"impact",
+				"accreted",
+				"artificial"
+			],
+			"description": "Formation origin. Artificial bodies get no plausibility warnings."
 		},
-		"radius": {
-			"$ref": "../objects/quantity.schema.json#/$defs/length"
+		"handwave": {
+			"type": "boolean",
+			"description": "Silences warnings and hints for this body."
 		},
-		"luminosity": {
-			"$ref": "../objects/quantity.schema.json#/$defs/luminosity"
+		"notes": {
+			"type": "string",
+			"maxLength": 2000,
+			"description": "Composition notes, in words."
 		},
-		"temperature": {
-			"$ref": "../objects/quantity.schema.json#/$defs/temperature",
-			"description": "Effective surface temperature of a star."
+		"appearance": {
+			"type": "string",
+			"maxLength": 2000,
+			"description": "What the body looks like, in words."
 		},
-		"albedo": {
-			"$ref": "../objects/decimal.schema.json",
-			"description": "Bond albedo, 0 to 1."
+		"age": {
+			"$ref": "../objects/quantity.schema.json#/$defs/time",
+			"description": "The system's age, stored on its central body and inherited by every body of the system."
+		},
+		"bulk": {
+			"type": "object",
+			"description": "The class's solving group of physical values: mass with radius, density, gravity, escape velocity and composition, or a star's mass, luminosity, radius, temperature and spectral type.",
+			"properties": {
+				"mass": {
+					"$ref": "../objects/quantity.schema.json#/$defs/mass"
+				},
+				"radius": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length",
+					"description": "Mean radius."
+				},
+				"luminosity": {
+					"$ref": "../objects/quantity.schema.json#/$defs/luminosity"
+				},
+				"temperature": {
+					"$ref": "../objects/quantity.schema.json#/$defs/temperature",
+					"description": "Effective temperature."
+				},
+				"spectralType": {
+					"type": "string",
+					"pattern": "^[OBAFGKMLTY]([0-9](\\.[0-9]+)?)?$",
+					"description": "Letter and subclass, such as G2."
+				},
+				"density": {
+					"$ref": "../objects/quantity.schema.json#/$defs/density",
+					"description": "Mean density."
+				},
+				"gravity": {
+					"$ref": "../objects/quantity.schema.json#/$defs/acceleration",
+					"description": "Surface gravity, at the 1-bar level for giants."
+				},
+				"escapeVelocity": {
+					"$ref": "../objects/quantity.schema.json#/$defs/speed"
+				},
+				"coreMassFraction": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Iron share of the rock-and-iron part, 0 to 1."
+				},
+				"waterFraction": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Ice and liquid water share of the total mass, 0 to 1. Absent: 0."
+				},
+				"pinned": {
+					"type": "array",
+					"items": {
+						"enum": [
+							"mass",
+							"radius",
+							"luminosity",
+							"temperature",
+							"spectralType",
+							"density",
+							"gravity",
+							"escapeVelocity",
+							"coreMassFraction",
+							"waterFraction"
+						]
+					},
+					"uniqueItems": true,
+					"description": "The pinned inputs, least recently edited first. Stored inputs not listed are defaults."
+				}
+			},
+			"additionalProperties": false
 		},
 		"orbit": {
 			"type": "object",
-			"description": "The orbit around the parent. Absent: the body sits at its parent's centre, as the dominant star of a system does.",
+			"description": "The orbit around the parent. The shape is a solving group: any two of semiMajorAxis, period, eccentricity, periapsis and apoapsis, except semiMajorAxis with period.",
 			"properties": {
 				"semiMajorAxis": {
 					"$ref": "../objects/quantity.schema.json#/$defs/length"
@@ -223,267 +1005,217 @@
 				},
 				"eccentricity": {
 					"$ref": "../objects/decimal.schema.json",
-					"description": "0 to below 1. Absent with no angularMomentum: circular."
+					"description": "0 to below 1."
 				},
-				"angularMomentum": {
-					"$ref": "../objects/quantity.schema.json#/$defs/angularMomentum",
-					"description": "Orbital angular momentum of the body around its parent, L = m √(μ a (1 − e²))."
+				"periapsis": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length"
+				},
+				"apoapsis": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length"
+				},
+				"pinned": {
+					"type": "array",
+					"items": {
+						"enum": [
+							"semiMajorAxis",
+							"period",
+							"eccentricity",
+							"periapsis",
+							"apoapsis"
+						]
+					},
+					"uniqueItems": true
 				},
 				"inclination": {
 					"$ref": "../objects/decimal.schema.json",
-					"description": "Degrees, against the parent's reference plane. Above 90 is retrograde."
+					"description": "Degrees, from the parent's equator for a moon, from the system's reference plane (the central body's equator) otherwise."
 				},
 				"ascendingNode": {
 					"$ref": "../objects/decimal.schema.json",
-					"description": "Longitude of the ascending node, degrees."
+					"description": "Degrees."
 				},
 				"periapsisArgument": {
 					"$ref": "../objects/decimal.schema.json",
-					"description": "Argument of periapsis, degrees."
+					"description": "Degrees."
 				},
 				"meanAnomaly": {
 					"$ref": "../objects/decimal.schema.json",
-					"description": "Mean anomaly at the start of epochDay, degrees."
+					"description": "Degrees, at epoch."
 				},
-				"epochDay": {
+				"epoch": {
 					"type": "integer",
-					"minimum": -2147483647,
-					"maximum": 2147483646
+					"minimum": -9007199254740990,
+					"maximum": 9007199254740990,
+					"description": "The instant, SI seconds, the mean anomaly and the prime meridian hold at. Absent: t = 0."
 				}
-			},
-			"oneOf": [
-				{
-					"required": [
-						"semiMajorAxis"
-					],
-					"not": {
-						"required": [
-							"period"
-						]
-					}
-				},
-				{
-					"required": [
-						"period"
-					],
-					"not": {
-						"required": [
-							"semiMajorAxis"
-						]
-					}
-				}
-			],
-			"not": {
-				"required": [
-					"eccentricity",
-					"angularMomentum"
-				]
-			},
-			"dependentRequired": {
-				"meanAnomaly": [
-					"epochDay"
-				]
 			},
 			"additionalProperties": false
 		},
 		"spin": {
 			"type": "object",
-			"description": "Rotation about the body's own axis: exactly one of period, solarDay and angularMomentum.",
+			"description": "Rotation. Free rotation is a solving group of one: the sidereal period or the solar day. Locked and resonant rotation take neither.",
 			"properties": {
+				"mode": {
+					"enum": [
+						"free",
+						"locked",
+						"resonant"
+					],
+					"description": "Absent: free."
+				},
+				"resonance": {
+					"type": "object",
+					"description": "p rotations per q orbits.",
+					"properties": {
+						"p": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 1000
+						},
+						"q": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 1000
+						}
+					},
+					"required": [
+						"p",
+						"q"
+					],
+					"additionalProperties": false
+				},
 				"period": {
 					"$ref": "../objects/quantity.schema.json#/$defs/time",
 					"description": "Sidereal rotation period."
 				},
 				"solarDay": {
 					"$ref": "../objects/quantity.schema.json#/$defs/time",
-					"description": "Mean solar day; the sidereal period follows from it and the orbital period."
+					"description": "Mean solar day, against the nearest luminous ancestor."
 				},
-				"angularMomentum": {
-					"$ref": "../objects/quantity.schema.json#/$defs/angularMomentum",
-					"description": "Spin angular momentum, L = k m r² ω. Needs mass and radius."
+				"pinned": {
+					"type": "array",
+					"items": {
+						"enum": [
+							"period",
+							"solarDay"
+						]
+					},
+					"uniqueItems": true
 				},
-				"retrograde": {
-					"type": "boolean"
+				"slowBranch": {
+					"type": "boolean",
+					"description": "A prograde solar day longer than the year: the body spins slower than it orbits."
 				},
 				"axialTilt": {
 					"$ref": "../objects/decimal.schema.json",
-					"description": "Degrees."
+					"description": "Degrees, 0 to 180; above 90 the rotation is retrograde."
 				},
 				"tiltDirection": {
 					"$ref": "../objects/decimal.schema.json",
-					"description": "Degrees: the true anomaly at the northern summer solstice, where the north pole leans most toward what the body orbits. Absent: 0."
+					"description": "Degrees: the true anomaly at the northern summer solstice. Absent: 0."
 				},
 				"primeMeridian": {
 					"$ref": "../objects/decimal.schema.json",
-					"description": "Degrees: the prime meridian's angle east of the equinox at the spin epoch, the orbit's epoch day or else day 0. Absent: 0."
-				},
-				"inertiaFactor": {
-					"$ref": "../objects/decimal.schema.json",
-					"description": "Moment of inertia factor k = I / m r². Absent: 0.4, a uniform sphere."
+					"description": "Degrees: the prime meridian's angle east of the equinox on the orbit's epoch day. Absent: 0."
 				}
 			},
-			"oneOf": [
-				{
-					"required": [
-						"period"
-					],
-					"not": {
-						"anyOf": [
-							{
-								"required": [
-									"solarDay"
-								]
-							},
-							{
-								"required": [
-									"angularMomentum"
-								]
-							}
-						]
+			"additionalProperties": false,
+			"if": {
+				"properties": {
+					"mode": {
+						"const": "resonant"
 					}
 				},
-				{
-					"required": [
-						"solarDay"
-					],
-					"not": {
-						"anyOf": [
-							{
-								"required": [
-									"period"
-								]
-							},
-							{
-								"required": [
-									"angularMomentum"
-								]
-							}
-						]
-					}
-				},
-				{
-					"required": [
-						"angularMomentum"
-					],
-					"not": {
-						"anyOf": [
-							{
-								"required": [
-									"period"
-								]
-							},
-							{
-								"required": [
-									"solarDay"
-								]
-							}
-						]
-					}
-				}
-			],
-			"additionalProperties": false
-		},
-		"composition": {
-			"type": "object",
-			"description": "A star's bulk composition. At most two are given; the others follow from X + Y + Z = 1 and Z / X = 0.0181 × 10^[Fe/H], and with fewer than two, from Y = 0.2485 + 1.5 Z.",
-			"properties": {
-				"metallicity": {
-					"$ref": "../objects/decimal.schema.json",
-					"description": "[Fe/H], dex."
-				},
-				"hydrogen": {
-					"$ref": "../objects/decimal.schema.json",
-					"description": "Hydrogen mass fraction X, 0 to 1."
-				},
-				"helium": {
-					"$ref": "../objects/decimal.schema.json",
-					"description": "Helium mass fraction Y, 0 to 1."
-				},
-				"metals": {
-					"$ref": "../objects/decimal.schema.json",
-					"description": "Metal mass fraction Z, 0 to 1."
-				}
-			},
-			"not": {
-				"anyOf": [
-					{
-						"required": [
-							"metallicity",
-							"hydrogen",
-							"helium"
-						]
-					},
-					{
-						"required": [
-							"metallicity",
-							"hydrogen",
-							"metals"
-						]
-					},
-					{
-						"required": [
-							"metallicity",
-							"helium",
-							"metals"
-						]
-					},
-					{
-						"required": [
-							"hydrogen",
-							"helium",
-							"metals"
-						]
-					}
+				"required": [
+					"mode"
 				]
 			},
-			"additionalProperties": false
+			"then": {
+				"required": [
+					"resonance"
+				]
+			},
+			"else": {
+				"not": {
+					"required": [
+						"resonance"
+					]
+				}
+			}
 		},
-		"age": {
-			"$ref": "../objects/quantity.schema.json#/$defs/time",
-			"description": "A star's age."
-		},
-		"luminosityVariance": {
+		"albedo": {
 			"$ref": "../objects/decimal.schema.json",
-			"description": "Half the peak-to-peak variation of a star's luminosity over its activity cycle, as a fraction."
+			"description": "Bond albedo, 0 to 1."
 		},
-		"activityCycle": {
-			"$ref": "../objects/quantity.schema.json#/$defs/time",
-			"description": "Length of a star's activity cycle."
+		"inertiaFactor": {
+			"$ref": "../objects/decimal.schema.json",
+			"description": "Moment of inertia factor k = I / M R². Absent: modelled."
+		},
+		"tidalResponse": {
+			"$ref": "../objects/decimal.schema.json",
+			"description": "k₂/Q. Absent: a default by composition."
 		},
 		"magneticField": {
-			"$ref": "../objects/quantity.schema.json#/$defs/magneticField",
-			"description": "Mean surface magnetic field of a star. Absent: modelled from its rotation."
+			"$ref": "../objects/quantity.schema.json#/$defs/magneticField"
 		},
-		"uvLuminosity": {
+		"internalHeat": {
 			"$ref": "../objects/quantity.schema.json#/$defs/luminosity",
-			"description": "Ultraviolet luminosity of a star, 10 to 400 nm. Absent: modelled as a blackbody."
+			"description": "Internal heat flow of a giant. Absent: modelled, except for ice giants."
 		},
-		"xrayLuminosity": {
-			"$ref": "../objects/quantity.schema.json#/$defs/luminosity",
-			"description": "X-ray luminosity of a star. Absent: modelled from its rotation."
+		"coreMass": {
+			"$ref": "../objects/quantity.schema.json#/$defs/mass"
 		},
-		"massLossRate": {
-			"$ref": "../objects/quantity.schema.json#/$defs/massRate",
-			"description": "Stellar wind mass-loss rate. Absent: modelled from its X-ray flux."
+		"features": {
+			"type": "string",
+			"maxLength": 2000,
+			"description": "Bands and storms, in words."
 		},
-		"coreMassFraction": {
+		"climate": {
+			"type": "object",
+			"description": "The greenhouse solving group: one of τ, T_s, ΔT and T_s / T_eq.",
+			"properties": {
+				"opticalDepth": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Greenhouse optical depth τ."
+				},
+				"surfaceTemperature": {
+					"$ref": "../objects/quantity.schema.json#/$defs/temperature",
+					"description": "Average surface temperature."
+				},
+				"warming": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Greenhouse warming ΔT, K."
+				},
+				"greenhouseFactor": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "T_s / T_eq."
+				},
+				"pinned": {
+					"type": "array",
+					"items": {
+						"enum": [
+							"opticalDepth",
+							"surfaceTemperature",
+							"warming",
+							"greenhouseFactor"
+						]
+					},
+					"uniqueItems": true,
+					"description": "The pinned inputs, least recently edited first. Stored inputs not listed are defaults."
+				}
+			},
+			"additionalProperties": false
+		},
+		"oceanCoverage": {
 			"$ref": "../objects/decimal.schema.json",
-			"description": "Mass fraction of a rocky body's iron core, 0 to 1. With the mass, it gives the radius."
-		},
-		"surfaceTemperature": {
-			"$ref": "../objects/quantity.schema.json#/$defs/temperature",
-			"description": "Mean surface temperature."
-		},
-		"greenhouse": {
-			"$ref": "../objects/decimal.schema.json",
-			"description": "Greenhouse factor, the surface temperature over the equilibrium temperature."
+			"description": "Fraction of the surface, 0 to 1."
 		},
 		"atmosphere": {
 			"type": "object",
 			"properties": {
 				"pressure": {
 					"$ref": "../objects/quantity.schema.json#/$defs/pressure",
-					"description": "Surface pressure."
+					"description": "Surface pressure. Terrestrial bodies only; 0 is airless."
 				},
 				"gases": {
 					"type": "array",
@@ -498,7 +1230,7 @@
 							},
 							"fraction": {
 								"$ref": "../objects/decimal.schema.json",
-								"description": "Share by volume, 0 to 1."
+								"description": "Mole fraction, 0 to 1."
 							},
 							"molarMass": {
 								"$ref": "../objects/decimal.schema.json",
@@ -544,21 +1276,157 @@
 						},
 						"additionalProperties": false
 					}
+				},
+				"exobaseTemperature": {
+					"$ref": "../objects/quantity.schema.json#/$defs/temperature",
+					"description": "Absent: twice the surface temperature."
+				}
+			},
+			"additionalProperties": false
+		},
+		"metallicity": {
+			"$ref": "../objects/decimal.schema.json",
+			"description": "[Fe/H], dex. Absent: 0."
+		},
+		"variability": {
+			"$ref": "../objects/decimal.schema.json",
+			"description": "Luminosity variability, half peak-to-peak, as a fraction."
+		},
+		"activityCycle": {
+			"type": "object",
+			"properties": {
+				"period": {
+					"$ref": "../objects/quantity.schema.json#/$defs/time"
+				},
+				"amplitude": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Half peak-to-peak luminosity variation over the cycle, as a fraction."
+				}
+			},
+			"additionalProperties": false
+		},
+		"coolingAge": {
+			"$ref": "../objects/quantity.schema.json#/$defs/time",
+			"description": "Time since the star ended. Absent: the system's age minus the progenitor's lifetime."
+		},
+		"blackHoleSpin": {
+			"$ref": "../objects/decimal.schema.json",
+			"description": "Dimensionless spin a*, 0 to below 1."
+		},
+		"accretion": {
+			"type": "object",
+			"properties": {
+				"rate": {
+					"$ref": "../objects/quantity.schema.json#/$defs/massRate"
+				},
+				"efficiency": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Radiative efficiency η, 0.06 (no spin) to 0.42 (maximum spin). Absent: from the spin."
 				}
 			},
 			"required": [
-				"pressure"
+				"rate"
 			],
 			"additionalProperties": false
 		},
-		"appearance": {
-			"type": "string",
-			"maxLength": 2000,
-			"description": "What the body looks like, in words."
+		"material": {
+			"enum": [
+				"comet",
+				"carbonaceous",
+				"stony",
+				"metallic"
+			],
+			"description": "Sets the default density."
+		},
+		"axes": {
+			"type": "object",
+			"description": "Semi-axes a ≥ b ≥ c of a minor body.",
+			"properties": {
+				"a": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length"
+				},
+				"b": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length"
+				},
+				"c": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length"
+				}
+			},
+			"required": [
+				"a",
+				"b",
+				"c"
+			],
+			"additionalProperties": false
+		},
+		"member": {
+			"$ref": "../common/uuid.schema.json",
+			"description": "The belt a minor body belongs to."
+		},
+		"belt": {
+			"type": "object",
+			"properties": {
+				"innerRadius": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length"
+				},
+				"outerRadius": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length"
+				},
+				"mass": {
+					"$ref": "../objects/quantity.schema.json#/$defs/mass",
+					"description": "Total mass."
+				},
+				"composition": {
+					"enum": [
+						"ice",
+						"rock",
+						"carbonaceous",
+						"metal",
+						"mixed"
+					],
+					"description": "Sets the particle density."
+				},
+				"thickness": {
+					"$ref": "../objects/quantity.schema.json#/$defs/length"
+				},
+				"inclination": {
+					"$ref": "../objects/decimal.schema.json",
+					"description": "Degrees, from the parent's equator for a ring. Absent: 0."
+				}
+			},
+			"required": [
+				"innerRadius",
+				"outerRadius",
+				"mass",
+				"composition"
+			],
+			"additionalProperties": false
+		},
+		"traits": {
+			"type": "object",
+			"description": "Traits the user decides, or overrides of derived ones.",
+			"properties": {
+				"habitable": {
+					"type": "boolean"
+				},
+				"volcanic": {
+					"type": "boolean"
+				},
+				"pulsar": {
+					"type": "boolean"
+				},
+				"flareStar": {
+					"type": "boolean"
+				},
+				"differentiated": {
+					"type": "boolean"
+				}
+			},
+			"additionalProperties": false
 		}
 	},
 	"required": [
-		"kind",
+		"class",
 		"parent"
 	],
 	"unevaluatedProperties": false

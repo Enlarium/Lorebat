@@ -3,9 +3,16 @@
 import { h } from "./dom.js";
 
 /** A labelled row. */
-export function field(label: string, ...controls: (Node | string | null | false)[]): HTMLElement {
-	return h("label", { class: "field" }, h("span", { class: "field-label" }, label), h("span", { class: "field-controls" }, ...controls));
+/**
+ * A labelled row. A text label wraps the controls in a <label>; a node label (a help button) makes
+ * the row a group named by it, so clicking the name opens its help rather than focusing the input.
+ */
+export function field(label: string | Node, ...controls: (Node | string | null | false)[]): HTMLElement {
+	if (typeof label === "string") return h("label", { class: "field" }, h("span", { class: "field-label" }, label), h("span", { class: "field-controls" }, ...controls));
+	const id = `field-${++fieldIds}`;
+	return h("div", { class: "field", role: "group", "aria-labelledby": id }, h("span", { class: "field-label", id }, label), h("span", { class: "field-controls" }, ...controls));
 }
+let fieldIds = 0;
 
 export function textInput(value: string, onInput: (v: string) => void, attrs: Record<string, unknown> = {}): HTMLInputElement {
 	const el = h("input", { type: "text", value, ...attrs });

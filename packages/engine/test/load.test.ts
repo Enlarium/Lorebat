@@ -14,7 +14,7 @@ describe("loadProject", () => {
 	it("loads the minimal fixture", () => {
 		const result = loadProject(base);
 		if (!result.ok) throw new Error(JSON.stringify(result));
-		expect(result.entities.size).toBe(26);
+		expect(result.entities.size).toBe(25);
 		expect(result.entities.get(uuid(30))?.path).toBe(`people/${uuid(30)}.json`);
 		expect(result.bodies.get(uuid(21))).toBe(`# Ada\n\nAda of [[${uuid(81)}]], in [[${uuid(80)}|the Vale]].\n`);
 		expect(result.misplaced).toEqual([]);
@@ -69,6 +69,7 @@ describe("loadProject", () => {
 		it.each([
 			["newer", { major: 0, minor: 1, patch: 0 }, /newer than 0\.0\.2/],
 			["older pre-release", { major: 0, minor: 0, patch: 1 }, /no migration/],
+			["0.0.8, with day numbers", { major: 0, minor: 0, patch: 8 }, /no migration/],
 		])("a %s version", (_, version, message) => {
 			const result = loadProject(editJson(base, ev, (v) => (v["version"] = version)));
 			expect(problems(result)).toEqual([{ code: "version", path: ev }]);

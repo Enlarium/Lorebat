@@ -4,7 +4,7 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 7
+		"patch": 9
 	},
 	"name": "Birth of Bran",
 	"kind": "birth",
@@ -12,22 +12,22 @@
 		"state": "bounded",
 		"start": {
 			"state": "exact",
-			"day": -400
+			"t": -34560000
 		},
 		"end": {
 			"state": "exact",
-			"day": -30
+			"t": -2592000
 		}
 	},
 	"end": {
 		"state": "bounded",
 		"start": {
 			"state": "exact",
-			"day": -400
+			"t": -34560000
 		},
 		"end": {
 			"state": "exact",
-			"day": -30
+			"t": -2592000
 		}
 	},
 	"description": "",

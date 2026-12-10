@@ -1,42 +1,59 @@
 import { describe, expect, it } from "vitest";
-import { addRange, clampTop, fit, granularityFor, MAX_PX_PER_DAY, resolutionFor, zoomAt, zoomLimits } from "../src/timeline/scale.js";
+import { addRange, clampTop, counterGranularityFor, fit, granularityFor, hourStepFor, MAX_PX_PER_S, resolutionFor, zoomAt, zoomLimits } from "../src/timeline/scale.js";
 
-const greg = { meanYear: 365.2425, meanMonth: 30.44, week: 7 };
+const D = 86_400;
+const greg = { day: D, meanYear: 365.2425 * D, meanMonth: 30.44 * D, week: 7 };
+/** Pixels per second for `px` pixels per standard day. */
+const perDay = (px: number) => px / D;
 
 describe("scale", () => {
-	it("chooses a power-of-two resolution", () => {
-		expect(resolutionFor(48)).toBe(1);
+	it("chooses a power-of-two resolution in seconds", () => {
 		expect(resolutionFor(12)).toBe(1);
 		expect(resolutionFor(5)).toBe(4);
-		expect(resolutionFor(0.01)).toBe(2048);
+		expect(resolutionFor(perDay(12))).toBe(2 ** 17);
 	});
 	it("walks the granularity ladder", () => {
-		expect(granularityFor(40, greg)).toEqual({ unit: "day", step: 1 });
-		expect(granularityFor(10, greg)).toEqual({ unit: "day", step: 5 });
-		expect(granularityFor(4, greg)).toEqual({ unit: "day", step: 10 });
-		expect(granularityFor(6, greg)).toEqual({ unit: "week", step: 1 });
-		expect(granularityFor(3, greg)).toEqual({ unit: "month", step: 1 });
-		expect(granularityFor(1, greg)).toEqual({ unit: "month", step: 2 });
-		expect(granularityFor(0.1, greg)).toEqual({ unit: "year", step: 1 });
-		expect(granularityFor(0.05, greg)).toEqual({ unit: "year", step: 2 });
-		expect(granularityFor(0.02, greg)).toEqual({ unit: "year", step: 5 });
-		expect(granularityFor(0.0001, greg)).toEqual({ unit: "year", step: 1000 });
+		expect(granularityFor(perDay(40), greg)).toEqual({ unit: "day", step: 1 });
+		expect(granularityFor(perDay(10), greg)).toEqual({ unit: "day", step: 5 });
+		expect(granularityFor(perDay(4), greg)).toEqual({ unit: "day", step: 10 });
+		expect(granularityFor(perDay(6), greg)).toEqual({ unit: "week", step: 1 });
+		expect(granularityFor(perDay(3), greg)).toEqual({ unit: "month", step: 1 });
+		expect(granularityFor(perDay(1), greg)).toEqual({ unit: "month", step: 2 });
+		expect(granularityFor(perDay(0.1), greg)).toEqual({ unit: "year", step: 1 });
+		expect(granularityFor(perDay(0.05), greg)).toEqual({ unit: "year", step: 2 });
+		expect(granularityFor(perDay(0.02), greg)).toEqual({ unit: "year", step: 5 });
+		expect(granularityFor(perDay(0.0001), greg)).toEqual({ unit: "year", step: 1000 });
+	});
+	it("measures a calendar's ticks in its own days", () => {
+		// The same zoom fits single days of 30 hours but not of 24.
+		const thirty = { ...greg, day: 30 * 3600 };
+		expect(granularityFor(perDay(32), greg)).toEqual({ unit: "day", step: 2 });
+		expect(granularityFor(perDay(32), thirty)).toEqual({ unit: "day", step: 1 });
+	});
+	it("puts local hours between tall enough days", () => {
+		expect(hourStepFor(perDay(40), D)).toBeNull();
+		expect(hourStepFor(perDay(24 * 40), D)).toBe(1);
+		expect(hourStepFor(perDay(24 * 20), D)).toBe(2);
+	});
+	it("ticks the counter at round SI steps", () => {
+		expect(counterGranularityFor(perDay(40))).toEqual({ unit: "d", step: 1 });
+		expect(counterGranularityFor(36 / 3600)).toEqual({ unit: "h", step: 1 });
 	});
 	it("zooms around an anchor, within limits", () => {
-		const v = zoomAt({ topDay: 0, ppd: 1 }, 100, 2, [0.1, MAX_PX_PER_DAY]);
-		expect(v.ppd).toBe(2);
-		expect((100 - v.topDay) * v.ppd).toBe(100);
-		expect(zoomAt({ topDay: 0, ppd: 40 }, 0, 10, [0.1, MAX_PX_PER_DAY]).ppd).toBe(MAX_PX_PER_DAY);
-		expect(zoomLimits(1000, 600)[0]).toBeCloseTo(0.5);
+		const v = zoomAt({ top: 0, pps: 1e-3 }, 100_000, 2, [1e-6, MAX_PX_PER_S]);
+		expect(v.pps).toBe(2e-3);
+		expect((100_000 - v.top) * v.pps).toBeCloseTo(100);
+		expect(zoomAt({ top: 0, pps: 0.5 }, 0, 10, [1e-6, MAX_PX_PER_S]).pps).toBe(MAX_PX_PER_S);
+		expect(zoomLimits(1000 * D, 600)[0]).toBeCloseTo(perDay(0.5));
 	});
 	it("keeps the view near the span", () => {
-		expect(clampTop({ topDay: -1e9, ppd: 1 }, { minDay: 0, maxDay: 1000 }, 100).topDay).toBe(-50);
-		expect(clampTop({ topDay: 1e9, ppd: 1 }, { minDay: 0, maxDay: 1000 }, 100).topDay).toBe(951);
+		expect(clampTop({ top: -1e12, pps: perDay(1) }, { min: 0, max: 1000 * D - 1 }, 100).top).toBe(-50 * D);
+		expect(clampTop({ top: 1e12, pps: perDay(1) }, { min: 0, max: 1000 * D - 1 }, 100).top).toBe(950 * D);
 	});
 	it("fits a range", () => {
-		const v = fit(0, 1000, 1150, [0.01, 48]);
-		expect(v.ppd).toBeCloseTo(1);
-		expect(v.topDay + 1150 / v.ppd / 2).toBeCloseTo(500.5);
+		const v = fit(0, 1000 * D, 1150, [1e-9, MAX_PX_PER_S]);
+		expect(v.pps).toBeCloseTo(perDay(1));
+		expect(v.top + 1150 / v.pps / 2).toBeCloseTo(500 * D + 0.5);
 	});
 	it("merges expanded ranges", () => {
 		expect(addRange([[0, 5], [20, 30]], [4, 10])).toEqual([[0, 10], [20, 30]]);

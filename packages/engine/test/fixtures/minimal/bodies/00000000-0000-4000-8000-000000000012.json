@@ -4,21 +4,43 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 7
+		"patch": 9
 	},
 	"name": "Moon",
-	"kind": "moon",
+	"class": "terrestrial",
 	"parent": "00000000-0000-4000-8000-000000000011",
+	"bulk": {
+		"mass": {
+			"m": 123,
+			"e": -4,
+			"unit": "earthMass"
+		},
+		"radius": {
+			"m": 17374,
+			"e": -1,
+			"unit": "km"
+		}
+	},
 	"orbit": {
 		"period": {
 			"m": 2732158242460779,
 			"e": -14,
 			"unit": "earthDay"
 		},
+		"eccentricity": {
+			"m": 549,
+			"e": -4
+		},
+		"pinned": [
+			"period"
+		],
 		"meanAnomaly": {
 			"m": 974893208092349,
 			"e": -13
 		},
-		"epochDay": 10962
+		"epoch": 947116800
+	},
+	"spin": {
+		"mode": "locked"
 	}
 }

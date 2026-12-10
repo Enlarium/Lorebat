@@ -4,7 +4,7 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 7
+		"patch": 9
 	},
 	"template": {
 		"name": "Harvest fair",
@@ -18,7 +18,7 @@
 	"calendar": "00000000-0000-4000-8000-000000000010",
 	"start": {
 		"state": "exact",
-		"day": 8035
+		"t": 694224000
 	},
 	"period": {
 		"every": 1,
@@ -46,21 +46,21 @@
 	"overrides": {
 		"2": {
 			"status": "cancelled",
-			"expectedDay": 8653
+			"expected": 747619200
 		},
 		"3": {
 			"status": "materialized",
-			"expectedDay": 9135,
+			"expected": 789264000,
 			"event": "00000000-0000-4000-8000-000000000043"
 		},
 		"10": {
 			"status": "edited",
-			"expectedDay": 11633,
+			"expected": 1005091200,
 			"patch": {
 				"name": "Great harvest fair",
 				"end": {
 					"state": "exact",
-					"day": 11634
+					"t": 1005177600
 				}
 			}
 		}

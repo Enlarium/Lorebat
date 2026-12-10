@@ -6,6 +6,8 @@ import { Harness } from "./harness.js";
 import { eventFile } from "./store-helpers.js";
 
 const ADA = uuid(30);
+/** The fixture's events are on whole days; instants are seconds. */
+const D = 86_400;
 const ADA_ONLY_MAJOR = { and: [{ participant: ADA }, { not: { tag: "minor" } }] };
 
 function opened(files = readFixture("minimal")): Harness {
@@ -15,10 +17,10 @@ function opened(files = readFixture("minimal")): Harness {
 }
 
 function win(h: Harness, args: Partial<TimelineWindowArgs>): TimelineWindow {
-	return h.q("timeline.window", { from: -1000, to: 10000, globalFilter: null, strands: [{ filter: null, expanded: [] }], resolution: 1, ...args });
+	return h.q("timeline.window", { from: -1000 * D, to: 10000 * D, globalFilter: null, strands: [{ filter: null, expanded: [] }], resolution: 1, ...args });
 }
 
-/** The fixture plus events at days 100, 101, 103 and 200. */
+/** The fixture plus events at t = 100, 101, 103 and 200 s. */
 function dense(): Harness {
 	let files = readFixture("minimal");
 	[100, 101, 103, 200].forEach((d, i) => (files = withFile(files, `events/${uuid(300 + i)}.json`, eventFile(uuid(300 + i), `Day ${d}`, d))));
@@ -33,9 +35,9 @@ describe("timeline.window", () => {
 		expect(s.clusters).toEqual([]);
 		expect(s.items.map((i) => i.name)).toEqual(["Birth of Bran", "Birth of Ada", "Wedding", "Harvest fair"]);
 		const [bran, ada, wedding] = s.items;
-		expect(bran).toMatchObject({ lo: -400, hi: -30, eventKind: "birth", start: { kind: "bounded", lo: -400, hi: -30, mid: -215 }, end: null });
-		expect(ada).toMatchObject({ lo: 0, hi: 0, start: { kind: "exact", day: 0 }, end: null });
-		expect(wedding).toMatchObject({ lo: 9000, hi: 9002, start: { kind: "exact", day: 9000 }, end: { kind: "exact", day: 9002 } });
+		expect(bran).toMatchObject({ lo: -400 * D, hi: -30 * D, eventKind: "birth", start: { kind: "bounded", lo: -400 * D, hi: -30 * D, mid: -215 * D }, end: null });
+		expect(ada).toMatchObject({ lo: 0, hi: 0, start: { kind: "exact", t: 0 }, end: null });
+		expect(wedding).toMatchObject({ lo: 9000 * D, hi: 9002 * D, start: { kind: "exact", t: 9000 * D }, end: { kind: "exact", t: 9002 * D } });
 		expect(s.items.every((i) => i.column === 0)).toBe(true);
 		expect(s.columns).toBe(1);
 	});
@@ -54,11 +56,11 @@ describe("timeline.window", () => {
 		]);
 	});
 	it("gives sorted, unique snap targets, including the middle of a bounded point", () => {
-		expect(win(opened(), {}).snaps).toEqual([-400, -215, -30, 0, 9000, 9002, 9135]);
-		expect(win(opened(), { from: 8000, to: 9001 }).snaps).toEqual([9000]);
+		expect(win(opened(), {}).snaps).toEqual([-400, -215, -30, 0, 9000, 9002, 9135].map((d) => d * D));
+		expect(win(opened(), { from: 8000 * D, to: 9001 * D }).snaps).toEqual([9000 * D]);
 	});
 	it("keeps an event that crosses into the window", () => {
-		expect(win(opened(), { from: -100, to: -50 }).strands[0]!.items.map((i) => i.name)).toEqual(["Birth of Bran"]);
+		expect(win(opened(), { from: -100 * D, to: -50 * D }).strands[0]!.items.map((i) => i.name)).toEqual(["Birth of Bran"]);
 	});
 	it("clusters dense markers, and spreads an expanded cluster over sub-columns", () => {
 		const h = dense();
@@ -97,9 +99,9 @@ describe("timeline.window", () => {
 	});
 	it("keeps its subscription id when resubscribed, and pushes changes after a commit", () => {
 		const h = opened();
-		const args = { from: -1000, to: 10000, globalFilter: null, strands: [{ filter: null, expanded: [] }], resolution: 1 };
+		const args = { from: -1000 * D, to: 10000 * D, globalFilter: null, strands: [{ filter: null, expanded: [] }], resolution: 1 };
 		const sub = h.ok<{ sub: number; result: TimelineWindow }>({ kind: "subscribe", name: "timeline.window", args });
-		const re = h.ok<{ sub: number; result: TimelineWindow }>({ kind: "resubscribe", sub: sub.sub, args: { ...args, from: 8000 } });
+		const re = h.ok<{ sub: number; result: TimelineWindow }>({ kind: "resubscribe", sub: sub.sub, args: { ...args, from: 8000 * D } });
 		expect(re.sub).toBe(sub.sub);
 		expect(re.result.strands[0]!.items.map((i) => i.name)).toEqual(["Wedding", "Harvest fair"]);
 
@@ -118,11 +120,11 @@ describe("timeline.info", () => {
 			{ filter: null, label: "All events" },
 			{ filter: ADA_ONLY_MAJOR, label: "Ada & ~#minor" },
 		]);
-		expect(info.span).toEqual({ minDay: -719162, maxDay: 2932896 });
+		expect(info.span).toEqual({ min: -719162 * D, max: 2932897 * D - 1 });
 		expect(info.calendars).toHaveLength(1);
-		expect(info.calendars[0]).toMatchObject({ id: uuid(10), name: "Gregorian", week: 7 });
-		expect(info.calendars[0]!.meanYear).toBeCloseTo(365.2425, 3);
-		expect(info.calendars[0]!.meanMonth).toBeCloseTo(30.44, 2);
-		expect(info).toMatchObject({ globalFilter: null, globalLabel: null, cursors: { current: 20429, inspection: null }, locked: true, snap: true, extent: { min: -400, max: 9135 } });
+		expect(info.calendars[0]).toMatchObject({ id: uuid(10), name: "Gregorian", week: 7, day: D });
+		expect(info.calendars[0]!.meanYear / D).toBeCloseTo(365.2425, 3);
+		expect(info.calendars[0]!.meanMonth / D).toBeCloseTo(30.44, 2);
+		expect(info).toMatchObject({ globalFilter: null, globalLabel: null, cursors: { current: 20429 * D, inspection: null }, display: { timeline: uuid(10), astronomy: uuid(10) }, locked: true, snap: true, extent: { min: -400 * D, max: 9135 * D } });
 	});
 });

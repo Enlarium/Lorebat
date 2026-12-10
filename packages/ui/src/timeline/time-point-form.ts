@@ -1,15 +1,23 @@
 // Between stored time points and what the time-point input shows: docs/design/timeline-system.md#time-points.
-// Pure, so it is tested without a DOM. Dates are entered as shown in one calendar (era, year,
-// month, day) and checked with the calendar leaf's inputDate.
+// Pure, so it is tested without a DOM. Moments are entered either as shown in one calendar (era,
+// year, month, day and an optional local hh:mm), checked with the calendar leaf's inputInstant, or,
+// with no calendar shown, as a counter value (t = 12 d 06:00, 3.5 yr, …) read by parseCounter.
 import type { TimePoint, TimePointEndpoint } from "@lorebat/protocol";
-import { dayToDate, eraChoices, formatDay, inputDate, OK, shownYear, type CalendarView } from "@lorebat/engine/calendar";
+import { dayAt, dayToDate, eraChoices, formatCounter, formatInstant, inputInstant, instantIn, OK, parseCounter, shownYear, timeOfDay, timeText, type CalendarView } from "@lorebat/engine/calendar";
 
-/** A date as typed. The year and day stay text so a half-typed value isn't lost. */
+/** What moments are entered in: a calendar, or the counter (null). */
+export type Reckoning = CalendarView | null;
+
+/** A moment as typed. Text stays text so a half-typed value isn't lost. */
 export interface DateFields {
 	era: string | null;
 	year: string;
 	month: number;
 	day: string;
+	/** Local hh:mm, or empty for the start of the day. */
+	time: string;
+	/** The counter text, used when no calendar is shown. */
+	counter: string;
 }
 
 export type EndKind = "exact" | "past" | "future";
@@ -26,35 +34,38 @@ export interface PointForm {
 
 export type PointResult =
 	| { ok: true; point: TimePoint }
-	/** `where` names the date at fault; `suggestion` is a day the user may take instead. */
+	/** `where` names the date at fault; `suggestion` is an instant the user may take instead. */
 	| { ok: false; where: "exact" | "lo" | "hi" | "range"; message: string; suggestion?: number };
 
-/** The fields showing `day` in the calendar. */
-export function fieldsFromDay(v: CalendarView, day: number): DateFields {
+/** The fields showing instant `t`: the calendar's date and local time, or the counter. */
+export function fieldsFromInstant(v: Reckoning, t: number): DateFields {
+	if (!v) return { era: null, year: "", month: 0, day: "", time: "", counter: formatCounter(t) };
+	const day = dayAt(v, t);
 	const out = [0, 0, 0];
-	if (dayToDate(v.tables, day, out) !== OK) return { era: eraChoices(v).at(-1) ?? null, year: "", month: 0, day: "" };
+	if (dayToDate(v.tables, day, out) !== OK) return { era: eraChoices(v).at(-1) ?? null, year: "", month: 0, day: "", time: "", counter: "" };
 	const [y, m, d] = out as [number, number, number];
 	const s = shownYear(v, y, day);
-	return { era: s.era, year: String(s.n), month: m, day: String(d) };
+	const fraction = timeOfDay(v.clock, t);
+	return { era: s.era, year: String(s.n), month: m, day: String(d), time: fraction > 0 ? timeText(fraction) : "", counter: "" };
 }
 
-/** The form showing a stored point. Dates the point lacks start at `fallbackDay`. */
-export function formFromPoint(v: CalendarView, p: TimePoint, fallbackDay: number): PointForm {
-	const at = (day: number) => fieldsFromDay(v, day);
-	const fallback = at(fallbackDay);
-	const end = (e: TimePointEndpoint): { kind: EndKind; date: DateFields } => (e.state === "exact" ? { kind: "exact", date: at(e.day) } : { kind: e.dir, date: fallback });
+/** The form showing a stored point. Moments the point lacks start at `fallback`. */
+export function formFromPoint(v: Reckoning, p: TimePoint, fallback: number): PointForm {
+	const at = (t: number) => fieldsFromInstant(v, t);
+	const fb = at(fallback);
+	const end = (e: TimePointEndpoint): { kind: EndKind; date: DateFields } => (e.state === "exact" ? { kind: "exact", date: at(e.t) } : { kind: e.dir, date: fb });
 	switch (p.state) {
 		case "exact":
-			return { state: "exact", exact: at(p.day), lo: { kind: "exact", date: at(p.day) }, hi: { kind: "exact", date: at(p.day) } };
+			return { state: "exact", exact: at(p.t), lo: { kind: "exact", date: at(p.t) }, hi: { kind: "exact", date: at(p.t) } };
 		case "bounded": {
 			const lo = end(p.start);
 			const hi = end(p.end);
-			return { state: "bounded", exact: lo.kind === "exact" ? lo.date : fallback, lo, hi };
+			return { state: "bounded", exact: lo.kind === "exact" ? lo.date : fb, lo, hi };
 		}
 		case "indeterminate":
-			return { state: p.dir, exact: fallback, lo: { kind: "exact", date: fallback }, hi: { kind: "exact", date: fallback } };
+			return { state: p.dir, exact: fb, lo: { kind: "exact", date: fb }, hi: { kind: "exact", date: fb } };
 		default:
-			return { state: "unknown", exact: fallback, lo: { kind: "exact", date: fallback }, hi: { kind: "exact", date: fallback } };
+			return { state: "unknown", exact: fb, lo: { kind: "exact", date: fb }, hi: { kind: "exact", date: fb } };
 	}
 }
 
@@ -64,21 +75,40 @@ const REASONS: Record<string, string> = {
 	invalidDate: "This date doesn't exist in this calendar.",
 };
 
-/** The day the fields give, or why not. */
-export function dayFromFields(v: CalendarView, f: DateFields): { ok: true; day: number } | { ok: false; message: string; suggestion?: number } {
+/** Reads hh:mm (or a bare hour); empty is no time. */
+export function parseTime(text: string): { hours: number; minutes: number } | null | undefined {
+	const m = /^\s*(\d{1,2})(?:\s*:\s*(\d{1,2}))?\s*$/.exec(text);
+	if (text.trim() === "") return undefined;
+	if (!m) return null;
+	const hours = Number(m[1]);
+	const minutes = Number(m[2] ?? 0);
+	return hours <= 23 && minutes <= 59 ? { hours, minutes } : null;
+}
+
+/** The instant the fields give, or why not. */
+export function instantFromFields(v: Reckoning, f: DateFields): { ok: true; t: number } | { ok: false; message: string; suggestion?: number } {
+	if (!v) {
+		const t = parseCounter(f.counter);
+		return t === null ? { ok: false, message: "Enter a time since t = 0, such as 12 d 06:00 or 3.5 yr." } : { ok: true, t };
+	}
 	const n = toInt(f.year);
 	const d = toInt(f.day);
 	if (n === null) return { ok: false, message: "Enter a year." };
 	if (d === null) return { ok: false, message: "Enter a day." };
-	const r = inputDate(v, { era: f.era, n, month: f.month, day: d });
+	const time = parseTime(f.time);
+	if (time === null) return { ok: false, message: "Enter the time as hh:mm, or leave it empty." };
+	const r = inputInstant(v, { era: f.era, n, month: f.month, day: d }, time);
 	if (r.ok) return r;
-	if (r.reason === "wrongEra" && r.suggestion !== undefined) return { ok: false, message: `That day is ${formatDay(v, r.suggestion).text}.`, suggestion: r.suggestion };
+	if (r.reason === "wrongEra" && r.suggestion !== undefined) {
+		const t = instantIn(v.clock, r.suggestion, time ? (time.hours * 60 + time.minutes) / 1440 : 0);
+		return { ok: false, message: `That day is ${formatInstant(v, t, false).text}.`, suggestion: t };
+	}
 	if (r.reason === "outsideSpan") return { ok: false, message: `That date is outside the timeline: choose ${r.dir === "past" ? "Past" : "Future"} instead.` };
 	return { ok: false, message: REASONS[r.reason] ?? "This date isn't valid." };
 }
 
 /** The stored point the form gives, or what is wrong with it. */
-export function pointFromForm(v: CalendarView, f: PointForm): PointResult {
+export function pointFromForm(v: Reckoning, f: PointForm): PointResult {
 	switch (f.state) {
 		case "unknown":
 			return { ok: true, point: { state: "unknown" } };
@@ -86,8 +116,8 @@ export function pointFromForm(v: CalendarView, f: PointForm): PointResult {
 		case "future":
 			return { ok: true, point: { state: "indeterminate", dir: f.state } };
 		case "exact": {
-			const r = dayFromFields(v, f.exact);
-			return r.ok ? { ok: true, point: { state: "exact", day: r.day } } : { ...r, where: "exact" };
+			const r = instantFromFields(v, f.exact);
+			return r.ok ? { ok: true, point: { state: "exact", t: r.t } } : { ...r, where: "exact" };
 		}
 		case "bounded": {
 			if (f.lo.kind === "future") return { ok: false, where: "lo", message: "A range can't start in the indeterminate future." };
@@ -99,12 +129,12 @@ export function pointFromForm(v: CalendarView, f: PointForm): PointResult {
 					ends.push({ state: "indeterminate", dir: e.kind });
 					continue;
 				}
-				const r = dayFromFields(v, e.date);
+				const r = instantFromFields(v, e.date);
 				if (!r.ok) return { ...r, where };
-				ends.push({ state: "exact", day: r.day });
+				ends.push({ state: "exact", t: r.t });
 			}
 			const [lo, hi] = ends as [TimePointEndpoint, TimePointEndpoint];
-			if (lo.state === "exact" && hi.state === "exact" && lo.day > hi.day) return { ok: false, where: "range", message: "The range ends before it starts." };
+			if (lo.state === "exact" && hi.state === "exact" && lo.t > hi.t) return { ok: false, where: "range", message: "The range ends before it starts." };
 			if (lo.state === "indeterminate" && hi.state === "indeterminate") return { ok: false, where: "range", message: "Give at least one end of the range a date." };
 			return { ok: true, point: { state: "bounded", start: lo, end: hi } };
 		}
@@ -116,12 +146,12 @@ function toInt(text: string): number | null {
 	return /^-?\d+$/.test(t) ? Number(t) : null;
 }
 
-/** The earliest and latest day of a point, for the start-before-end hint. NaN when unknown. */
+/** The earliest and latest instant of a point, for the start-before-end hint. NaN when unknown. */
 function bounds(p: TimePoint): [number, number] {
-	const end = (e: TimePointEndpoint, past: number, future: number) => (e.state === "exact" ? e.day : e.dir === "past" ? past : future);
+	const end = (e: TimePointEndpoint, past: number, future: number) => (e.state === "exact" ? e.t : e.dir === "past" ? past : future);
 	switch (p.state) {
 		case "exact":
-			return [p.day, p.day];
+			return [p.t, p.t];
 		case "indeterminate":
 			return p.dir === "past" ? [-Infinity, -Infinity] : [Infinity, Infinity];
 		case "bounded":

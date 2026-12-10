@@ -1,52 +1,9 @@
 // Two-body Keplerian orbits: docs/design/astronomy.md#derived-values.
 //
-// Pure double-precision functions in SI units. Each returns null when its inputs can't give a
-// result, so a sky that gives only some values shows only what follows from them.
+// Pure double-precision functions in SI units: positions on an orbit from its elements.
 
 const TAU = 2 * Math.PI;
 const RAD = Math.PI / 180;
-
-/** Orbital period from semi-major axis and μ = G(M + m). */
-export function periodFromAxis(a: number, mu: number): number | null {
-	if (!(a > 0) || !(mu > 0)) return null;
-	return TAU * Math.sqrt((a * a * a) / mu);
-}
-
-/** Semi-major axis from orbital period and μ. */
-export function axisFromPeriod(period: number, mu: number): number | null {
-	if (!(period > 0) || !(mu > 0)) return null;
-	return Math.cbrt((mu * period * period) / (TAU * TAU));
-}
-
-/** Orbital angular momentum L = m √(μ a (1 − e²)) of a body of mass m. */
-export function orbitalMomentum(e: number, m: number, mu: number, a: number): number | null {
-	if (!(m > 0) || !(mu > 0) || !(a > 0) || !(e >= 0 && e < 1)) return null;
-	return m * Math.sqrt(mu * a * (1 - e * e));
-}
-
-/**
- * Eccentricity from orbital angular momentum. Null if L is more than a circular orbit allows,
- * beyond the rounding of a typed value: up to 10⁻⁵ over is taken as circular.
- */
-export function eccentricityFromMomentum(L: number, m: number, mu: number, a: number): number | null {
-	if (!(L > 0) || !(m > 0) || !(mu > 0) || !(a > 0)) return null;
-	const h = L / m;
-	const x = (h * h) / (mu * a);
-	if (x > 1 + 1e-5) return null;
-	return Math.sqrt(Math.max(0, 1 - x));
-}
-
-/** Spin angular momentum L = k m r² ω. */
-export function spinMomentum(period: number, m: number, r: number, k: number): number | null {
-	if (!(period > 0) || !(m > 0) || !(r > 0) || !(k > 0)) return null;
-	return (k * m * r * r * TAU) / period;
-}
-
-/** Rotation period from spin angular momentum. */
-export function spinPeriod(L: number, m: number, r: number, k: number): number | null {
-	if (!(L > 0) || !(m > 0) || !(r > 0) || !(k > 0)) return null;
-	return (k * m * r * r * TAU) / L;
-}
 
 /** Solves Kepler's equation M = E − e sin E for the eccentric anomaly E, by Newton's method. */
 export function eccentricAnomaly(meanAnomaly: number, e: number): number {
@@ -86,14 +43,29 @@ export function positionAt(el: Elements, seconds: number): Vec3 {
 	return rotate(el, x, y);
 }
 
-/** Points along the whole orbit, relative to the parent, for drawing. */
-export function orbitPath(el: Elements, samples = 96): Vec3[] {
-	const out: Vec3[] = [];
+/** Halvings of the step toward the body, each side of it: the last is a 4096th of a step. */
+const FINE = 12;
+
+/**
+ * Points along the whole orbit, relative to the parent, for drawing. Given `seconds` after the
+ * epoch, the path starts and ends at the body's position then, exactly as positionAt places it,
+ * and its steps halve toward it on both sides, so the line runs through the body however closely
+ * it is viewed (a chord between coarse samples falls inside the ellipse, and a nonlinear scale
+ * bends it further).
+ */
+export function orbitPath(el: Elements, samples = 96, seconds?: number): Vec3[] {
 	const b = el.a * Math.sqrt(1 - el.e * el.e);
-	for (let i = 0; i <= samples; i++) {
-		const E = (TAU * i) / samples;
-		out.push(rotate(el, el.a * (Math.cos(E) - el.e), b * Math.sin(E)));
-	}
+	const at = (E: number) => rotate(el, el.a * (Math.cos(E) - el.e), b * Math.sin(E));
+	const step = TAU / samples;
+	if (seconds === undefined) return Array.from({ length: samples + 1 }, (_, i) => at(step * i));
+	const E0 = eccentricAnomaly(el.meanAnomaly * RAD + (TAU * seconds) / el.period, el.e);
+	const offsets = [0];
+	for (let k = FINE; k >= 1; k--) offsets.push(step / 2 ** k);
+	for (let i = 1; i < samples; i++) offsets.push(step * i);
+	for (let k = 1; k <= FINE; k++) offsets.push(TAU - step / 2 ** k);
+	const out = offsets.map((d) => at(E0 + d));
+	// Closed on the body's own point, not a recomputed one a rounding away from it.
+	out.push(out[0]!);
 	return out;
 }
 

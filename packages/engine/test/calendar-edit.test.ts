@@ -14,11 +14,13 @@ const FEB = "00000000-0000-4000-8000-000000000102";
 /** 2000 Jan 31 and 2000 Feb 10, added to the fixture. */
 const JAN31 = uuid(310);
 const FEB10 = uuid(311);
+/** Gregorian days are 86 400 s from t = 0. */
+const D = 86_400;
 
 function opened(): Harness {
 	let files = readFixture("minimal");
-	files = withFile(files, `events/${JAN31}.json`, eventFile(JAN31, "Jan 31", 10987));
-	files = withFile(files, `events/${FEB10}.json`, eventFile(FEB10, "Feb 10", 10997));
+	files = withFile(files, `events/${JAN31}.json`, eventFile(JAN31, "Jan 31", 10987 * D));
+	files = withFile(files, `events/${FEB10}.json`, eventFile(FEB10, "Feb 10", 10997 * D));
 	const h = new Harness();
 	h.open(files);
 	return h;
@@ -40,17 +42,17 @@ function tables(h: Harness, id: Uuid = GREGORIAN): CompiledCalendar {
 	return h.q("calendar.compiled", { calendar: id }).view.tables as unknown as CompiledCalendar;
 }
 
-/** (year, month index, day) of an exact day in a calendar. */
-function date(c: CompiledCalendar, day: number): number[] {
+/** (year, month index, day) of an instant in a Gregorian-day calendar with its epoch at t = 0. */
+function date(c: CompiledCalendar, t: number): number[] {
 	const out = [0, 0, 0];
-	dayToDate(c, day, out);
+	dayToDate(c, Math.floor(t / D), out);
 	return out;
 }
 
-function startDay(h: Harness, id: Uuid): number {
+function startT(h: Harness, id: Uuid): number {
 	const p = get(h, id)["start"] as TimePoint;
 	if (p.state !== "exact") throw new Error(`${id} is not exact`);
-	return p.day;
+	return p.t;
 }
 
 /** Inserts a 30-day month after February. */
@@ -64,28 +66,28 @@ function committed(r: CommandResult): void {
 }
 
 describe("calendar.edit", () => {
-	it("keeps moments: no stored day changes", () => {
+	it("keeps moments: no stored instant changes", () => {
 		const h = opened();
-		const before = startDay(h, WEDDING);
+		const before = startT(h, WEDDING);
 		committed(h.cmd("calendar.edit", { calendar: GREGORIAN, value: withSmarch(draftOf(h)), mode: "keepMoments" }));
-		expect(startDay(h, WEDDING)).toBe(before);
+		expect(startT(h, WEDDING)).toBe(before);
 		expect((get(h, GREGORIAN)["months"] as unknown[]).length).toBe(13);
 	});
 
 	it("keeps labels: events, recurrences and cursors keep their dates", () => {
 		const h = opened();
 		const old = tables(h);
-		const wedding = date(old, startDay(h, WEDDING));
-		const fair = date(old, startDay(h, FAIR_RULE));
+		const wedding = date(old, startT(h, WEDDING));
+		const fair = date(old, startT(h, FAIR_RULE));
 		const cursor = date(old, (get(h, VIEW)["cursors"] as { current: number }).current);
 		committed(h.cmd("calendar.edit", { calendar: GREGORIAN, value: withSmarch(draftOf(h)), mode: "keepLabels" }));
 		const next = tables(h);
 		// August is the eighth month before, the ninth after; the date is otherwise the same.
 		const shift = ([y, m, d]: number[]) => [y, m! >= 2 ? m! + 1 : m, d];
-		expect(date(next, startDay(h, WEDDING))).toEqual(shift(wedding));
-		expect(date(next, startDay(h, FAIR_RULE))).toEqual(shift(fair));
+		expect(date(next, startT(h, WEDDING))).toEqual(shift(wedding));
+		expect(date(next, startT(h, FAIR_RULE))).toEqual(shift(fair));
 		expect(date(next, (get(h, VIEW)["cursors"] as { current: number }).current)).toEqual(shift(cursor));
-		expect(startDay(h, WEDDING)).not.toBe(9000);
+		expect(startT(h, WEDDING)).not.toBe(9000 * D);
 	});
 
 	it("keeps labels through a reorder, matching months by id", () => {
@@ -94,7 +96,7 @@ describe("calendar.edit", () => {
 		[d.months[0], d.months[1]] = [d.months[1]!, d.months[0]!];
 		committed(h.cmd("calendar.edit", { calendar: GREGORIAN, value: d, mode: "keepLabels" }));
 		// January is now the second month.
-		expect(date(tables(h), startDay(h, JAN31))).toEqual([2000, 1, 31]);
+		expect(date(tables(h), startT(h, JAN31))).toEqual([2000, 1, 31]);
 	});
 
 	it("falls back to the month's last day, and a deleted month to the end of the one before", () => {
@@ -105,8 +107,8 @@ describe("calendar.edit", () => {
 		d.leapRules = [];
 		committed(h.cmd("calendar.edit", { calendar: GREGORIAN, value: d, mode: "keepLabels" }));
 		const c = tables(h);
-		expect(date(c, startDay(h, JAN31))).toEqual([2000, 0, 30]);
-		expect(date(c, startDay(h, FEB10))).toEqual([2000, 0, 30]);
+		expect(date(c, startT(h, JAN31))).toEqual([2000, 0, 30]);
+		expect(date(c, startT(h, FEB10))).toEqual([2000, 0, 30]);
 		expect((get(h, GREGORIAN)["months"] as { id: Uuid }[])[0]!.id).toBe(JAN);
 	});
 
@@ -120,12 +122,12 @@ describe("calendar.edit", () => {
 		expect(asked.prompt.kind).toBe("shrinkRange");
 		expect(asked.prompt.subjects).toContain(WEDDING);
 		// Nothing changed while asking.
-		expect(startDay(h, WEDDING)).toBe(9000);
+		expect(startT(h, WEDDING)).toBe(9000 * D);
 		committed(h.cmd("calendar.edit", { calendar: GREGORIAN, value: d, mode: "keepLabels", token: asked.token }));
 		expect(get(h, WEDDING)["start"]).toEqual({ state: "indeterminate", dir: "past" });
 		// A bounded point whose two ends fall out collapses.
 		expect(get(h, uuid(44))["start"]).toEqual({ state: "indeterminate", dir: "past" });
-		expect((get(h, VIEW)["cursors"] as { current: number }).current).toBe(-719162);
+		expect((get(h, VIEW)["cursors"] as { current: number }).current).toBe(-719162 * D);
 	});
 
 	it("undoes in one step", () => {
@@ -169,7 +171,7 @@ describe("calendar.create and calendar.delete", () => {
 		const ids = (c["months"] as { id: Uuid }[]).map((m) => m.id);
 		expect(ids).not.toContain(FEB);
 		expect((c["leapRules"] as { month: Uuid }[]).every((r) => ids.includes(r.month))).toBe(true);
-		expect(date(tables(h, c.uuid), 11016)).toEqual([2000, 1, 29]);
+		expect(date(tables(h, c.uuid), 11016 * D)).toEqual([2000, 1, 29]);
 	});
 
 	it("refuses to delete the last calendar or one in use, and deletes others", () => {
@@ -178,8 +180,12 @@ describe("calendar.create and calendar.delete", () => {
 		const r = h.cmd("calendar.create", { name: "Reckoning" });
 		if (r.status !== "committed") throw new Error("not created");
 		expect(h.cmd("calendar.delete", { calendar: GREGORIAN })).toMatchObject({ status: "rejected", reason: "inUse", subjects: [GREGORIAN, FAIR_RULE] });
+		// A view that displayed it goes back to the counter.
+		committed(h.cmd("view.setDisplay", { view: "astronomy", calendar: r.created[0]! }));
+		expect(h.q("timeline.info", {}).display).toEqual({ timeline: GREGORIAN, astronomy: r.created[0]! });
 		committed(h.cmd("calendar.delete", { calendar: r.created[0]! }));
 		expect(h.q("timeline.info", {}).calendars.map((c) => c.id)).toEqual([GREGORIAN]);
+		expect(get(h, VIEW)["display"]).toEqual({ timeline: GREGORIAN, astronomy: null });
 		// Created and deleted before any save: no file is written for it.
 		expect(h.batch().writes.map((w) => w.path)).not.toContain(`calendars/${r.created[0]}.json`);
 	});

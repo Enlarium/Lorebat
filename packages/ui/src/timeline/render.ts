@@ -1,35 +1,36 @@
 // Drawing the timeline's layers: strands, the date column, gridlines and bands.
-// Every layer is positioned relative to an anchor day, so scrolling only moves the layers.
+// Every layer is positioned relative to an anchor instant, so scrolling only moves the layers.
+// Instants are SI seconds; an exact point is a line, drawn as a marker at least MARKER_PX tall.
 import type { PointGlyph, StrandWindow, Tick, Uuid, WindowCluster, WindowItem } from "@lorebat/protocol";
 import { FUTURE, PAST } from "@lorebat/engine/calendar";
 import { h } from "../dom.js";
 import { MARKER_PX } from "./scale.js";
 
 export interface RenderContext {
-	/** y(day) = (day − anchor) × ppd, in the layer's pixels. */
+	/** y(t) = (t − anchor) × pps, in the layer's pixels. */
 	anchor: number;
-	ppd: number;
-	span: { minDay: number; maxDay: number };
-	/** The days worth drawing; anything beyond is clamped to them. */
+	pps: number;
+	span: { min: number; max: number };
+	/** The instants worth drawing; anything beyond is clamped to them. */
 	from: number;
 	to: number;
 	selected: Uuid | null;
 }
 
-/** Where a day is drawn: sentinels sit just outside the span. */
-export function shownDay(ctx: RenderContext, day: number): number {
-	if (day <= PAST) return ctx.span.minDay - 1;
-	if (day >= FUTURE) return ctx.span.maxDay + 1;
-	return day;
+/** Where an instant is drawn: sentinels sit just outside the span. */
+export function shownT(ctx: RenderContext, t: number): number {
+	if (t <= PAST) return ctx.span.min - 1;
+	if (t >= FUTURE) return ctx.span.max + 1;
+	return t;
 }
 
-const y = (ctx: RenderContext, day: number) => (day - ctx.anchor) * ctx.ppd;
-const clampDay = (ctx: RenderContext, day: number) => Math.min(ctx.to, Math.max(ctx.from, shownDay(ctx, day)));
+const y = (ctx: RenderContext, t: number) => (t - ctx.anchor) * ctx.pps;
+const clampT = (ctx: RenderContext, t: number) => Math.min(ctx.to, Math.max(ctx.from, shownT(ctx, t)));
 
-/** A box from `lo` to the end of `hi`, at least `min` pixels tall, centred when grown. */
+/** A box from `lo` to `hi`, at least `min` pixels tall, centred when grown. */
 function box(ctx: RenderContext, lo: number, hi: number, min: number): { top: number; height: number } {
-	let top = y(ctx, clampDay(ctx, lo));
-	let height = y(ctx, clampDay(ctx, hi) + 1) - top;
+	let top = y(ctx, clampT(ctx, lo));
+	let height = y(ctx, clampT(ctx, hi)) - top;
 	if (height < min) {
 		top -= (min - height) / 2;
 		height = min;
@@ -71,7 +72,7 @@ export function renderStrand(layer: HTMLElement, win: StrandWindow, ctx: RenderC
 		nodes.push(el);
 	}
 	for (const it of win.items) {
-		if (it.column >= fitting || shownDay(ctx, it.hi) < ctx.from || shownDay(ctx, it.lo) > ctx.to) continue;
+		if (it.column >= fitting || shownT(ctx, it.hi) < ctx.from || shownT(ctx, it.lo) > ctx.to) continue;
 		nodes.push(renderItem(it, ctx, colW, on));
 	}
 	layer.replaceChildren(...nodes);
@@ -80,18 +81,18 @@ export function renderStrand(layer: HTMLElement, win: StrandWindow, ctx: RenderC
 
 function renderItem(it: WindowItem, ctx: RenderContext, colW: number, on: StrandHandlers): HTMLElement {
 	const b = box(ctx, it.lo, it.hi, MARKER_PX);
-	const rel = (day: number) => y(ctx, day) - b.top;
+	const rel = (t: number) => y(ctx, t) - b.top;
 	const parts: HTMLElement[] = [];
 	const long = b.height > MARKER_PX + 1;
 	if (long || it.end !== null) parts.push(h("div", { class: "tl-line", style: `left:${MARKER_X - 1}px` }));
 	const glyph = (g: PointGlyph, edge: "start" | "end") => {
 		if (g.kind === "exact") {
-			parts.push(h("div", { class: "tl-marker", style: `top:${rel(clampDay(ctx, g.day) + 0.5) - 4}px;left:${MARKER_X - 4}px` }));
+			parts.push(h("div", { class: "tl-marker", style: `top:${rel(clampT(ctx, g.t)) - 4}px;left:${MARKER_X - 4}px` }));
 		} else if (g.kind === "bounded") {
-			const top = rel(clampDay(ctx, g.lo));
-			const bottom = rel(clampDay(ctx, g.hi) + 1);
+			const top = rel(clampT(ctx, g.lo));
+			const bottom = rel(clampT(ctx, g.hi));
 			parts.push(h("div", { class: "tl-range", style: `top:${top}px;height:${Math.max(2, bottom - top)}px;left:${MARKER_X - 4}px` }));
-			if (g.mid !== null) parts.push(h("div", { class: "tl-mid", style: `top:${rel(g.mid + 0.5)}px;left:${MARKER_X - 6}px` }));
+			if (g.mid !== null) parts.push(h("div", { class: "tl-mid", style: `top:${rel(g.mid)}px;left:${MARKER_X - 6}px` }));
 			if (g.lo <= PAST) parts.push(h("div", { class: "tl-arrow up", style: `top:0;left:${MARKER_X - 5}px` }));
 			if (g.hi >= FUTURE) parts.push(h("div", { class: "tl-arrow down", style: `bottom:0;left:${MARKER_X - 5}px` }));
 		} else {
@@ -103,7 +104,7 @@ function renderItem(it: WindowItem, ctx: RenderContext, colW: number, on: Strand
 	};
 	glyph(it.start, "start");
 	if (it.end) glyph(it.end, "end");
-	const labelTop = it.start.kind === "exact" ? rel(clampDay(ctx, it.start.day) + 0.5) - 9 : Math.max(0, Math.min(b.height - 18, rel(clampDay(ctx, it.lo)) - 2));
+	const labelTop = it.start.kind === "exact" ? rel(clampT(ctx, it.start.t)) - 9 : Math.max(0, Math.min(b.height - 18, rel(clampT(ctx, it.lo)) - 2));
 	if (colW >= 48) parts.push(h("span", { class: "tl-label", style: `top:${labelTop}px;left:${MARKER_X + 7}px;max-width:${colW - MARKER_X - 10}px` }, it.name));
 	return h(
 		"div",
@@ -121,26 +122,26 @@ function renderItem(it: WindowItem, ctx: RenderContext, colW: number, on: Strand
 	);
 }
 
-/** The labels of the date column. */
+/** The labels of the date column: calendar ticks or the counter's. */
 export function renderAxis(layer: HTMLElement, ticks: Tick[], ctx: RenderContext): void {
-	layer.replaceChildren(...ticks.filter((t) => t.day >= ctx.from && t.day <= ctx.to).map((t) => h("div", { class: `tl-tick${t.major ? " major" : ""}`, style: `top:${y(ctx, t.day)}px` }, t.label)));
+	layer.replaceChildren(...ticks.filter((k) => k.t >= ctx.from && k.t <= ctx.to).map((k) => h("div", { class: `tl-tick${k.major ? " major" : ""}`, style: `top:${y(ctx, k.t)}px` }, k.label)));
 }
 
 /** Lines across the strands at each tick. */
 export function renderGrid(layer: HTMLElement, ticks: Tick[], ctx: RenderContext): void {
-	layer.replaceChildren(...ticks.filter((t) => t.day >= ctx.from && t.day <= ctx.to).map((t) => h("div", { class: `tl-grid-line${t.major ? " major" : ""}`, style: `top:${y(ctx, t.day)}px` })));
+	layer.replaceChildren(...ticks.filter((k) => k.t >= ctx.from && k.t <= ctx.to).map((k) => h("div", { class: `tl-grid-line${k.major ? " major" : ""}`, style: `top:${y(ctx, k.t)}px` })));
 }
 
 export interface Bands {
-	/** The last day before the calendar's range and the first after it, when in view. */
+	/** The last instant before the calendar's range and the first after it, when in view. */
 	before: number | null;
 	after: number | null;
 	calendarName: string;
-	/** The current-day cursor. */
+	/** The current-moment cursor. */
 	current: number | null;
 }
 
-/** Shading outside the span and the calendar's range, and the current day with the future greyed. */
+/** Shading outside the span and the calendar's range, and the current moment with the future greyed. */
 export function renderBands(layer: HTMLElement, b: Bands, ctx: RenderContext): void {
 	const nodes: HTMLElement[] = [];
 	const band = (cls: string, from: number, to: number, label: string) => {
@@ -150,13 +151,13 @@ export function renderBands(layer: HTMLElement, b: Bands, ctx: RenderContext): v
 		nodes.push(h("div", { class: `tl-band ${cls}`, style: `top:${y(ctx, lo)}px;height:${y(ctx, hi + 1) - y(ctx, lo)}px` }, label && h("span", null, label)));
 	};
 	if (b.current !== null) {
-		band("future", b.current + 1, ctx.span.maxDay, "");
+		band("future", b.current + 1, ctx.span.max, "");
 		const top = y(ctx, Math.min(ctx.to, Math.max(ctx.from, b.current)));
-		if (b.current >= ctx.from && b.current <= ctx.to) nodes.push(h("div", { class: "tl-cursor", style: `top:${top}px`, title: "Current day" }));
+		if (b.current >= ctx.from && b.current <= ctx.to) nodes.push(h("div", { class: "tl-cursor", style: `top:${top}px`, title: "Current moment" }));
 	}
 	if (b.before !== null) band("outside", -Infinity, b.before, `before ${b.calendarName}`);
 	if (b.after !== null) band("outside", b.after, Infinity, `after ${b.calendarName}`);
-	band("beyond", -Infinity, ctx.span.minDay - 1, "Past");
-	band("beyond", ctx.span.maxDay + 1, Infinity, "Future");
+	band("beyond", -Infinity, ctx.span.min - 1, "Past");
+	band("beyond", ctx.span.max + 1, Infinity, "Future");
 	layer.replaceChildren(...nodes);
 }

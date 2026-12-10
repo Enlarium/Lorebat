@@ -307,3 +307,33 @@ The open questions and proposals from the design documents, with their resolutio
   - **New projects** hold the Sun, Earth (the home world) and the Moon, given so that the Gregorian calendar's cycles come out exactly as before.
 - **Why.** Two copies of the same numbers drift apart, and the links and "Use it" buttons only existed to bring them back together. Rounding to an exact decimal at the boundary keeps the calendar arithmetic exact, which was the reason for the copies.
 - **Supersedes** the cycles and day length of [Timeline and astronomical editors](#timeline-and-astronomical-editors) and the informational links of [Bodies and systems](#bodies-and-systems).
+
+### Astronomy module spec
+
+*Dec 10, 2026 · [Astronomy module spec](./Astronomy%20module%20spec.md), [astronomy](./design/astronomy.md#spec-gaps), [data model](./format/data-model.md#body), [specification](./format/specification.md#versioning), [checks](./format/checks.md#bodycycle)*
+
+- **Question.** How does Lorebat adopt the Astronomy module spec, which models bodies by class and solves groups of values from any valid set of inputs?
+- **Decision.** Literally. The format moves to 0.0.8 and reads no earlier file.
+  - **No system node.** Each system is a tree around one central body, whose `parent` is null and which holds the system's `age`. The project's systems are its central bodies.
+  - **Classes.** A body's `kind` becomes a `class` (star, remnant, giant, terrestrial, minor, belt) and `subtype`, which decide which fields it may have.
+  - **Pinned, default, derived.** Values are stored in groups (bulk, orbit, spin, climate). The user's pins are kept in edit order; template values are defaults. When a group is over-determined, a default gives way first, then the oldest pin.
+  - **Never block, just show.** Physical checks come in three tiers, error, warning and hint, and are shown, never stored, and never refuse a save. Handwave and artificial bodies show errors only.
+  - **Field help.** Every field name opens a card with its description, provenance, formula (LaTeX rendered to MathML with Temml) and a source.
+  - **New command:** `body.convert`, a star to a remnant or a body to a ring, offered by the checks that call for it.
+  - **Gaps** where the spec and the editor didn't meet are resolved in [Spec gaps](./design/astronomy.md#spec-gaps): orientation fields kept, synodic periods derived, moons measured against their planet's year and equator, circumbinary planets dropped until binary barycentres, pins in edit order, `spin.slowBranch`, L/T/Y spectral types.
+- **Why.** One source for the physics, shared with whoever wrote the spec, and a solving model that lets a worldbuilder start from whichever values they know.
+- **Supersedes** the system node, the "given, not derived" rule and the per-pair choice of [Bodies and systems](#bodies-and-systems).
+
+### Instants in SI seconds
+
+*Dec 10, 2026 · [calendars](./format/calendars.md#timeline-and-calendars), [data model](./format/data-model.md#timepoint), [specification](./format/specification.md#versioning), [astronomy](./design/astronomy.md#tie-to-the-timeline)*
+
+- **Question.** Stored moments were day numbers, and a day lasted the home world's solar day, so the timeline and astronomy carried a hidden canonical world, and a calendar of another world couldn't count its own days. What should a moment be?
+- **Decision.** An **instant**: a whole number of SI seconds from t = 0. The format moves to 0.0.9 and reads no earlier file.
+  - **Everything stored in time is an instant.** A time point's `t`, the timeline's `span` `{ min, max }`, the cursors, a recurrence override's `expected`, a calendar's `epoch` (the start of its local day 0) and a body orbit's `epoch`.
+  - **Each calendar counts its own world's days.** Its day is the mean solar day of the body it is kept on (`body`, or the satellite's parent for a lunar calendar), rounded to whole nanoseconds; its cycles are measured in it. The calendar kernel is unchanged: it still works in whole local days, and a clock (`epoch`, `dayNs`) turns them into instants exactly, in integers. A world without a solar day keeps no calendar. A body edit that changes a calendar's day is a calendar edit of it, asking keep labels or keep moments.
+  - **No home world.** `timeline.home`, `timeline.setHome`, the `localDay` unit and the `homeDay` warning are gone. Periods are typed and shown in SI units, hours, Earth days of 86 400 s and Julian years.
+  - **Display.** `view.json` gains `display`, the calendar each view (timeline, astronomy) shows, or null for the **counter**: time since t = 0 as `t = 1,234 d 04:05:06`, then Julian `yr`, `Myr` and `Gyr`. `view.setDisplay` sets it; deleting a calendar resets views that show it. New projects show the Gregorian calendar in both.
+  - **Time of day.** Dates take an optional local `hh:mm`, a local hour being a 24th of the calendar's day; time differences gain `second`, `minute` and `hour` shifts, and a `day` shift without a calendar is 86 400 s.
+- **Why SI seconds.** They belong to no world, so every calendar meets the others only as seconds, and they are the unit the orbit kernels already worked in. Whole seconds in a JSON number reach ±2⁵³ s, about ±285 million years, which spans any history a timeline holds, and stay exact. Milliseconds would cut that range to ±285 thousand years for a precision no event needs; nanoseconds as bigints would be exact everywhere but aren't plain JSON numbers and cost every comparison. Deep astronomical time (a star's age) stays a quantity, not an instant. Sub-second precision, where it matters, lives in the clocks: a day is exact to the nanosecond, so day boundaries don't drift.
+- **Supersedes** the home world and day of [Calendars follow bodies](#calendars-follow-bodies).

@@ -1,13 +1,14 @@
-// A time point entered in one calendar: a state (exact, range, past, future, unknown), then
-// dates as shown in the calendar (era, year, month, day). The logic is in time-point-form.ts.
+// A time point entered in one calendar, or in the counter: a state (exact, range, past, future,
+// unknown), then moments as shown in the calendar (era, year, month, day, local hh:mm) or as a
+// counter value. The logic is in time-point-form.ts.
 import type { TimePoint } from "@lorebat/protocol";
-import { eraChoices, formatDay, weekday, type CalendarView } from "@lorebat/engine/calendar";
+import { dayAt, eraChoices, formatCounter, formatInstant, weekday } from "@lorebat/engine/calendar";
 import { clear, h } from "../dom.js";
-import { dayFromFields, fieldsFromDay, formFromPoint, pointFromForm, type DateFields, type EndKind, type PointForm, type PointState } from "./time-point-form.js";
+import { fieldsFromInstant, formFromPoint, instantFromFields, pointFromForm, type DateFields, type EndKind, type PointForm, type PointState, type Reckoning } from "./time-point-form.js";
 
 const STATES: [PointState, string][] = [
-	["exact", "On a day"],
-	["bounded", "Between two days"],
+	["exact", "At a moment"],
+	["bounded", "Between two moments"],
 	["past", "Indeterminate past"],
 	["future", "Indeterminate future"],
 	["unknown", "Unknown"],
@@ -31,13 +32,13 @@ export class TimePointInput {
 	 * a typed field that loses focus. With `exactOnly`, only a date is entered, with no state.
 	 */
 	constructor(
-		private view: CalendarView,
+		private view: Reckoning,
 		point: TimePoint,
-		private readonly fallbackDay: number,
+		private readonly fallback: number,
 		private readonly onCommit: (p: TimePoint) => void,
 		private readonly opts: { exactOnly?: boolean } = {},
 	) {
-		this.form = formFromPoint(view, point, fallbackDay);
+		this.form = formFromPoint(view, point, fallback);
 		this.render();
 	}
 
@@ -48,10 +49,10 @@ export class TimePointInput {
 	}
 
 	/** Shows a stored point, unless the user is typing in this input. */
-	set(point: TimePoint, view = this.view): void {
+	set(point: TimePoint, view: Reckoning = this.view): void {
 		if (this.element.contains(document.activeElement) && view === this.view) return;
 		this.view = view;
-		this.form = formFromPoint(view, point, this.fallbackDay);
+		this.form = formFromPoint(view, point, this.fallback);
 		this.render();
 	}
 
@@ -93,7 +94,6 @@ export class TimePointInput {
 
 	private dateRow(d: DateFields): HTMLElement {
 		const v = this.view;
-		const eras = eraChoices(v);
 		const typed = (value: string, set: (s: string) => void, attrs: Record<string, unknown>) => {
 			const el = h("input", { type: "text", inputMode: "numeric", value, ...attrs });
 			el.addEventListener("input", () => {
@@ -106,6 +106,13 @@ export class TimePointInput {
 			});
 			return el;
 		};
+		const shown = h("span", { class: "tp-shown" });
+		this.shown.set(d, shown);
+		if (!v) {
+			const counter = typed(d.counter, (s) => (d.counter = s), { class: "tp-counter", inputMode: "text", "aria-label": "Time since t = 0", placeholder: "t = 0 d 00:00:00" });
+			return h("div", { class: "tp-date" }, counter, shown);
+		}
+		const eras = eraChoices(v);
 		const month = h(
 			"select",
 			{ "aria-label": "Month" },
@@ -131,22 +138,22 @@ export class TimePointInput {
 		}
 		const year = typed(d.year, (s) => (d.year = s), { class: "tp-year", "aria-label": "Year", placeholder: "year" });
 		const day = typed(d.day, (s) => (d.day = s), { class: "tp-day", "aria-label": "Day", placeholder: "day" });
-		const shown = h("span", { class: "tp-shown" });
-		this.shown.set(d, shown);
+		const time = typed(d.time, (s) => (d.time = s), { class: "tp-time", "aria-label": "Local time", placeholder: "hh:mm", title: "Local time: an hour is a 24th of this calendar's day. Empty: the start of the day." });
 		// Named eras come before the year ("Reiwa 1"), two eras after it ("1970 AD").
 		const eraFirst = v.names.numbering.kind === "eras";
-		return h("div", { class: "tp-date" }, eraFirst ? era : null, year, eraFirst ? null : era, month, day, shown);
+		return h("div", { class: "tp-date" }, eraFirst ? era : null, year, eraFirst ? null : era, month, day, time, shown);
 	}
 
-	/** Updates the message and each date's weekday, without committing. */
+	/** Updates the message and each date's weekday (or the counter's reading), without committing. */
 	private check(): void {
 		const f = this.form;
 		const dates = f.state === "exact" ? [f.exact] : f.state === "bounded" ? [f.lo, f.hi].filter((e) => e.kind === "exact").map((e) => e.date) : [];
 		for (const d of dates) {
 			const shown = this.shown.get(d);
 			if (!shown) continue;
-			const r = dayFromFields(this.view, d);
-			shown.textContent = r.ok ? this.view.names.weekdays[weekday(this.view.tables, r.day)] ?? "" : "";
+			const r = instantFromFields(this.view, d);
+			const v = this.view;
+			shown.textContent = !r.ok ? "" : v ? (v.names.weekdays[weekday(v.tables, dayAt(v, r.t))] ?? "") : formatCounter(r.t);
 		}
 		const r = pointFromForm(this.view, f);
 		clear(this.message);
@@ -154,7 +161,7 @@ export class TimePointInput {
 		if (r.ok) return;
 		this.message.append(r.message);
 		if (r.suggestion !== undefined) {
-			const day = r.suggestion;
+			const t = r.suggestion;
 			this.message.append(
 				" ",
 				h(
@@ -163,14 +170,14 @@ export class TimePointInput {
 						type: "button",
 						class: "link",
 						onclick: () => {
-							const fields = fieldsFromDay(this.view, day);
+							const fields = fieldsFromInstant(this.view, t);
 							const target = r.where === "lo" ? f.lo.date : r.where === "hi" ? f.hi.date : f.exact;
 							Object.assign(target, fields);
 							this.render();
 							this.commit();
 						},
 					},
-					`Use ${formatDay(this.view, day).text}`,
+					`Use ${this.view ? formatInstant(this.view, t, false).text : formatCounter(t)}`,
 				),
 			);
 		}

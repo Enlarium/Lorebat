@@ -4,14 +4,24 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 7
+		"patch": 9
 	},
 	"name": "Sun",
-	"kind": "star",
-	"parent": "00000000-0000-4000-8000-000000000013",
-	"mass": {
-		"m": 1,
-		"e": 0,
-		"unit": "solarMass"
+	"class": "star",
+	"parent": null,
+	"age": {
+		"m": 46,
+		"e": -1,
+		"unit": "gigayear"
+	},
+	"bulk": {
+		"mass": {
+			"m": 1,
+			"e": 0,
+			"unit": "solarMass"
+		},
+		"pinned": [
+			"mass"
+		]
 	}
 }

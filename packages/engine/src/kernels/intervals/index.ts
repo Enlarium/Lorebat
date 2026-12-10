@@ -1,8 +1,8 @@
-// Interval layout in days: clustering of dense markers and sub-columns for overlaps.
-// docs/design/engine-boundary.md#catalog (layout work done in days lives in the engine).
+// Interval layout in instants (SI seconds): clustering of dense markers and sub-columns for overlaps.
+// docs/design/engine-boundary.md#catalog (layout work done in instants lives in the engine).
 //
-// Inputs are items sorted by lo, as parallel arrays. Days may be the ±2³¹ sentinels; arithmetic
-// is in doubles, so nothing wraps.
+// Inputs are items sorted by lo, as parallel arrays. Instants may be the ±(2⁵³ − 1) sentinels;
+// arithmetic is in doubles, and the sentinels are never added to.
 import { isSentinel } from "../timepoint/index.js";
 
 /** First index of `pairs` (flat, sorted, merged [a, b] ranges) whose b is at least `day`. */
@@ -35,8 +35,8 @@ export function mergeRanges(ranges: readonly (readonly [number, number])[]): Flo
 }
 
 /**
- * Groups point-like items closer than `resolution` days. An item is point-like when both ends are
- * real days and it spans fewer than `resolution` days. Items touching an expanded range are never
+ * Groups point-like items closer than `resolution` seconds. An item is point-like when both ends are
+ * real instants and it spans fewer than `resolution` seconds. Items touching an expanded range are never
  * grouped, and a chain breaks across one. Writes each item's cluster id to `groupOut`, or -1, and
  * returns the number of clusters (groups of at least `minSize`).
  */
@@ -67,7 +67,7 @@ export function clusterPoints(lo: Float64Array, hi: Float64Array, n: number, res
 
 /**
  * Assigns sub-columns: each unit takes the lowest column whose last unit ended before it starts.
- * A unit occupies [lo, max(hi, lo + pad − 1)], so markers closer than `pad` days never share a
+ * A unit occupies [lo, max(hi, lo + pad − 1)], so markers closer than `pad` seconds never share a
  * column. Units must be sorted by lo. Returns the number of columns.
  */
 export function packColumns(lo: Float64Array, hi: Float64Array, n: number, pad: number, columnOut: Int32Array): number {

@@ -198,7 +198,7 @@ function renderPanel(sections: PanelSection[]): HTMLElement {
 	return h(
 		"aside",
 		{ class: "panel" },
-		h("div", { class: "panel-note" }, "Dates are day numbers until calendars are implemented."),
+		h("div", { class: "panel-note" }, "Dates are shown as time since t = 0, in SI units; a display calendar for the wiki is to come."),
 		sections.map((s) =>
 			h(
 				"section",

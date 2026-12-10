@@ -3,19 +3,18 @@
 // wiki commits a body per pause; a new event is created in one event.create.
 import type { EngineClient, Subscription } from "@lorebat/client";
 import type { EntityData, TimePoint, Uuid } from "@lorebat/protocol";
-import type { CalendarView } from "@lorebat/engine/calendar";
 import { clear, h } from "../dom.js";
 import { run } from "../commands.js";
 import { button, field, textInput } from "../form.js";
 import { TimePointInput } from "./time-point-input.js";
-import { validityProblem } from "./time-point-form.js";
+import { validityProblem, type Reckoning } from "./time-point-form.js";
 
 export interface EventPanelHost {
 	readonly client: EngineClient;
-	/** The calendar the timeline shows, in which dates are entered. */
-	calendar(): CalendarView | null;
-	/** The day new events start on. */
-	defaultDay(): number;
+	/** The calendar the timeline shows, in which moments are entered: null for the counter, undefined while it loads. */
+	calendar(): Reckoning | undefined;
+	/** The instant new events start at. */
+	defaultInstant(): number;
 	/** Selects an event on the timeline (null: none), which shows it here. */
 	select(event: Uuid | null): void;
 }
@@ -105,7 +104,7 @@ export class EventPanel {
 
 	private render(): void {
 		const view = this.host.calendar();
-		if (!view) {
+		if (view === undefined) {
 			clear(this.element, h("p", { class: "hint" }, "Loading the calendar…"));
 			return;
 		}
@@ -117,9 +116,9 @@ export class EventPanel {
 	// -----------------------------------------------------------------------
 	// A new event
 
-	private renderNew(view: CalendarView): void {
-		const day = this.host.defaultDay();
-		const d = (this.draft ??= { name: "", start: { state: "exact", day }, end: { state: "exact", day }, sameEnd: true, category: "", tags: "", description: "" });
+	private renderNew(view: Reckoning): void {
+		const t = this.host.defaultInstant();
+		const d = (this.draft ??= { name: "", start: { state: "exact", t }, end: { state: "exact", t }, sameEnd: true, category: "", tags: "", description: "" });
 		const create = button("Create event", () => void this.create(), { class: "primary" });
 		const hint = h("p", { class: "hint validity" });
 		const update = () => {
@@ -127,11 +126,11 @@ export class EventPanel {
 			hint.textContent = problem ?? "";
 			create.disabled = d.name.trim() === "" || startInput.value() === null || (!d.sameEnd && endInput.value() === null);
 		};
-		const startInput = new TimePointInput(view, d.start, day, (p) => {
+		const startInput = new TimePointInput(view, d.start, t, (p) => {
 			d.start = p;
 			update();
 		});
-		const endInput = new TimePointInput(view, d.end, day, (p) => {
+		const endInput = new TimePointInput(view, d.end, t, (p) => {
 			d.end = p;
 			update();
 		});
@@ -157,7 +156,7 @@ export class EventPanel {
 			h("h2", null, "New event"),
 			field("Name", name),
 			field("Start", startInput.element),
-			h("label", { class: "field-check" }, same, " Ends on the same day it starts"),
+			h("label", { class: "field-check" }, same, " Ends when it starts"),
 			endBox,
 			hint,
 			...this.detailFields(d, () => undefined),
@@ -188,12 +187,12 @@ export class EventPanel {
 	// -----------------------------------------------------------------------
 	// An existing event
 
-	private renderEvent(view: CalendarView, e: EntityData): void {
+	private renderEvent(view: Reckoning, e: EntityData): void {
 		const id = e.uuid;
 		const client = this.host.client;
 		const start = e["start"] as TimePoint;
 		const end = e["end"] as TimePoint;
-		const fallback = this.host.defaultDay();
+		const fallback = this.host.defaultInstant();
 		const problem = validityProblem(start, end);
 		const sameEnd = JSON.stringify(start) === JSON.stringify(end);
 		const startInput = new TimePointInput(view, start, fallback, (p) => {
@@ -225,7 +224,7 @@ export class EventPanel {
 			kind ? h("p", { class: "hint" }, `${kind} event. Deleting it sets its dates to unknown.`) : null,
 			field("Name", name),
 			field("Start", startInput.element),
-			h("label", { class: "field-check" }, same, " Ends on the same day it starts"),
+			h("label", { class: "field-check" }, same, " Ends when it starts"),
 			endBox,
 			problem ? h("p", { class: "hint validity" }, problem, " It is kept, with a warning.") : null,
 			...this.detailFields(details, (k) => void run(client, "event.setDetails", { event: id, [k]: k === "tags" ? splitTags(details.tags) : details[k] })),

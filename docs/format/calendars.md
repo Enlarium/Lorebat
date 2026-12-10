@@ -4,7 +4,7 @@ Dec 7, 2026 · @Xav
 
 ## Overview
 
-This document defines calendar arithmetic exactly. It covers how a calendar turns day numbers into dates and back, and how weekdays, time differences, recurrence periods, ages and calendar edits are computed. Two clients that follow it give the same date, weekday and time-difference result for every input.
+This document defines calendar arithmetic exactly. It covers how a calendar turns instants into dates and back, and how weekdays, time differences, recurrence periods, ages and calendar edits are computed. Two clients that follow it give the same date, weekday and time-difference result for every input.
 
 - **Scope.** The arithmetic behind every `calendar` entity, and every operation that reads one. The stored shape of calendars, the timeline's span and the bodies calendars follow is in the [data model](./data-model.md) and [`schemas/`](../../schemas/); the [Project Format specification](./specification.md#validity) says what makes a project fail to open, using the computability rules below.
 - **Status.** Normative, part of the Project Format. It binds the calendar kernel, the pure calendar leaf module and every other client. Where the [Timeline System design spec](../design/timeline-system.md) and this document differ on arithmetic, this document wins.
@@ -15,21 +15,27 @@ Throughout, `mod` is floored modulo: the result has the sign of the divisor, so 
 
 ## Timeline and calendars
 
-The timeline owns time; calendars only name it. Every stored moment is a day number on the timeline, and every comparison between moments compares day numbers. No calendar is primary: each one is a display, an input method and a calculator over the same days.
+The timeline owns time; calendars only name it. Every stored moment is an **instant**: a whole number of SI seconds from t = 0, the same on every world. Every comparison between moments compares instants. No calendar is primary, and none is built into the timeline: each calendar is a display, an input method and a calculator over the same instants, counting the days of its own world.
 
 |  | Timeline | Each calendar |
 | --- | --- | --- |
-| Span | `span`, `minDay` to `maxDay`: defines indeterminate past and future; every exact day falls in it | `range` limits only its own display and input |
-| Day | The unit of every span and comparison | Counts whole days |
-| Year and month lengths | Astronomical characteristics, in days, may be fractional | Approximates them with whole-day months and years |
-| Arithmetic | Adds and compares days | Evaluates week, month and year steps, and returns a day |
-| Weekdays | None | Its own `weekdays`, aligned by `epochDay` |
+| Span | `span`, `min` to `max`, in seconds: defines indeterminate past and future; every exact instant falls in it | `range` limits only its own display and input |
+| Unit | The SI second, for every span and comparison | Counts whole local days: its world's mean solar day |
+| Year and month lengths | Astronomical characteristics, in seconds | Approximates them with whole-day months and years |
+| Arithmetic | Adds and compares seconds | Evaluates day, week, month and year steps in its local days, and returns an instant |
+| Weekdays | None | Its own `weekdays`, aligned by its epoch |
 
-- **Timeline span.** `minDay` ≤ `maxDay`, both between −2³¹ + 1 and 2³¹ − 2. The two values outside are the kernel's past and future sentinels.
-- **Spans in days.** A span measured in a calendar (one month, three years, the second Monday) is evaluated to a day before it is stored, compared or combined with anything from another calendar. The kernel never converts one calendar's unit into another's: a lunar month and a solar month meet only as day counts.
-- **Named calendar.** Every time difference, recurrence, age and relative display that uses weeks, months or years is evaluated in one named calendar. Differences made only of day shifts need none.
-- **Display.** Any day can be formatted in any calendar by the pure leaf module. Which calendar a view shows is a UI choice and changes no stored value.
+- **Timeline span.** `min` ≤ `max`, both between −(2⁵³ − 2) and 2⁵³ − 2: about ±285 million years. The two values outside, ∓(2⁵³ − 1), are the past and future sentinels.
+- **Local days.** A calendar's **clock** turns instants into its own days: its `epoch`, the instant its local day 0 starts, and its day length `dayNs`, its world's mean solar day in whole nanoseconds (see The day). Local day n is the instants t with ⌊(t − epoch) × 10⁹ / dayNs⌋ = n, computed exactly in integers; it starts at the first whole second on or after epoch + n × dayNs / 10⁹. The time of day is the fraction of the local day passed; a **local hour** is a 24th of the local day, so `06:00` is a quarter of the way through it on every world. Local days are bounded to −2³¹ + 1 … 2³¹ − 2, the kernel's day sentinels lying outside; instants beyond them clamp to the first or last.
+- **The arithmetic in days.** Everything below, from year structure to recurrences, is calendar arithmetic in local days. `epochDay` in the formulas is the calendar's local day 0, so the formulas hold as written with `epochDay` = 0; the stored field is `epoch`, an instant.
+- **Spans in days.** A span measured in a calendar (one month, three years, the second Monday) is evaluated to an instant before it is stored, compared or combined with anything from another calendar. The kernel never converts one calendar's unit into another's: a lunar month and a solar month, or a day of one world and a day of another, meet only as seconds.
+- **Named calendar.** Every time difference, recurrence, age and relative display that uses days, weeks, months or years is evaluated in one named calendar. Differences made only of seconds, minutes and hours need none.
+- **Display.** Any instant can be formatted in any calendar by the pure leaf module, or on the **counter**: time since t = 0 in SI units (see The counter). Which one a view shows is a view setting, `display` in `view.json`, and changes no stored value.
 - **Proleptic.** Every calendar computes every day of the timeline span, inside its own range or not, so a time difference can be evaluated anywhere on the timeline.
+
+### The counter
+
+Without a display calendar, an instant is shown as time since t = 0: `t = 1,234 d 04:05:06` below 100,000 days, where a day here is the standard 86 400 s; `t = 12,345.67 yr` in Julian years (365.25 days) below a million years; then `Myr` and `Gyr`. Negative instants take a minus sign, and the sentinels read Past and Future. Typed values take the same form or a number and a unit (`s`, `min`, `h`, `d`, `yr`, `kyr`, `Myr`, `Gyr`); a bare number is seconds. The counter belongs to no world: it is the same for every calendar, and never names a date.
 
 ## Astronomical characteristics
 
@@ -42,22 +48,23 @@ Calendars read the lengths they approximate from the project's [bodies](../desig
 
 A calendar names at least one of them, and may name both.
 
-**Cycles.** From these bodies a calendar follows up to two cycles, each a length in days, greater than 1, and an epoch, the timeline day and fraction of one reference instant. The cycle's instants are epoch + j × length for every integer j.
+**The day.** A calendar's day is the mean solar day of the world it is kept on: `body`, or for a lunar calendar without one, the satellite's parent. It is rounded to whole nanoseconds, `dayNs`, and MUST be at least one second. A world without a solar day (tidally locked, or whose spin is not given) keeps no calendar: a calendar on it can't be computed. Two calendars on different worlds count different days; on the same world, the same ones.
 
-- **The day.** A day lasts the home world's mean solar day: the timeline's `home`, or 24 hours when it names none or the solar day can't be computed. Periods in seconds become days through it. A home world whose spin or orbit is given in local days (`localDay`) can't set the day it is measured in; it gets the warning `homeDay` and 24-hour days, unless the two agree.
-- **The year.** Its length is the body's sidereal orbital period. Its epoch is the first instant on or after the orbit's `epochDay` at which the body's mean longitude, Ω + ω + M, is 0: with the reference direction at the equinox, the mean March equinox.
-- **The month.** Its length is the satellite's synodic period. Its epoch is the first instant on or after the satellite's orbit's `epochDay` of mean conjunction: the satellite's mean longitude is 180° from its parent's (the satellite stands between its parent and the star), the mean new moon.
+**Cycles.** From these bodies a calendar follows up to two cycles, each a length in its local days, greater than 1, and an epoch, the local day and fraction of one reference instant. The cycle's instants are epoch + j × length for every integer j. Periods in seconds become local days by dividing by the calendar's day.
+
+- **The year.** Its length is the body's sidereal orbital period. Its epoch is the first instant on or after the orbit's `epoch` at which the body's mean longitude, Ω + ω + M, is 0: with the reference direction at the equinox, the mean March equinox.
+- **The month.** Its length is the satellite's synodic period. Its epoch is the first instant on or after the satellite's orbit's `epoch` of mean conjunction: the satellite's mean longitude is 180° from its parent's (the satellite stands between its parent and the star), the mean new moon.
 - Mean longitudes are measured in each orbit's own plane, and grow linearly with time, so no orbit needs solving and the result depends only on the given values.
 
-- **Exact decimals.** Lengths, epochs and phases are rounded to exact decimals with 9 fractional digits, and the kernel only sees those. The format stores only integers, so each is held in billionths of a day: a length as `lengthNano` (365.2422 days is `365242200000`), an epoch as a whole `epochDay` plus `epochNano`, 0 ≤ `epochNano` < 10⁹, and a calendar's phase as `phaseNano`. Splitting the epoch keeps every number below 2⁵³. Rounding is done in IEEE double arithmetic, so every client derives the same cycles from the same bodies.
+- **Exact decimals.** Lengths, epochs and phases are rounded to exact decimals with 9 fractional digits, and the kernel only sees those. The format stores only integers, so each is held in billionths of a local day: a length as `lengthNano` (365.2422 days is `365242200000`), an epoch as a whole local day `epochDay` plus `epochNano`, 0 ≤ `epochNano` < 10⁹, and a calendar's phase as `phaseNano`. Splitting the epoch keeps every number below 2⁵³. Rounding is done in IEEE double arithmetic, so every client derives the same cycles from the same bodies.
 - **Exact arithmetic.** The kernel works on these values scaled by 10⁹ and computes every floor and ceiling in exact 64-bit or wider integers, never in floating point, so all clients agree.
 - A world may have several moons, each giving its own month; each calendar names the bodies it follows.
-- Changing a body, or the home world, so that a calendar's cycles change is a calendar edit for every calendar that follows them in mean intercalation (see Editing a calendar).
+- Changing a body so that a calendar's day changes is a calendar edit for that calendar, whatever its intercalation; so that a calendar's cycles change, for every calendar that follows them in mean intercalation (see Editing a calendar).
 - **Tropical year.** A calendar year is usually the tropical year, which axial precession makes slightly shorter than the sidereal period. Precession isn't modelled yet, so the year is the sidereal period: give the orbit the tropical year as its period to follow it.
 
 ## Definition and validity
 
-A calendar is a view onto the timeline's day count. Its fields are those of the `calendar` entity:
+A calendar is a view onto the timeline's instants, in the days of its world. Its fields are those of the `calendar` entity:
 
 | Field | Meaning |
 | --- | --- |
@@ -67,9 +74,9 @@ A calendar is a view onto the timeline's day count. Its fields are those of the 
 | `body`, `satellite` | The bodies whose year and month it follows (see Astronomical characteristics) |
 | `align` | Mean intercalation only: `cycles` (default) takes phases from the cycle epochs; `manual` uses `phaseNano` (see Year structure) |
 | `phaseNano` | With `align: manual` only: the phase φ in billionths of a day, 0 ≤ φ < 1, default 0, where mean intercalation starts within a cycle |
-| `epochDay` | The timeline day on which year `epochYear` starts |
-| `epochYear` | The year that starts on `epochDay`, astronomically numbered |
-| `epochWeekday` | The weekday index of `epochDay` |
+| `epoch` | The instant, in seconds, at which local day 0 starts, the first day of year `epochYear` |
+| `epochYear` | The year that starts on local day 0, astronomically numbered |
+| `epochWeekday` | The weekday index of local day 0 |
 | `yearNumbering` | How years are shown and typed (see Year numbering) |
 | `range` | `minYear` to `maxYear`, inclusive: the years the calendar displays and accepts |
 | `months` | Each month's `id`, a permanent UUID; its display `name`; base `length` in days; `intercalary` and `leap` flags (default false); and for an intercalary month, `attach`: `previous` (default) or `next`. Everything that refers to a month uses its `id` |
@@ -160,7 +167,7 @@ Lunation k, counted from `epochYear`'s first month, starts on `epochDay + ⌊k �
 
 - The governing cycle is the month for lunar and lunisolar calendars and the year for solar calendars. `epochDay` MUST contain one of its instants, t₀, and φ = t₀ − `epochDay`. Months then start on the day of each mean new moon, or years on the day of each mean solar instant.
 - A lunisolar calendar also needs a solar instant tₛ that makes year `epochYear` start at lunation 0: within (t₀ − M, t₀\] for `onOrAfter`, \[t₀ − M / 2, t₀ + M / 2) for `nearest`, or \[t₀, t₀ + M) for `onOrBefore`. Then δ = tₛ − t₀, and year y's mean solar start is tₛ + (y − e) × Y.
-- The editor snaps `epochDay` forward to the first day that qualifies. A change to the bodies or home world that moves a cycle re-snaps it in every aligned calendar that follows the cycle.
+- The editor snaps `epoch` forward to the start of the first local day that qualifies. A change to the bodies that moves a cycle or the day re-snaps it in every aligned calendar that follows the cycle.
 
 With `align: manual`, φ is `phaseNano` / 10⁹ and δ = 0, so the mean solar start of `epochYear` is `epochDay` + φ.
 
@@ -176,18 +183,18 @@ A date is (y, m, d): an astronomical year, a month index into `months` (counting
 
 **Year starts.** `yearStart(y)` comes from the calendar's structure (see Year structure). The calendar's range covers the days `yearStart(minYear)` to `yearStart(maxYear + 1) − 1`.
 
-**Day to date.** For any day n of the timeline span:
+**Instant to date.** An instant t shows the date of its local day n (see Local days); a display may add the local time of day as `hh:mm`, a local hour being a 24th of the day. For any day n of the timeline span:
 
 - y is the largest year with `yearStart(y) ≤ n`, found by binary search over the year-start table.
 - Let o = n − `yearStart(y)`. Walk the months in order, subtracting `length(m, y)` while o ≥ `length(m, y)`. Months of length 0 are passed over.
 - The date is (y, m, o + 1).
 
-**Date to day.** A date is valid when `minYear` ≤ y ≤ `maxYear`, m is a month index, and 1 ≤ d ≤ `length(m, y)`. Its day is `yearStart(y)` plus the lengths of the months before m in y, plus d − 1. An invalid date has no day. Input MUST reject it, or offer the nearest valid date; it MUST NOT be stored.
+**Date to day.** A date is valid when `minYear` ≤ y ≤ `maxYear`, m is a month index, and 1 ≤ d ≤ `length(m, y)`. Its day is `yearStart(y)` plus the lengths of the months before m in y, plus d − 1. An invalid date has no day. Input MUST reject it, or offer the nearest valid date; it MUST NOT be stored. A date entered without a time is the instant its local day starts; with a local time `hh:mm`, the first whole second at or after that share of the day.
 
 **Outside the range or the span.**
 
 - A day of the timeline span outside the calendar's range displays as before or after that calendar, such as “after Reckoning”, never as Past or Future, which mean indeterminate.
-- A valid date whose day falls outside the timeline span cannot be an exact day (`event.invalid`). Input offers indeterminate past or future instead.
+- A valid date whose instant falls outside the timeline span cannot be an exact instant (`event.invalid`). Input offers indeterminate past or future instead.
 - The sentinels display as Past and Future in every calendar.
 
 **Compiled form.** The kernel compiles a calendar to typed arrays: year starts and `monthsBefore` for every year with a day in the timeline span or the calendar's range, plus the year after, and month lengths per year. They are rebuilt when the calendar, the timeline span or a cycle it follows changes. Year starts beyond those years are only needed when editing calendars, and are computed on demand.
@@ -200,19 +207,20 @@ The weekday of day *n* in a calendar is its index into `weekdays`:
 \mathrm{weekday}(n) = (n - \mathrm{epochDay} + \mathrm{epochWeekday}) \bmod W
 ```
 
-- `epochWeekday` is the weekday of `epochDay`, the first day of `epochYear`, not of day 0.
+- `epochWeekday` is the weekday of local day 0, the day that starts at `epoch`, the first day of `epochYear`.
 - **Continuous.** Weeks run without a break through month ends, year ends and intercalary days.
 - **Week start.** A week starts on `weekdays[0]`. This fixes the weeks of `toStart(week)`, `toEnd(week)` and `nth(n, week, within, fit)`.
 - **Per calendar.** Each calendar has its own weekdays. Week units and weekday operations use the weekdays of the calendar they are evaluated in.
 
 ## Time differences
 
-A time difference applies its operations in order to a starting day, in its calendar, and returns a timeline day. The calendar is stored on what owns the difference: a binding's `calendar` for its `min` and `max`, and a recurrence's `calendar` for its `period`, `selector` and `duration`. Either is `null` when no difference it owns needs one. Each operation takes a day n and returns a day, plus a missed flag that only `nth` can set, and every operation is order-preserving. A difference made only of `shift(n, day)` needs no calendar; any other names one.
+A time difference applies its operations in order to a starting instant, in its calendar, and returns an instant. The calendar is stored on what owns the difference: a binding's `calendar` for its `min` and `max`, and a recurrence's `calendar` for its `period`, `selector` and `duration`. Either is `null` when no difference it owns needs one. Shifts by `second`, `minute` and `hour` add SI seconds to the instant. Every other operation works in the calendar's local days: the instant's local day n is taken, the operation gives a day, and the result is that day at the same time of day, the first whole second at or after the same share of it. Each takes a day n and returns a day, plus a missed flag that only `nth` can set, and every operation is order-preserving. A difference made only of second, minute and hour shifts needs no calendar; `shift(n, day)` without a calendar adds n × 86 400 s; any other operation names one.
 
 **Notation.** *Y(n)* is the year of *n*. The **month anchor** *A(n)* is *n* itself when *n* is in a regular month. For a day in an intercalary month attached `previous`, it is the last day of the nearest earlier regular month, which may be in the previous year. For one attached `next`, it is the first day of the nearest later regular month, which may be in the next year. Month operations work on *A(n)*, so intercalary days count as the end of the month before them or the start of the month after them. The validity rule on runs of intercalary months keeps *A(n)* order-preserving.
 
 | Operation | Result |
 | --- | --- |
+| `shift(n, second)`, `shift(n, minute)`, `shift(n, hour)` | The instant plus `n` × 1, 60 or 3600 s |
 | `shift(n, day)` | *n* + `n` |
 | `shift(n, week)` | *n* + `n` × *W* |
 | `shift(n, month)` | Take A(n) as (year, month m, day d), at position p in the month sequence. Move to position p + `n`, carrying into other years by `monthsBefore`. Keep d, or the target month's last day if it is shorter. |
@@ -246,9 +254,9 @@ Week `n` > 0 starts (`n` − 1) × W days after the first week's start; week `n`
 - If any intermediate or final day leaves the timeline span, it becomes the sentinel on that side and stays one.
 - A year or month shift whose target year has no day in the timeline span gives the sentinel directly.
 
-**Usable.** A difference is **unusable** if it uses weeks, months or years without naming a calendar, if its calendar doesn't exist, if a `weekday` index is not below *W*, an `at` month id names no month of the calendar, or `n` is 0 in `nth` or `weekday`. An unusable difference raises `binding.invalidated` or `recurrence.invalid` wherever it is used.
+**Usable.** A difference is **unusable** if it uses weeks, months, years or any operation but a shift without naming a calendar, if its calendar doesn't exist, if a `weekday` index is not below *W*, an `at` month id names no month of the calendar, or `n` is 0 in `nth` or `weekday`. An unusable difference raises `binding.invalidated` or `recurrence.invalid` wherever it is used.
 
-**Order preservation.** For every operation, a later starting day never gives an earlier result. The month anchor, the clamping of `nth` and every fallback above were chosen to keep this true, and the golden-vector suite checks it by sweeping every day of several years. A new operation MUST satisfy it before it is added.
+**Order preservation.** For every operation, a later starting instant never gives an earlier result. The month anchor, the clamping of `nth` and every fallback above were chosen to keep this true, and the golden-vector suite checks it by sweeping every day of several years. A new operation MUST satisfy it before it is added.
 
 ## Recurrence periods
 
@@ -278,9 +286,9 @@ A missing instance still uses up its index, so later indexes, and the overrides 
 
 **Re-snap.** An edit that leaves `start` off a period start, or instance 0 missing, re-snaps in the same command. This covers edits to the recurrence's `start`, `period` or `selector`, edits to its calendar, and changes to the bodies that calendar follows. For a calendar edit, d is the old instance 0's day, mapped as the edit maps days.
 
-**Renumbering.** After any change that can move instances (to `start`, `period` or `selector`, to the recurrence's calendar or the bodies it follows, or a re-snap), each override moves to the index whose instance starts on its `expectedDay`. Instance days never decrease with k, so the index is found by binary search. Moving `start` earlier raises indexes and moving it later lowers them, so no index is ever negative: moving the recurrence above to start 2026 Jan 1 moves Apr 1's override from index 0 to 3. An override with no matching instance is **detached**: it moves out of `overrides` into the recurrence's `detached` list, keeping its status, `expectedDay` and content, and holds no index. Renumbering also reattaches a detached override whose `expectedDay` is again the start of an instance that has no override, so an edit that is later reversed by hand restores it. The renumbering is part of the same command and undo step.
+**Renumbering.** After any change that can move instances (to `start`, `period` or `selector`, to the recurrence's calendar or the bodies it follows, or a re-snap), each override moves to the index whose instance starts at its `expected` instant. Instance starts never decrease with k, so the index is found by binary search. Moving `start` earlier raises indexes and moving it later lowers them, so no index is ever negative: moving the recurrence above to start 2026 Jan 1 moves Apr 1's override from index 0 to 3. An override with no matching instance is **detached**: it moves out of `overrides` into the recurrence's `detached` list, keeping its status, `expected` and content, and holds no index. Renumbering also reattaches a detached override whose `expected` is again the start of an instance that has no override, so an edit that is later reversed by hand restores it. The renumbering is part of the same command and undo step.
 
-**Detached overrides.** They are never applied to an instance, and they raise the dismissable [`recurrence.overrideDetached`](./checks.md#recurrenceoverridedetached) while any remain. The user reattaches one to a chosen instance, which sets its `expectedDay` to that instance's start, or deletes it. A detached `materialized` override keeps its event, which stays on the timeline as an ordinary event; its `recurrence` link loses its `index` until the override is reattached. Deleting a detached `materialized` override keeps the event and removes its `recurrence` link.
+**Detached overrides.** They are never applied to an instance, and they raise the dismissable [`recurrence.overrideDetached`](./checks.md#recurrenceoverridedetached) while any remain. The user reattaches one to a chosen instance, which sets its `expected` to that instance's start, or deletes it. A detached `materialized` override keeps its event, which stays on the timeline as an ordinary event; its `recurrence` link loses its `index` until the override is reattached. Deleting a detached `materialized` override keeps the event and removes its `recurrence` link.
 
 **End conditions.**
 
@@ -296,7 +304,7 @@ A missing instance still uses up its index, so later indexes, and the overrides 
 - `edited` uses the template with `patch` laid over it, field by field. A `start` or `end` in the patch replaces the computed one.
 - `materialized` replaces the instance with its event file.
 
-An override in `overrides` is orphaned (`recurrence.overrideOrphaned`) when instance *k* doesn't exist under the current rule or its start is not `expectedDay`. Renumbering never leaves one so, so this happens only in files changed outside the editor.
+An override in `overrides` is orphaned (`recurrence.overrideOrphaned`) when instance *k* doesn't exist under the current rule or its start is not `expected`. Renumbering never leaves one so, so this happens only in files changed outside the editor.
 
 ## Age and relative display
 
@@ -329,27 +337,27 @@ The abbreviations and words are UI strings, which a client MAY localise. The num
 
 ## Editing a calendar
 
-A calendar edit is one `calendar.edit` command and one undo step. The user chooses keep moments or keep labels as part of the edit. Changing a calendar's `epochDay`, `epochYear`, `kind`, `intercalation`, `align`, `phaseNano`, `body` or `satellite` is an edit too, and so is a change to the bodies or the home world that changes the length or epoch of a cycle, once for each calendar that follows it in mean intercalation. Such a change is still one command (`body.create`, `body.edit`, `body.setParent`, `body.delete` or `timeline.setHome`), which takes the same mode: keep labels keeps the dates of the first such calendar in the timeline's `calendars` order, and the other calendars are mapped as below. Without a mode the engine refuses it with `needsMode`, so the client can ask. A body a calendar follows can't be deleted, and a change that leaves a calendar without its year or month is refused.
+A calendar edit is one `calendar.edit` command and one undo step. The user chooses keep moments or keep labels as part of the edit. Changing a calendar's `epoch`, `epochYear`, `kind`, `intercalation`, `align`, `phaseNano`, `body` or `satellite` is an edit too, and so is a change to the bodies that changes a calendar's day, for that calendar, or the length or epoch of a cycle, once for each calendar that follows it in mean intercalation. Such a change is still one command (`body.create`, `body.edit`, `body.setParent` or `body.delete`), which takes the same mode: keep labels keeps the dates of the first such calendar in the timeline's `calendars` order, and the other calendars are mapped as below. Without a mode the engine refuses it with `needsMode`, so the client can ask. A body a calendar follows or is kept on can't be deleted, and a change that leaves a calendar without its year, month or day is refused.
 
-**Keep moments.** No stored day number changes, so some days show new dates. Bindings and recurrences re-evaluate under the new calendar. That can raise `binding.rangeViolated`, `binding.invalidated` or `recurrence.overrideOrphaned`.
+**Keep moments.** No stored instant changes, so some show new dates. Bindings and recurrences re-evaluate under the new calendar. That can raise `binding.rangeViolated`, `binding.invalidated` or `recurrence.overrideOrphaned`.
 
-**Keep labels.** Every stored exact day is mapped so that it shows the same date in the edited calendar as before:
+**Keep labels.** Every stored exact instant is mapped so that it shows the same date in the edited calendar as before, at the same local time of day:
 
-1. Convert the day to a date (*y*, *m*, *d*) under the old calendar, using extended year starts if it lies outside the old range.
-2. Convert the date back under the new calendar. Months are matched by id, so renaming, inserting or reordering months keeps every date in its month. A day past the month's new length falls back to its last day. A month whose id no longer exists, or a month with no days, falls back to the last real day before it in that year; for a deleted month, that is the end of the nearest earlier month of the old order that still exists.
+1. Convert the instant's local day under the old calendar to a date (*y*, *m*, *d*) under the old calendar, using extended year starts if it lies outside the old range.
+2. Convert the date back under the new calendar, and take the same share of the new local day. Months are matched by id, so renaming, inserting or reordering months keeps every date in its month. A day past the month's new length falls back to its last day. A month whose id no longer exists, or a month with no days, falls back to the last real day before it in that year; for a deleted month, that is the end of the nearest earlier month of the old order that still exists.
 
 The mapping is order-preserving, so it never makes a valid event invalid. It applies to:
 
 - exact time points and exact endpoints of bounded points, in events and in recurrence `end` points and `edited` patches;
-- recurrence `start` and override `expectedDay`, so overrides stay attached;
+- recurrence `start` and override `expected`, so overrides stay attached;
 - the cursors in `view.json`;
-- the `epochDay` of every other calendar, so the other calendars stay aligned with the moments they label. An other calendar with `mean` intercalation and `align: cycles` is not mapped: its `epochDay` is re-snapped forward from the mapped day, since it must stay on a cycle instant.
+- the `epoch` of every other calendar, so the other calendars stay aligned with the moments they label. An other calendar with `mean` intercalation and `align: cycles` is not mapped: its `epoch` is re-snapped forward from the mapped instant, since it must stay on a cycle instant.
 
-Era boundaries need no mapping: they point at events, whose days are mapped.
+Era boundaries need no mapping: they point at events, whose instants are mapped.
 
-**Range shrink.** If, after the edit, exact days fall outside the timeline span, the engine returns `needsConfirmation` with kind `shrinkRange`, listing the entities affected. A change to the timeline span itself is handled the same way. On confirmation:
+**Range shrink.** If, after the edit, exact instants fall outside the timeline span, the engine returns `needsConfirmation` with kind `shrinkRange`, listing the entities affected. A change to the timeline span itself is handled the same way. On confirmation:
 
-- each exact day before the span becomes indeterminate past, and each one after it indeterminate future, including the endpoints of bounded points;
+- each exact instant before the span becomes indeterminate past, and each one after it indeterminate future, including the endpoints of bounded points;
 - a bounded point whose two endpoints become the same indeterminate value becomes that indeterminate point;
 - the cursors are clamped into the span;
 - a recurrence whose `start` falls outside cannot be converted, since its start must be exact, and raises `recurrence.invalid` until the user fixes it.
@@ -358,9 +366,9 @@ A calendar's range limits only its own display and input, so shrinking it never 
 
 ## Worked examples
 
-These values were computed by a reference implementation of this document, and its Gregorian conversion and weekdays were checked against an independent date library over 20,000 random days. They seed the calendar kernel's golden-vector suite. Months, bodies and calendars are written by name throughout; their ids are arbitrary UUIDs. All test calendars share one timeline, whose span is days −719162 to 2932896 (the Gregorian reference calendar's years 1 to 9999), and its bodies: the Sun; Earth, the home world, with a solar day of 24 hours and an orbital period of 365.2422 days, its mean longitude 0 at day 11036.3160 (the mean March equinox of 2000 Mar 20); and the Moon, whose synodic period is 29.530589 days, a mean new moon at day 10962.7597 (2000 Jan 6). The year follows Earth, the month the Moon. The orbits' exact given values are in `packages/engine/test/golden/calendar/timeline.json`.
+These values were computed by a reference implementation of this document, and its Gregorian conversion and weekdays were checked against an independent date library over 20,000 random days. They seed the calendar kernel's golden-vector suite. Months, bodies and calendars are written by name throughout; their ids are arbitrary UUIDs. All test calendars share one timeline, whose span is −62135596800 to 253402300799 s (the Gregorian reference calendar's years 1 to 9999), and its bodies: the Sun; Earth, with a solar day of exactly 24 hours, so every test calendar counts days of 86 400 s, all with `epoch` 0 unless stated; Earth also has an orbital period of 365.2422 days, its mean longitude 0 at day 11036.3160 (the mean March equinox of 2000 Mar 20); and the Moon, whose synodic period is 29.530589 days, a mean new moon at day 10962.7597 (2000 Jan 6). The year follows Earth, the month the Moon. The orbits' exact given values are in `packages/engine/test/golden/calendar/timeline.json`. Days in the vectors below count standard days of 86 400 s from t = 0: day n starts at t = n × 86 400, which for a calendar with `epoch` 0 is its local day n. A snapped `epoch` is given as the day it starts.
 
-**Gregorian reference calendar.** `epochYear` 1970, `epochDay` 0 and `epochWeekday` 3 (Thursday, with weeks starting Monday), range 1 to 9999, and the leap rules under Year structure. Solar kind, rules intercalation, era numbering with BC and AD. Its day numbers are Unix days.
+**Gregorian reference calendar.** `epochYear` 1970, `epoch` 0 and `epochWeekday` 3 (Thursday, with weeks starting Monday), range 1 to 9999, and the leap rules under Year structure. Solar kind, rules intercalation, era numbering with BC and AD. Its local days are Unix days.
 
 | Input | Result | Days |
 | --- | --- | --- |
@@ -406,7 +414,7 @@ These values were computed by a reference implementation of this document, and i
 | 2019 May 1 | Reiwa 1 May 1 | 18017 |
 | Input Heisei 31 May 1 | Invalid; offered as Reiwa 1 May 1 | 18017 |
 
-**Reckoning test calendar.** Exercises intercalary months and a 6-day week. `epochYear` 0, `epochDay` 0, `epochWeekday` 0, range −500 to 500. Months in order:
+**Reckoning test calendar.** Exercises intercalary months and a 6-day week. `epochYear` 0, `epoch` 0, `epochWeekday` 0, range −500 to 500. Months in order:
 
 - Yule (intercalary, 2 days, `attach: next`)
 - Frostmonth, Thawmonth, Seedmonth, Bloommonth, Greenmonth, Sunmonth (30 days each)
@@ -433,7 +441,7 @@ Weekdays: Moonday, Tirsday, Wedday, Thorday, Freyday, Sunday. Leap rules on Mids
 | `nth(1, week, month, partial)` from 4 Frostmonth 9 | 3 Midwinter 2 (the week runs through intercalary days) | 1470 → 1458 |
 | Day 500000 | after Reckoning (1368 Darkmonth 20 lies outside the range) | 500000 |
 
-**Crescent test calendar.** Lunar kind, mean intercalation, following Moon, `align: manual`, `phaseNano` 0. `epochYear` 1, `epochDay` 0, `epochWeekday` 3 with the Gregorian weekdays, astronomical numbering, range 1 to 1000. Twelve months: Wolf, Snow, Worm, Pink, Flower, Strawberry, Buck, Sturgeon, Corn, Hunter, Beaver, Cold.
+**Crescent test calendar.** Lunar kind, mean intercalation, following Moon, `align: manual`, `phaseNano` 0. `epochYear` 1, `epoch` 0, `epochWeekday` 3 with the Gregorian weekdays, astronomical numbering, range 1 to 1000. Twelve months: Wolf, Snow, Worm, Pink, Flower, Strawberry, Buck, Sturgeon, Corn, Hunter, Beaver, Cold.
 
 | Input | Result | Days |
 | --- | --- | --- |
@@ -443,9 +451,9 @@ Weekdays: Moonday, Tirsday, Wedday, Thorday, Freyday, Sunday. Leap rules on Mids
 | Years 1 to 30 | 355 days in years 3, 6, 9, 11, 14, 17, 20, 22, 25, 28 and 30; year 31 starts on day 10631 | 10631 |
 | `shift(1, month)` from 1 Snow 30 | 1 Worm 29 | 58 → 87 |
 | Age, born day 0, on day 10000 (29 Worm 20) | 28 |  |
-| Same calendar with `align: cycles`, asked to start on day 0 | epochDay snaps to 1970 Jan 7, the day of the first mean new moon (6.911181), so φ = 0.911181; year 2 starts 1970 Dec 28, and lunation 693 starts 2026 Jan 18 | 6; 361; 20471 |
+| Same calendar with `align: cycles`, asked to start on day 0 | `epoch` snaps to the start of 1970 Jan 7, the day of the first mean new moon (6.911181), so φ = 0.911181; year 2 starts 1970 Dec 28, and lunation 693 starts 2026 Jan 18 | 6; 361; 20471 |
 
-**Tide test calendar.** Lunisolar kind, mean intercalation, following Sun and Moon, `yearStart: onOrAfter`, `align: manual`, `phaseNano` 0. `epochYear` 1, `epochDay` 0, `epochWeekday` 3 with the Gregorian weekdays, range 1 to 1000. Months in order: Aster, Briar, Cinder, Dew, Elm, Fern, Fern II (leap), Gale, Hazel, Iris, Juniper, Kestrel, Larch.
+**Tide test calendar.** Lunisolar kind, mean intercalation, following Sun and Moon, `yearStart: onOrAfter`, `align: manual`, `phaseNano` 0. `epochYear` 1, `epoch` 0, `epochWeekday` 3 with the Gregorian weekdays, range 1 to 1000. Months in order: Aster, Briar, Cinder, Dew, Elm, Fern, Fern II (leap), Gale, Hazel, Iris, Juniper, Kestrel, Larch.
 
 | Input | Result | Days |
 | --- | --- | --- |
@@ -458,9 +466,9 @@ Weekdays: Moonday, Tirsday, Wedday, Thorday, Freyday, Sunday. Leap rules on Mids
 | `nth(13, month, year)` from 2 Aster 1 | 2 Larch 1, missed (year 2 has 12 months) | 383 → 708 |
 | Same calendar with `yearStart: nearest` | 13 months in years 2, 5, 7, 10, 13, 15 and 18; year 2 starts 11 days before its mean solar start | 354 |
 | Same calendar with `yearStart: onOrBefore` | 13 months in years 3, 6, 9, 11, 14 and 17 of years 1 to 19; year 3 starts on day 708 | 708 |
-| Same calendar with `align: cycles`, asked to start on day 0 | epochDay snaps to 1970 Apr 6, the first new-moon day with a mean equinox in the month before it (1970 Mar 21), so φ = 0.502948 and δ = −16.452948; 13 months in years 2, 5, 7, 10, 13, 16 and 18; year 2 starts 1971 Mar 26 | 95; 449 |
+| Same calendar with `align: cycles`, asked to start on day 0 | `epoch` snaps to the start of 1970 Apr 6, the first new-moon day with a mean equinox in the month before it (1970 Mar 21), so φ = 0.502948 and δ = −16.452948; 13 months in years 2, 5, 7, 10, 13, 16 and 18; year 2 starts 1971 Mar 26 | 95; 449 |
 
-**Even test calendar.** Solar kind, mean intercalation, following Sun, `align: manual`, `phaseNano` 0. `epochYear` 1, `epochDay` 0, `epochWeekday` 3 with the Gregorian weekdays, astronomical numbering, range 1 to 1000. Months One to Twelve of 30 days each, then Epagomenal (intercalary, base 5 days), which is the `leapMonth`.
+**Even test calendar.** Solar kind, mean intercalation, following Sun, `align: manual`, `phaseNano` 0. `epochYear` 1, `epoch` 0, `epochWeekday` 3 with the Gregorian weekdays, astronomical numbering, range 1 to 1000. Months One to Twelve of 30 days each, then Epagomenal (intercalary, base 5 days), which is the `leapMonth`.
 
 | Input | Result | Days |
 | --- | --- | --- |
@@ -468,7 +476,7 @@ Weekdays: Moonday, Tirsday, Wedday, Thorday, Freyday, Sunday. Leap rules on Mids
 | 4 Epagomenal 5 | Last day of year 4 | 1459 |
 | 5 Epagomenal 6 | Leap day, last day of year 5 | 1825 |
 | Years 1 to 400 | 96 leap years; year 401 starts on day 146096 | 146096 |
-| Same calendar with `align: cycles`, asked to start on day 0 | epochDay snaps to 1970 Mar 21, the first mean equinox day (79.05), so φ = 0.05; year 4 has 366 days, and year 57 starts 2026 Mar 20 | 79; 20532 |
+| Same calendar with `align: cycles`, asked to start on day 0 | `epoch` snaps to the start of 1970 Mar 21, the first mean equinox day (79.05), so φ = 0.05; year 4 has 366 days, and year 57 starts 2026 Mar 20 | 79; 20532 |
 
 **Order sweep.** For each calendar, every operation in the tables above, and its variants with other counts and units, is applied to every day of a 20-year window. Each result MUST be no earlier than the previous day's result.
 

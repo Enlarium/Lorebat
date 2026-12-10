@@ -6,6 +6,7 @@
 		".": "./src/index.ts",
 		"./links": "./src/links/index.ts",
 		"./calendar": "./src/kernels/calendar/index.ts",
+		"./time": "./src/kernels/time/index.ts",
 		"./orbits": "./src/kernels/orbits/index.ts",
 		"./worker": "./src/worker.ts"
 	},

@@ -7,15 +7,18 @@
 // oriented by their pole and turned by their rotation. Rendering happens on demand: on a new set
 // of positions, a camera move or a resize. Loaded only when the 3D view is first chosen.
 //
-// The mapping is radial from the focus, so only shapes centred on it keep their form: orbit lines
-// are drawn for the focus's own satellites only, and each habitable zone is a ring built in the
-// scene around the body whose light makes it, rather than a ring in metres mapped point by point.
+// The mapping is radial from the focus, so only shapes centred on it keep their form. Every orbit,
+// belt and ring within MAX_RELATION of the focus (relation.ts) is drawn, mapped point by point and
+// fainter the less related it is: exact around the focus, lopsided farther off. The habitable zone
+// is drawn only for the focus itself.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import type { AstronomyInfo, AstronomyPosition, AstronomyPositions, BodyInfo, Uuid } from "@lorebat/protocol";
-import { radial, type OrreryScale, type ScaleKind } from "./scale.js";
+import { valueOf } from "@lorebat/engine/orbits";
+import type { OrreryScale, ScaleKind } from "./scale.js";
 import { fitSpace, sizeAt, toScene, type V3 } from "./space-scale.js";
+import { fade, relations } from "./relation.js";
 
 export type SizeKind = "enlarged" | "true";
 
@@ -31,13 +34,17 @@ export interface SpaceContext {
 }
 
 /** Pixels of radius on screen, by kind, as the orrery's dots. */
-const DOT: Record<string, number> = { system: 0, star: 8, planet: 5, moon: 3.5, minor: 2.5 };
-const BODY_COLOR: Record<string, number> = { planet: 0x8fa8c8, moon: 0xb8b0a8, minor: 0x9a8f80 };
+const DOT: Record<string, number> = { star: 8, remnant: 4, giant: 5.5, terrestrial: 4.5, minor: 2.5 };
+const BODY_COLOR: Record<string, number> = { giant: 0xc8a878, terrestrial: 0x8fa8c8, minor: 0x9a8f80, blackHole: 0x050505 };
+const BELT = 0x9a8f80;
 const ORBIT = 0x5d6b88;
 const ORBIT_SELECTED = 0xe0a030;
 const ORBIT_WARN = 0xc0604a;
 const HZ = 0x3fa060;
 const PICK_PX = 12;
+/** A warned orbit's dashes and gaps, px on screen at any distance (as the orrery's 4 3). */
+const DASH_PX = 4;
+const GAP_PX = 3;
 
 interface Shown {
 	info: BodyInfo;
@@ -74,7 +81,8 @@ export class SpaceView {
 		meridian: new THREE.LineBasicMaterial({ color: 0xe0e6f0 }),
 		pole: new THREE.LineBasicMaterial({ color: 0xc8d0e0 }),
 	};
-	private hz: THREE.Mesh[] = [];
+	/** Habitable zone, belts and rings. */
+	private bands: THREE.Mesh[] = [];
 	private ctx: SpaceContext | null = null;
 	private scale: OrreryScale | null = null;
 	/** What the camera was last fitted to: a new focus or scale refits it. */
@@ -131,8 +139,10 @@ export class SpaceView {
 			return;
 		}
 		const rel = (x: number, y: number, z: number): V3 => [x - centre.x, y - centre.y, z - centre.z];
-		/** The focus's own satellites: the only orbits drawn. */
-		const orbiting = new Set(focus.children);
+		/** The orbits drawn, by how related each is to the focus. */
+		const related = relations(ctx.focus, ctx.astro.bodies.filter((b) => at.has(b.uuid)));
+		/** The orbits fitted: the focus's own, around its parent, and its satellites'. */
+		const orbiting = new Set([ctx.focus, ...focus.children]);
 
 		// Fit every body and the drawn orbits; the inner tenth goes to what is nearest the focus.
 		let farthest = 0;
@@ -140,12 +150,15 @@ export class SpaceView {
 		for (const p of ctx.positions.bodies) {
 			const d = Math.hypot(...rel(p.x, p.y, p.z));
 			farthest = Math.max(farthest, d);
-			if (p.uuid !== ctx.focus && d > 0 && byId.get(p.uuid)?.given.kind !== "system") nearest = Math.min(nearest, d);
+			if (p.uuid !== ctx.focus && d > 0 && byId.get(p.uuid)?.given.class !== "belt") nearest = Math.min(nearest, d);
 			if (orbiting.has(p.uuid)) for (const q of p.orbit ?? []) farthest = Math.max(farthest, Math.hypot(...rel(...q)));
 		}
 		for (const c of focus.children) {
-			const per = byId.get(c)?.derived.periapsis;
-			if (per != null && per > 0) nearest = Math.min(nearest, per);
+			const child = byId.get(c);
+			const per = child ? (valueOf(child.derived, "periapsis") ?? valueOf(child.derived, "innerRadius")) : null;
+			if (per !== null && per > 0) nearest = Math.min(nearest, per);
+			const outer = child ? valueOf(child.derived, "outerRadius") : null;
+			if (outer !== null) farthest = Math.max(farthest, outer);
 		}
 		const scale = fitSpace(ctx.scale, Number.isFinite(nearest) ? nearest : farthest / 10, farthest);
 		this.scale = scale;
@@ -154,7 +167,7 @@ export class SpaceView {
 		const seen = new Set<Uuid>();
 		for (const p of ctx.positions.bodies) {
 			const info = byId.get(p.uuid);
-			if (!info || info.given.kind === "system") continue;
+			if (!info || info.given.class === "belt") continue;
 			seen.add(p.uuid);
 			const s = this.shown.get(p.uuid) ?? this.add(info);
 			s.info = info;
@@ -162,15 +175,15 @@ export class SpaceView {
 			s.distance = Math.hypot(...r);
 			s.group.position.copy(map(r));
 			orient(s, p);
-			this.drawOrbit(s, orbiting.has(p.uuid) ? p : null, rel, map, ctx);
+			this.drawOrbit(s, related.has(p.uuid) ? p : null, related.get(p.uuid) ?? 1, rel, map, ctx);
 			const el = s.label.element;
 			el.textContent = info.given.name;
-			el.className = `as-space-label as-${info.given.kind}${p.uuid === ctx.selected ? " selected" : ""}`;
+			el.className = `as-space-label as-${info.given.class}${p.uuid === ctx.selected ? " selected" : ""}`;
 			el.title = info.warnings.map((w) => `⚠ ${w.message}`).join("\n");
 			s.label.visible = labelled(info, focus, byId);
 		}
 		for (const [id, s] of this.shown) if (!seen.has(id)) this.remove(id, s);
-		this.drawHabitableZones(ctx, byId, rel, map);
+		this.drawBands(ctx, byId, related, rel, map);
 
 		const key = `${ctx.focus} ${ctx.scale}`;
 		if (key !== this.fitted) {
@@ -193,11 +206,11 @@ export class SpaceView {
 	// -----------------------------------------------------------------------
 
 	private add(info: BodyInfo): Shown {
-		const star = info.given.kind === "star";
-		const color = info.derived.star?.color ?? null;
+		const star = info.given.class === "star" || (info.given.class === "remnant" && info.given.subtype !== "blackHole") || info.given.subtype === "brownDwarf";
+		const color = info.derived.color;
 		const material = star
 			? new THREE.MeshBasicMaterial({ color: new THREE.Color(color ?? "#fff4e0") })
-			: new THREE.MeshStandardMaterial({ color: BODY_COLOR[info.given.kind] ?? 0xa0a0a0, roughness: 0.9, metalness: 0 });
+			: new THREE.MeshStandardMaterial({ color: BODY_COLOR[info.given.subtype ?? ""] ?? BODY_COLOR[info.given.class] ?? 0xa0a0a0, roughness: 0.9, metalness: 0 });
 		const sphere = new THREE.Mesh(this.geometry.sphere, material);
 		const spin = new THREE.Group();
 		spin.add(new THREE.Line(this.geometry.meridian, this.lineMaterial.meridian));
@@ -236,22 +249,22 @@ export class SpaceView {
 
 	private clear(): void {
 		for (const [id, s] of this.shown) this.remove(id, s);
-		this.clearHz();
+		this.clearBands();
 		this.render();
 	}
 
-	private clearHz(): void {
-		for (const m of this.hz) {
+	private clearBands(): void {
+		for (const m of this.bands) {
 			this.scene.remove(m);
 			m.geometry.dispose();
 			(m.material as THREE.Material).dispose();
 		}
-		this.hz = [];
+		this.bands = [];
 	}
 
-	/** The body's orbit line, or none when `p` is null (it doesn't orbit the focus). */
-	private drawOrbit(s: Shown, p: AstronomyPosition | null, rel: (x: number, y: number, z: number) => V3, map: (p: V3) => THREE.Vector3, ctx: SpaceContext): void {
-		if (!p?.orbit || p.uuid === ctx.focus) {
+	/** The body's orbit line, faded by its relation `r` to the focus, or none when `p` is null (too far off to draw). */
+	private drawOrbit(s: Shown, p: AstronomyPosition | null, r: number, rel: (x: number, y: number, z: number) => V3, map: (p: V3) => THREE.Vector3, ctx: SpaceContext): void {
+		if (!p?.orbit) {
 			if (s.orbit) {
 				this.scene.remove(s.orbit);
 				s.orbit.geometry.dispose();
@@ -262,51 +275,63 @@ export class SpaceView {
 		}
 		const points = p.orbit.map((q) => map(rel(...q)));
 		const warn = s.info.warnings.length > 0;
-		const color = p.uuid === ctx.selected ? ORBIT_SELECTED : warn ? ORBIT_WARN : ORBIT;
+		// Gold for the selection; a selected belt or ring centres its parent, whose orbit stays plain.
+		const selected = p.uuid === ctx.selected;
+		const color = selected ? ORBIT_SELECTED : warn ? ORBIT_WARN : ORBIT;
+		const opacity = selected ? 1 : fade(r);
 		if (!s.orbit) {
-			const material = warn ? new THREE.LineDashedMaterial({ color, dashSize: 1.2, gapSize: 0.8 }) : new THREE.LineBasicMaterial({ color });
+			const material = warn ? new THREE.LineDashedMaterial({ color, dashSize: DASH_PX, gapSize: GAP_PX }) : new THREE.LineBasicMaterial({ color });
 			s.orbit = new THREE.Line(new THREE.BufferGeometry(), material);
 			this.scene.add(s.orbit);
 		}
 		const material = s.orbit.material as THREE.LineBasicMaterial;
 		if (warn !== material instanceof THREE.LineDashedMaterial) {
 			material.dispose();
-			s.orbit.material = warn ? new THREE.LineDashedMaterial({ color, dashSize: 1.2, gapSize: 0.8 }) : new THREE.LineBasicMaterial({ color });
+			s.orbit.material = warn ? new THREE.LineDashedMaterial({ color, dashSize: DASH_PX, gapSize: GAP_PX }) : new THREE.LineBasicMaterial({ color });
 		}
-		(s.orbit.material as THREE.LineBasicMaterial).color.setHex(color);
+		const m = s.orbit.material as THREE.LineBasicMaterial;
+		m.color.setHex(color);
+		m.transparent = opacity < 1;
+		m.opacity = opacity;
+		m.depthWrite = opacity >= 1;
+		m.needsUpdate = true;
+		s.orbit.renderOrder = selected ? 1 : 0;
 		s.orbit.geometry.setFromPoints(points);
 		s.orbit.geometry.computeBoundingSphere();
-		if (warn) s.orbit.computeLineDistances();
 	}
 
 	/**
-	 * Each light's habitable zone: a band parallel to the reference plane, centred on the light. Its
-	 * radii are the scale's distances from the centre, so the band is exact around the focus and on
-	 * a linear scale, and a true ring around a light elsewhere on a log scale.
+	 * The focus's habitable zone, when it gives light, and every belt and ring near enough to draw
+	 * (faded by relation, as orbits are): bands parallel to the
+	 * reference plane, centred on their body, built in metres and mapped point by point like the
+	 * orbits, so each lines up with the bodies in it. Exact around the focus; elsewhere lopsided as
+	 * the orbits are. A habitable zone is a property of its light rather than a place things are, so
+	 * only the focus's is drawn.
 	 */
-	private drawHabitableZones(ctx: SpaceContext, byId: Map<Uuid, BodyInfo>, rel: (x: number, y: number, z: number) => V3, map: (p: V3) => THREE.Vector3): void {
-		this.clearHz();
-		const scale = this.scale;
-		if (!scale) return;
+	private drawBands(ctx: SpaceContext, byId: Map<Uuid, BodyInfo>, related: Map<Uuid, number>, rel: (x: number, y: number, z: number) => V3, map: (p: V3) => THREE.Vector3): void {
+		this.clearBands();
+		const bands: { at: V3; inner: number; outer: number; color: number; opacity: number; belt?: Uuid }[] = [];
 		for (const p of ctx.positions.bodies) {
-			const hz = byId.get(p.uuid)?.derived.habitableZone;
-			if (!hz) continue;
-			const c = map(rel(p.x, p.y, p.z));
-			const radii = [radial(scale, hz.inner), radial(scale, hz.outer)];
-			const n = 96;
-			const vertices: number[] = [];
-			const index: number[] = [];
-			for (let i = 0; i <= n; i++) {
-				const a = (2 * Math.PI * i) / n;
-				for (const r of radii) vertices.push(c.x + r * Math.cos(a), c.y + r * Math.sin(a), c.z);
-				if (i < n) index.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+			const b = byId.get(p.uuid);
+			if (!b) continue;
+			const v = (id: Parameters<typeof valueOf>[1]) => valueOf(b.derived, id);
+			const inner = v("habitableZoneInner"), outer = v("habitableZoneOuter");
+			if (p.uuid === ctx.focus && inner !== null && outer !== null) bands.push({ at: rel(p.x, p.y, p.z), inner, outer, color: HZ, opacity: 0.12 });
+			// Belts and rings sit at their parent's centre.
+			const bi = v("innerRadius"), bo = v("outerRadius");
+			const r = related.get(b.uuid);
+			if (b.given.class === "belt" && bi !== null && bo !== null && r !== undefined) {
+				const selected = b.uuid === ctx.selected;
+				const opacity = selected ? 0.6 : (b.given.subtype === "ring" ? 0.45 : 0.2) * fade(r);
+				bands.push({ at: rel(p.x, p.y, p.z), inner: bi, outer: bo, color: selected ? ORBIT_SELECTED : BELT, opacity, belt: b.uuid });
 			}
-			const g = new THREE.BufferGeometry();
-			g.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-			g.setIndex(index);
-			const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: HZ, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
+		}
+		for (const band of bands) {
+			const m = new THREE.Mesh(bandGeometry(band.at, band.inner, band.outer, map), new THREE.MeshBasicMaterial({ color: band.color, transparent: true, opacity: band.opacity, side: THREE.DoubleSide, depthWrite: false }));
+			// Picked by a ray when no body is near the click.
+			if (band.belt) m.userData["belt"] = band.belt;
 			this.scene.add(m);
-			this.hz.push(m);
+			this.bands.push(m);
 		}
 	}
 
@@ -319,10 +344,8 @@ export class SpaceView {
 			for (const q of p.orbit ?? [[p.x, p.y, p.z]]) reach = Math.max(reach, map(rel(...q)).length());
 		};
 		for (const c of focus.children) if (byId.get(c)?.given.orbit) around(c);
-		if (reach === 0 && focus.given.parent) {
-			const p = at.get(focus.given.parent);
-			if (p) reach = map(rel(p.x, p.y, p.z)).length();
-		}
+		// With no satellites, its own orbit around its parent.
+		if (reach === 0 && focus.given.parent) around(focus.uuid);
 		if (!(reach > 0)) reach = 100;
 		const dir = this.camera.position.clone().sub(this.controls.target);
 		if (dir.lengthSq() === 0) dir.set(0, -1, 0.7);
@@ -352,16 +375,49 @@ export class SpaceView {
 		for (const s of this.shown.values()) {
 			s.group.getWorldPosition(world);
 			const wpp = world.distanceTo(this.camera.position) * perPixel;
-			const radius = s.info.derived.radius;
+			const radius = valueOf(s.info.derived, "radius") ?? valueOf(s.info.derived, "eventHorizon");
 			const trueSize = scale && radius ? sizeAt(scale, s.distance, radius) : 0;
-			const px = ctx?.sizes === "true" ? Math.max(1.5, trueSize / wpp) : Math.max(DOT[s.info.given.kind] ?? 3, trueSize / wpp);
+			const px = ctx?.sizes === "true" ? Math.max(1.5, trueSize / wpp) : Math.max(DOT[s.info.given.class] ?? 3, trueSize / wpp);
 			s.oriented.scale.setScalar(px * wpp * (s.info.uuid === ctx?.selected ? 1.25 : 1));
 		}
+		this.camera.updateMatrixWorld();
+		for (const s of this.shown.values()) if (s.orbit?.material instanceof THREE.LineDashedMaterial) this.dashOnScreen(s.orbit);
 		this.renderer.render(this.scene, this.camera);
 		this.labels.render(this.scene, this.camera);
 	}
 
-	/** Picks the body drawn nearest a point on screen, within a few pixels of its disc. */
+	/**
+	 * A dashed line's distances along it in pixels on screen rather than scene units, so its dashes
+	 * keep one size however far each part is from the camera. Redone on every frame drawn, since
+	 * rendering is on demand. A segment crossing behind the camera adds nothing.
+	 */
+	private dashOnScreen(line: THREE.Line): void {
+		const pos = line.geometry.getAttribute("position");
+		if (!pos) return;
+		let dist = line.geometry.getAttribute("lineDistance") as THREE.BufferAttribute | undefined;
+		if (!dist || dist.count !== pos.count) {
+			dist = new THREE.Float32BufferAttribute(new Float32Array(pos.count), 1);
+			line.geometry.setAttribute("lineDistance", dist);
+		}
+		const v = new THREE.Vector3();
+		let total = 0, px = 0, py = 0, ahead = false;
+		for (let i = 0; i < pos.count; i++) {
+			v.fromBufferAttribute(pos, i).applyMatrix4(line.matrixWorld).project(this.camera);
+			const x = ((v.x + 1) / 2) * this.width, y = ((1 - v.y) / 2) * this.height;
+			const inFront = v.z <= 1;
+			if (i > 0 && ahead && inFront) total += Math.hypot(x - px, y - py);
+			dist.setX(i, total);
+			px = x;
+			py = y;
+			ahead = inFront;
+		}
+		dist.needsUpdate = true;
+	}
+
+	/**
+	 * Picks the body drawn nearest a point on screen, within a few pixels of its disc; failing one,
+	 * the nearest belt or ring under the point.
+	 */
 	private pickAt(clientX: number, clientY: number): void {
 		const ctx = this.ctx;
 		if (!ctx) return;
@@ -380,7 +436,14 @@ export class SpaceView {
 			const d = Math.hypot(x - clientX, y - clientY) - r;
 			if (d < PICK_PX && (!best || d < best.d)) best = { id: s.info.uuid, d };
 		}
-		if (best) ctx.pick(best.id);
+		if (best) {
+			ctx.pick(best.id);
+			return;
+		}
+		const ray = new THREE.Raycaster();
+		ray.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2), this.camera);
+		const hit = ray.intersectObjects(this.bands.filter((m) => m.userData["belt"]), false)[0];
+		if (hit) ctx.pick(hit.object.userData["belt"] as Uuid);
 	}
 }
 
@@ -395,10 +458,47 @@ function orient(s: Shown, p: AstronomyPosition): void {
 
 /** Names for the focus, what it orbits, its satellites and siblings, and every star and planet. */
 function labelled(b: BodyInfo, focus: BodyInfo, byId: Map<Uuid, BodyInfo>): boolean {
-	if (b.given.kind === "star" || b.given.kind === "planet") return true;
+	if (b.given.class === "star" || b.given.class === "remnant" || b.depth === 1) return true;
 	if (b.uuid === focus.uuid || b.given.parent === focus.uuid || b.uuid === focus.given.parent) return true;
 	if (b.given.parent !== null && b.given.parent === focus.given.parent) return true;
 	return byId.get(b.given.parent ?? "")?.given.parent === focus.uuid;
+}
+
+/** Steps around a band and across it: fine enough that its flat triangles follow the mapping. */
+const BAND_AROUND = 256;
+const BAND_ACROSS = 16;
+
+/**
+ * A band in the reference plane around `at`, m from the focus, between two radii, m, with every
+ * vertex mapped to the scene. Radii step geometrically, as the log scale spaces them.
+ */
+function bandGeometry(at: V3, inner: number, outer: number, map: (p: V3) => THREE.Vector3): THREE.BufferGeometry {
+	const radii: number[] = [];
+	for (let j = 0; j <= BAND_ACROSS; j++) {
+		const t = j / BAND_ACROSS;
+		radii.push(inner > 0 ? inner * (outer / inner) ** t : inner + (outer - inner) * t);
+	}
+	const vertices: number[] = [];
+	const index: number[] = [];
+	const row = BAND_ACROSS + 1;
+	for (let i = 0; i <= BAND_AROUND; i++) {
+		const a = (2 * Math.PI * i) / BAND_AROUND;
+		const c = Math.cos(a), s = Math.sin(a);
+		for (const r of radii) {
+			const q = map([at[0] + r * c, at[1] + r * s, at[2]]);
+			vertices.push(q.x, q.y, q.z);
+		}
+		if (i < BAND_AROUND) {
+			for (let j = 0; j < BAND_ACROSS; j++) {
+				const k = i * row + j;
+				index.push(k, k + 1, k + row, k + 1, k + row + 1, k + row);
+			}
+		}
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+	g.setIndex(index);
+	return g;
 }
 
 /** The equator: a ring in the xy plane. */

@@ -9,13 +9,16 @@
 				"state": {
 					"const": "exact"
 				},
-				"day": {
-					"type": "integer"
+				"t": {
+					"type": "integer",
+					"minimum": -9007199254740990,
+					"maximum": 9007199254740990,
+					"description": "An instant: whole SI seconds from t = 0, within ±(2⁵³ − 2)."
 				}
 			},
 			"required": [
 				"state",
-				"day"
+				"t"
 			],
 			"additionalProperties": false
 		},
@@ -128,5 +131,6 @@
 		{
 			"$ref": "#/$defs/unknown"
 		}
-	]
+	],
+	"description": "A moment as the timeline stores it. Exact points are instants, whole SI seconds from t = 0, independent of any calendar or world. See docs/format/data-model.md#timepoint."
 }

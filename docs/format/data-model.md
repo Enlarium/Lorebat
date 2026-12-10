@@ -76,14 +76,14 @@ Person, place, event, organization, state, language and body also have:
 Uses `state` as its discriminator:
 
 ```json
-{ "state": "exact", "day": 48211 }
+{ "state": "exact", "t": 4165430400 }
 { "state": "indeterminate", "dir": "past" }
 { "state": "bounded", "start": <Endpoint>, "end": <Endpoint> }
 { "state": "unknown" }
 ```
 
 - An **Endpoint** is an exact or indeterminate TimePoint.
-- Days are integers on the project's single day count, independent of any calendar.
+- `t` is an **instant**: whole SI seconds from t = 0, the same on every world and independent of any calendar. Calendars count their own world's days over it ([Calendars](./calendars.md#timeline-and-calendars)).
 - Approximate entry is not stored, since it is a way of entering a bounded point. The editor MAY show a bounded point as "midpoint ± radius" again when its span is symmetric in one calendar unit; otherwise it shows the range. See the [decision](../decisions.md#approximate-entry-metadata).
 
 ### TimeDifference
@@ -102,7 +102,7 @@ The owner of a TimeDifference, a binding or a recurrence, names the calendar it 
 
 | op | Fields |
 | --- | --- |
-| `shift` | `n` (int), `unit` (`day`/`week`/`month`/`year`) |
+| `shift` | `n` (int), `unit` (`second`/`minute`/`hour`/`day`/`week`/`month`/`year`). Seconds, minutes and hours are SI; a day is the calendar's local day, or 86 400 s without a calendar. |
 | `toStart`, `toEnd` | `unit` (`week`/`month`/`year`) |
 | `nth` | `n` (int, non-zero, negative counts from the end), `unit` (`day`/`weekday`/`week`/`month`), `weekday` (with `unit: "weekday"` only), `within?` (`month`/`year`, default `month`; `year` with `unit: "month"`), `fit` (`full`/`partial`, with `unit: "week"` only, required), `onMiss?` (`report`/`clamp`, default `report`) |
 | `weekday` | `weekday` (index into the calendar's weekdays), `n` (int, non-zero) |
@@ -188,13 +188,12 @@ The central entity. Its presence at a folder's root, carrying the format marker,
 
 ### Timeline (root, `timeline.json`)
 
-Model data only: the project's calendars, the span of its exact days, and the home world whose solar day is the day. No calendar is primary; see [Calendars](./calendars.md#timeline-and-calendars).
+Model data only: the project's calendars and the span of its exact instants. No calendar is primary, and there is no home world: each calendar counts the days of the body it is kept on. See [Calendars](./calendars.md#timeline-and-calendars).
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `calendars` | uuid[] | Every calendar of the project, for display, input and arithmetic. |
-| `span` | `{ minDay, maxDay }` | The exact days. Earlier is indeterminate past, later indeterminate future. Both between −2³¹ + 1 and 2³¹ − 2. |
-| `home` | uuid? | The home world: the body whose days the timeline counts. Not a system. Its mean solar day is how long a day lasts in physical time; absent, a day lasts 24 hours. The day stays the unit of every span and comparison; its length turns the bodies' periods into the days calendars follow ([Calendars](./calendars.md#astronomical-characteristics)). |
+| `span` | `{ min, max }` | The exact instants, in seconds. Earlier is indeterminate past, later indeterminate future. Both between −(2⁵³ − 2) and 2⁵³ − 2. |
 
 ### Settings (root, `settings.json`)
 
@@ -213,8 +212,9 @@ The saved view state shared by every viewport. Changing it doesn't enter undo hi
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `cursors.current` | int | Day. Always exact. |
-| `cursors.inspection` | int \| null | Day, or null when there is no inspection cursor. |
+| `cursors.current` | int | An instant. Always exact. |
+| `cursors.inspection` | int \| null | An instant, or null when there is no inspection cursor. |
+| `display` | `{ timeline, astronomy }` | Each view's display calendar: a calendar uuid, or null for the counter, time since t = 0 in SI units. One that names no calendar of the timeline shows the counter. Deleting a calendar resets the views showing it to null. |
 | `globalFilter` | FilterExpr \| null | |
 | `strands` | `{ filter: FilterExpr \| null }`[] | 1–4, in display order. |
 
@@ -232,7 +232,7 @@ All three are ordinary articles, normally generic ones. The [Wiki design spec](.
 
 ### Calendar
 
-A project can have several calendars. Each is a view onto the same day count: `epochDay` is the day number on which year `epochYear` starts. Their arithmetic, and which fields each kind needs, is in [Calendars](./calendars.md#definition-and-validity).
+A project can have several calendars. Each is a view onto the same instants, counting the mean solar days of the world it is kept on (`body`, or the satellite's parent for a lunar calendar without one): `epoch` is the instant its local day 0, the first day of year `epochYear`, starts. Their arithmetic, and which fields each kind needs, is in [Calendars](./calendars.md#definition-and-validity).
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -243,9 +243,9 @@ A project can have several calendars. Each is a view onto the same day count: `e
 | `satellite` | uuid? | A body orbiting `body` (or a body that orbits a star), whose synodic period is the month. Lunar and lunisolar calendars need one; solar ones have none. |
 | `align` | `cycles` \| `manual`? | Mean only. Default `cycles`. |
 | `phaseNano` | int? | With `align: manual` only; 0 to 10⁹ − 1. Default 0. |
-| `epochDay` | int | |
+| `epoch` | int | An instant. |
 | `epochYear` | int | Astronomical. |
-| `epochWeekday` | int | The weekday of `epochDay`. |
+| `epochWeekday` | int | The weekday of local day 0. |
 | `yearNumbering` | `{ kind: "astronomical" }` \| `{ kind: "era", before, after }` \| `{ kind: "eras", boundaries: { name, event, firstYear? }[], before? }` | Display and input only. |
 | `range` | `{ minYear, maxYear }` | Display and input only. |
 | `months` | `{ id, name, length?, intercalary?, leap?, attach? }`[] | |
@@ -339,13 +339,13 @@ An article either has a subject or stands for a generic entity, such as an objec
 | `end` | `{ type: "none" }` \| `{ type: "count", count }` \| `{ type: "timePoint", point: TimePoint }` |
 | `missing` | `skip` \| `fallBack` |
 | `overrides` | map of index → override |
-| `detached` | override[]? | Overrides with no index, in ascending `expectedDay`; omitted when empty. |
+| `detached` | override[]? | Overrides with no index, in ascending `expected`; omitted when empty. |
 
 Each override is one of:
 
-- `{ status: "cancelled", expectedDay }`
-- `{ status: "edited", expectedDay, patch: { …event fields } }`
-- `{ status: "materialized", expectedDay, event: uuid }`
+- `{ status: "cancelled", expected }`
+- `{ status: "edited", expected, patch: { …event fields } }`
+- `{ status: "materialized", expected, event: uuid }`
 
 A materialized instance is a real event file, so it can be bound and take participants.
 
@@ -377,36 +377,35 @@ A warning's identity is `rule` plus `subjects`, so re-evaluation finds and updat
 
 ### Body
 
-Named entity. An astronomical body, or a **system**: the barycentre at the root of one tree of bodies. A body stores only what the user gave; everything else (periods, distances, day lengths, temperatures) is derived for display ([Astronomy](../design/astronomy.md)). A body's satellites are derived from the `parent` of the others, never stored.
+Named entity. An astronomical body, following the [Astronomy module spec](../Astronomy%20module%20spec.md). Each system is a tree of bodies around one **central body**, whose `parent` is null. A body stores what the user pinned and the template's defaults; everything else (periods, distances, day lengths, temperatures) is derived for display ([Astronomy](../design/astronomy.md)). A body's satellites are derived from the `parent` of the others, never stored.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `kind` | `system` \| `star` \| `planet` \| `moon` \| `minor` | Only display and defaults depend on it, except for `system`. |
-| `parent` | uuid \| null | Null for a system, which has none of the fields below; required for every other kind. |
-| `mass`, `radius` | Quantity? | Absent mass: a satellite too small to pull on its parent. |
-| `luminosity`, `temperature` | Quantity? | Stars. A star has at most two of `radius`, `luminosity` and `temperature` (effective temperature): any two fix the third. |
-| `albedo` | Decimal? | Bond albedo, 0 to 1. |
-| `orbit` | Orbit? | Absent: the body sits at its parent's centre, as the dominant star of a system does. |
-| `spin` | Spin? | Rotation. |
-| `composition` | Composition? | Stars. |
-| `age`, `activityCycle` | Quantity? | Stars: a time. |
-| `luminosityVariance` | Decimal? | Stars: half the luminosity's peak-to-peak variation over the cycle, as a fraction. |
-| `magneticField`, `uvLuminosity`, `xrayLuminosity`, `massLossRate` | Quantity? | Stars: the mean surface field, ultraviolet (10 to 400 nm) and X-ray luminosities, and the wind's mass-loss rate. Absent: modelled. |
-| `coreMassFraction` | Decimal? | Mass fraction of a rocky body's iron core, 0 to 1. Not with `radius`. |
-| `surfaceTemperature` | Quantity? | Mean surface temperature. Not with `greenhouse`. |
-| `greenhouse` | Decimal? | Greenhouse factor: surface temperature ÷ equilibrium temperature. |
+| `class` | `star` \| `remnant` \| `giant` \| `terrestrial` \| `minor` \| `belt` | Decides which of the fields below the body may have; the schema allows only its class's. |
+| `subtype` | string? | Remnant: `whiteDwarf`, `neutronStar`, `blackHole`. Giant: `gasGiant`, `iceGiant`, `brownDwarf`. Minor: `asteroid`, `comet`, `smallMoon`. Belt: `belt`, `ring`. |
+| `parent` | uuid \| null | Null for a central body, which has no `orbit` and may not be a belt. |
+| `origin` | `native` \| `captured` \| `impact` \| `accreted` \| `artificial`? | Formation origin. Absent: native. |
+| `handwave` | bool? | Physical warnings and hints are not shown for it; errors are. |
+| `age` | Quantity? | Central body only: the system's age, a time. |
+| `bulk` | Group? | `mass`, `radius`, `luminosity`, `temperature`, `spectralType`, `density`, `gravity`, `escapeVelocity`, `coreMassFraction`, `waterFraction`, as the class has them. |
+| `orbit` | Group? | Required unless central: `semiMajorAxis`, `period`, `eccentricity`, `periapsis`, `apoapsis` (any valid pair), then `inclination`, `ascendingNode`, `periapsisArgument`, `meanAnomaly` (degrees) and `epoch`, the instant they hold at (default 0), which is also the spin's. A moon's inclination is from its parent's equator. |
+| `spin` | Group? | `mode` (`free`, `locked` or `resonant` with a `resonance` `{ p, q }`), `period` (sidereal) or `solarDay`, `slowBranch`, `axialTilt` (degrees; above 90° is retrograde), `tiltDirection` and `primeMeridian` (degrees, 0 when absent). |
+| `climate` | Group? | Terrestrial: `opticalDepth`, `surfaceTemperature`, `warming` (ΔT) and `greenhouseFactor`. |
 | `atmosphere` | Atmosphere? | |
-| `appearance` | string? | What the body looks like, in words. |
+| `albedo`, `oceanCoverage`, `inertiaFactor`, `tidalResponse` | Decimal? | Bond albedo, ocean share, k = I / m r², k₂/Q. |
+| `magneticField`, `internalHeat`, `coreMass` | Quantity? | |
+| `metallicity`, `variability`, `activityCycle` | Decimal? / object? | Stars: [Fe/H] in dex, brightness variation, and an activity cycle's `period` and `amplitude`. |
+| `coolingAge`, `blackHoleSpin`, `accretion` | | Remnants: a white dwarf's cooling age; a black hole's spin a\* and accretion `rate` and `efficiency`. |
+| `material`, `axes`, `member` | | Minor bodies: `comet`, `carbonaceous`, `stony` or `metallic`; the semi-axes `{ a, b, c }`; the belt it belongs to. |
+| `belt` | Belt? | Belts: `innerRadius`, `outerRadius`, `mass`, `composition` (`ice`, `rock`, `carbonaceous`, `metal`, `mixed`), `thickness`, `inclination`. |
+| `traits` | object? | User-set traits, each a boolean: `habitable`, `volcanic`, `pulsar`, `flareStar`, `differentiated`, as the class allows. |
+| `appearance`, `notes`, `features` | string? | Words. |
 
-An **Orbit** has exactly one of `semiMajorAxis` (a length) and `period` (a time, the sidereal period), at most one of `eccentricity` (a Decimal, 0 to below 1; neither means circular) and `angularMomentum` (the body's orbital angular momentum), and optionally `inclination`, `ascendingNode`, `periapsisArgument` and `meanAnomaly` (Decimals, degrees), with the `epochDay` the mean anomaly holds on.
-
-A **Spin** has exactly one of `period` (the sidereal rotation period), `solarDay` (the mean solar day) and `angularMomentum`, and optionally `retrograde`, `axialTilt` (degrees), `tiltDirection` (degrees, the true anomaly at the northern summer solstice, 0 when absent), `primeMeridian` (degrees, the prime meridian's angle east of the equinox at the orbit's epoch day, or day 0 without one; 0 when absent) and `inertiaFactor` (k = I / m r², 0.4 when absent).
-
-A **Composition** has at most two of `metallicity` ([Fe/H], dex), `hydrogen`, `helium` and `metals` (the mass fractions X, Y and Z, Decimals from 0 to 1); the others are derived.
+A **Group** holds Quantities and Decimals by field, and `pinned`, the fields the user gave, oldest first; any other field it holds is a default. The fields in `pinned` and the defaults together form at most one of the group's valid input sets ([Solving model](../Astronomy%20module%20spec.md#solving-model)); a client that finds more drops defaults first, then the oldest pins.
 
 An **Atmosphere** has a `pressure` (the surface pressure) and optionally `gases`: a list of `{ gas, fraction, molarMass? }`, where `fraction` is the share by volume (0 to 1) and `gas` is one of `N2`, `O2`, `Ar`, `CO2`, `H2O`, `CH4`, `H2`, `He`, `Ne`, `Kr`, `Xe`, `CO`, `SO2`, `NH3`, `O3`, `N2O`, `H2S` and `NO2`, or any other name with its `molarMass` (g/mol).
 
-Of each pair, the user chooses which to give; the other is derived. The parent graph has no loops (`body.cycle`). A project may hold several systems; the current editor shows one at a time.
+The parent graph has no loops (`body.cycle`). A project may hold several systems, one per central body; the tab shows one at a time.
 
 ### Organization, State, Language (reserved)
 

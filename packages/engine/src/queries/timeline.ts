@@ -10,7 +10,8 @@ import { clusterPoints, mergeRanges, packColumns } from "../kernels/intervals/in
 import { isSentinel, middle } from "../kernels/timepoint/index.js";
 import { astronomy } from "../model/bodies.js";
 import { calendarEntry, calendarIds, timelineOf } from "../model/calendars.js";
-import { monthOf, yearOf, type CycleField } from "../model/cycles.js";
+import { monthOf, yearOf, type PhysicalCycle } from "../model/cycles.js";
+import { daySeconds } from "../kernels/time/index.js";
 import { countSet, describeFilter, evaluateFilter, type EventSet } from "../model/filter.js";
 import { timelineIndex, type TimelineIndex } from "../model/indexes.js";
 import { high, low, type TimePoint } from "../model/points.js";
@@ -44,19 +45,20 @@ export function timelineInfo(store: Store): TimelineInfo {
 	const timeline = timelineOf(store);
 	const view = root(store, "view");
 	const settings = root(store, "settings");
-	const span = (timeline?.["span"] as { minDay: number; maxDay: number } | undefined) ?? { minDay: 0, maxDay: 0 };
+	const span = (timeline?.["span"] as { min: number; max: number } | undefined) ?? { min: 0, max: 0 };
 	const sky = astronomy(store);
 	const calendars: TimelineInfo["calendars"] = [];
 	for (const id of calendarIds(store)) {
 		const e = calendarEntry(store, id);
 		if (!e) continue;
 		const t = e.view.tables;
-		const meanYear = (t.yearStart[t.years]! - t.yearStart[0]!) / t.years;
+		const day = daySeconds(e.view.clock);
+		const meanYear = ((t.yearStart[t.years]! - t.yearStart[0]!) / t.years) * day;
 		const monthsPerYear = (t.monthsBefore[t.years]! - t.monthsBefore[0]!) / t.years;
 		const cal = store.get(id)!;
 		const body = (cal["body"] as Uuid | undefined) ?? null;
 		const satellite = (cal["satellite"] as Uuid | undefined) ?? null;
-		const days = (c: CycleField | string | null) => (c === null || typeof c === "string" ? null : c.lengthNano / 1e9);
+		const seconds = (c: PhysicalCycle | string | null) => (c === null || typeof c === "string" ? null : c.period);
 		calendars.push({
 			id,
 			name: e.view.names.calendarName,
@@ -64,8 +66,9 @@ export function timelineInfo(store: Store): TimelineInfo {
 			mean: cal["intercalation"] === "mean",
 			body,
 			satellite,
-			year: days(body === null ? null : yearOf(sky, body)),
-			month: days(satellite === null ? null : monthOf(sky, satellite, body)),
+			day,
+			year: seconds(body === null ? null : yearOf(sky, body)),
+			month: seconds(satellite === null ? null : monthOf(sky, satellite, body)),
 			meanYear,
 			meanMonth: meanYear / Math.max(1, monthsPerYear),
 			week: t.weekdays,
@@ -74,6 +77,10 @@ export function timelineInfo(store: Store): TimelineInfo {
 	const globalFilter = (view?.["globalFilter"] as FilterExpr | null | undefined) ?? null;
 	const strands = ((view?.["strands"] as { filter: FilterExpr | null }[] | undefined) ?? [{ filter: null }]).map((s) => ({ filter: s.filter, label: describeFilter(store, s.filter) }));
 	const cursors = (view?.["cursors"] as TimelineInfo["cursors"] | undefined) ?? { current: 0, inspection: null };
+	// A display calendar that is gone shows the counter.
+	const stored = (view?.["display"] as Partial<TimelineInfo["display"]> | undefined) ?? {};
+	const shown = (id: Uuid | null | undefined) => (typeof id === "string" && calendars.some((c) => c.id === id) ? id : null);
+	const display = { timeline: shown(stored.timeline), astronomy: shown(stored.astronomy) };
 
 	const index = timelineIndex(store);
 	let min = Infinity;
@@ -86,14 +93,13 @@ export function timelineInfo(store: Store): TimelineInfo {
 		}
 	}
 	return {
-		span: { minDay: span.minDay, maxDay: span.maxDay },
-		dayLengthMs: sky.dayLengthMs,
+		span: { min: span.min, max: span.max },
 		calendars,
+		display,
 		globalFilter,
 		globalLabel: globalFilter === null ? null : describeFilter(store, globalFilter),
 		strands,
 		cursors: { current: cursors.current, inspection: cursors.inspection },
-		home: (timeline?.["home"] as Uuid | undefined) ?? null,
 		locked: settings?.["locked"] !== false,
 		snap: settings?.["snap"] !== false,
 		extent: min <= max ? { min, max } : null,
@@ -109,7 +115,7 @@ function checkFilter(f: unknown, what: string): FilterExpr | null {
 
 function checkArgs(raw: Partial<TimelineWindowArgs>): TimelineWindowArgs {
 	const { from, to, resolution } = raw;
-	if (typeof from !== "number" || typeof to !== "number" || !Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new ArgsError("from and to must be days, from <= to");
+	if (typeof from !== "number" || typeof to !== "number" || !Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new ArgsError("from and to must be instants, from <= to");
 	if (typeof resolution !== "number" || !Number.isInteger(resolution) || resolution < 1) throw new ArgsError("resolution must be an integer of at least 1");
 	const minClusterSize = raw.minClusterSize ?? 2;
 	if (!Number.isInteger(minClusterSize) || minClusterSize < 2) throw new ArgsError("minClusterSize must be an integer of at least 2");
@@ -117,7 +123,7 @@ function checkArgs(raw: Partial<TimelineWindowArgs>): TimelineWindowArgs {
 	const strands = raw.strands.map((s, i) => {
 		const expanded = s?.expanded ?? [];
 		if (!Array.isArray(expanded) || expanded.some((r) => !Array.isArray(r) || r.length !== 2 || typeof r[0] !== "number" || typeof r[1] !== "number" || r[0] > r[1])) {
-			throw new ArgsError(`strand ${i} has expanded ranges that are not [lo, hi] day pairs`);
+			throw new ArgsError(`strand ${i} has expanded ranges that are not [lo, hi] instant pairs`);
 		}
 		return { filter: checkFilter(s?.filter, `strand ${i}'s filter`), expanded };
 	});
@@ -190,7 +196,7 @@ function strandLayout(store: Store, index: TimelineIndex, global: FilterExpr | n
 }
 
 function glyph(p: TimePoint | undefined): PointGlyph {
-	if (p?.state === "exact") return { kind: "exact", day: p.day };
+	if (p?.state === "exact") return { kind: "exact", t: p.t };
 	if (p?.state === "indeterminate") return { kind: "indeterminate", dir: p.dir };
 	const lo = low(p);
 	const hi = high(p);
@@ -198,8 +204,8 @@ function glyph(p: TimePoint | undefined): PointGlyph {
 	return { kind: "bounded", lo, hi, mid: Number.isNaN(mid) ? null : mid };
 }
 
-function innerDays(g: PointGlyph, out: number[]): void {
-	if (g.kind === "exact") out.push(g.day);
+function innerInstants(g: PointGlyph, out: number[]): void {
+	if (g.kind === "exact") out.push(g.t);
 	else if (g.kind === "bounded") {
 		for (const d of [g.lo, g.hi]) if (!isSentinel(d)) out.push(d);
 		if (g.mid !== null) out.push(g.mid);
@@ -209,7 +215,7 @@ function innerDays(g: PointGlyph, out: number[]): void {
 export function timelineWindow(store: Store, raw: Partial<TimelineWindowArgs>): TimelineWindow {
 	const args = checkArgs(raw);
 	const index = timelineIndex(store);
-	const snapDays: number[] = [];
+	const snapInstants: number[] = [];
 	const glyphsOf = (h: number) => {
 		const e = index.events[h]!;
 		const start = glyph(e["start"] as TimePoint);
@@ -227,8 +233,8 @@ export function timelineWindow(store: Store, raw: Partial<TimelineWindowArgs>): 
 			const handles = u.members ?? [u.handle];
 			for (const h of handles) {
 				const g = glyphsOf(h);
-				innerDays(g.start, snapDays);
-				if (g.end) innerDays(g.end, snapDays);
+				innerInstants(g.start, snapInstants);
+				if (g.end) innerInstants(g.end, snapInstants);
 				if (u.members) continue;
 				const e = index.events[h]!;
 				items.push({
@@ -246,6 +252,6 @@ export function timelineWindow(store: Store, raw: Partial<TimelineWindowArgs>): 
 		}
 		return { shown: layout.shown, unknown: layout.unknown, columns, items, clusters };
 	});
-	const snaps = [...new Set(snapDays.filter((d) => d >= args.from && d <= args.to))].sort((a, b) => a - b);
+	const snaps = [...new Set(snapInstants.filter((d) => d >= args.from && d <= args.to))].sort((a, b) => a - b);
 	return { from: args.from, to: args.to, resolution: args.resolution, strands, snaps };
 }

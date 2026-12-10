@@ -34,7 +34,7 @@ function viewOf(file: string): CalendarView {
 	const g = loadGolden(file);
 	const r = compileEntity(g.calendar, g.timeline, g.sky);
 	if (!r.ok) throw new Error(r.message);
-	return { tables: r.tables, names: namesFromEntity(g.calendar, (ev) => g.events.get(ev) ?? null) };
+	return { tables: r.tables, names: namesFromEntity(g.calendar, (ev) => (g.events.has(ev) ? g.events.get(ev)! * 86_400 : null), r.clock), clock: r.clock };
 }
 
 /** The status compiling a golden calendar gives after `edit`. */
@@ -114,9 +114,9 @@ describe("computability", () => {
 	it("rejects solar mean months longer than the year", () => {
 		expect(statusAfter("even.json", (c) => ((c["months"] as { length: number }[])[0]!.length = 40))).toBe(BAD_STRUCTURE);
 	});
-	it("rejects an aligned epochDay with no cycle instant", () => {
-		expect(statusAfter("crescent-aligned.json", (c) => (c["epochDay"] = 7))).toMatch(/holds no instant/);
-		expect(statusAfter("tide-aligned.json", (c) => (c["epochDay"] = 36))).toMatch(/holds no instant/);
+	it("rejects an aligned epoch with no cycle instant", () => {
+		expect(statusAfter("crescent-aligned.json", (c) => (c["epoch"] = 7 * 86_400))).toMatch(/begins no day it can start on/);
+		expect(statusAfter("tide-aligned.json", (c) => (c["epoch"] = 36 * 86_400))).toMatch(/begins no day it can start on/);
 		expect(BAD_ALIGNMENT).toBeGreaterThan(0);
 	});
 	it("rejects an intercalary month attached previous after one attached next", () => {
@@ -130,17 +130,17 @@ describe("computability", () => {
 		).toBe(BAD_INTERCALARY_ORDER);
 	});
 	it("rejects bodies that give no year or month", () => {
-		// uuid(900) is the Solar System, 901 the Sun, 902 Earth and 903 the Moon.
-		expect(statusAfter("gregorian.json", (c) => (c["body"] = uuid(903)))).toMatch(/follows Moon, which doesn't orbit a star/);
+		// uuid(900) is the Sun, 901 Earth and 902 the Moon.
+		expect(statusAfter("gregorian.json", (c) => (c["body"] = uuid(902)))).toMatch(/follows Moon, which doesn't orbit a star/);
 		expect(statusAfter("gregorian.json", (c) => (c["body"] = uuid(999)))).toMatch(/not a body of the project/);
-		expect(statusAfter("crescent.json", (c) => (c["satellite"] = uuid(902)))).toMatch(/Earth, which doesn't orbit a body that orbits a star/);
-		expect(statusAfter("tide.json", (c) => (c["body"] = uuid(901)))).toMatch(/Sun, which doesn't orbit a star/);
+		expect(statusAfter("crescent.json", (c) => (c["satellite"] = uuid(901)))).toMatch(/Earth, which doesn't orbit a body that orbits a star/);
+		expect(statusAfter("tide.json", (c) => (c["body"] = uuid(900)))).toMatch(/Sun, which doesn't orbit a star/);
 	});
 	it("rejects a satellite that doesn't orbit the calendar's body", () => {
-		expect(statusAfter("crescent.json", (c) => (c["body"] = uuid(902)))).toBe(OK);
+		expect(statusAfter("crescent.json", (c) => (c["body"] = uuid(901)))).toBe(OK);
 		expect(statusAfter("crescent.json", (c) => {
-			c["body"] = uuid(902);
-			c["satellite"] = uuid(902);
+			c["body"] = uuid(901);
+			c["satellite"] = uuid(901);
 		})).toMatch(/doesn't orbit Earth/);
 	});
 });
@@ -159,8 +159,8 @@ describe("loading", () => {
 	it("refuses a calendar the timeline doesn't list, and a listed one that doesn't exist", () => {
 		expect(fatal(editJson(readFixture("minimal"), "timeline.json", (t) => (t["calendars"] = [uuid(11)])))).toEqual(["calendar", "calendar"]);
 	});
-	it("refuses a span with minDay after maxDay", () => {
-		expect(fatal(editJson(readFixture("minimal"), "timeline.json", (t) => (t["span"] = { minDay: 10, maxDay: 0 })))).toEqual(["calendar"]);
+	it("refuses a span with min after max", () => {
+		expect(fatal(editJson(readFixture("minimal"), "timeline.json", (t) => (t["span"] = { min: 10, max: 0 })))).toEqual(["calendar"]);
 	});
 });
 
@@ -228,15 +228,18 @@ describe("ticks", () => {
 	});
 });
 
+const D = 86_400;
+
 describe("queries", () => {
 	it("calendar.ticks returns ticks and the range edges", () => {
 		const h = new Harness();
 		h.open();
-		const r = h.q("calendar.ticks", { calendar: CALENDAR, from: 19723, to: 19723 + 60, granularity: { unit: "month", step: 1 } }) as CalendarTicks;
+		const r = h.q("calendar.ticks", { calendar: CALENDAR, from: 19723 * D, to: (19723 + 60) * D, granularity: { unit: "month", step: 1 } }) as CalendarTicks;
 		expect(r.ticks.map((t) => t.label)).toEqual(["2024 AD January", "February", "March"]);
+		expect(r.ticks[1]!.t).toBe((19723 + 31) * D);
 		expect(r).toMatchObject({ before: null, after: null, calendarName: "Gregorian" });
-		const edge = h.q("calendar.ticks", { calendar: CALENDAR, from: -719200, to: -719000, granularity: { unit: "year", step: 1 } }) as CalendarTicks;
-		expect(edge.before).toBe(-719163);
+		const edge = h.q("calendar.ticks", { calendar: CALENDAR, from: -719200 * D, to: -719000 * D, granularity: { unit: "year", step: 1 } }) as CalendarTicks;
+		expect(edge.before).toBe(-719162 * D - 1);
 	});
 	it("calendar.ticks rejects bad arguments", () => {
 		const h = new Harness();
@@ -245,7 +248,7 @@ describe("queries", () => {
 		expect(bad({ calendar: CALENDAR, from: 0, to: 10, granularity: { unit: "month", step: 4 } }).ok).toBe(false);
 		expect(bad({ calendar: uuid(30), from: 0, to: 10, granularity: { unit: "day", step: 1 } }).ok).toBe(false);
 		expect(bad({ calendar: CALENDAR, from: 10, to: 0, granularity: { unit: "day", step: 1 } }).ok).toBe(false);
-		expect(bad({ calendar: CALENDAR, from: -719162, to: 2932896, granularity: { unit: "day", step: 1 } }).ok).toBe(false);
+		expect(bad({ calendar: CALENDAR, from: -719162 * D, to: 2932896 * D, granularity: { unit: "day", step: 1 } }).ok).toBe(false);
 	});
 	it("calendar.compiled gives the tables, and keeps its key across unrelated edits", () => {
 		const h = new Harness();
@@ -253,6 +256,7 @@ describe("queries", () => {
 		const a = h.q("calendar.compiled", { calendar: CALENDAR }) as CompiledCalendarData;
 		expect(a.view.tables.yearStart).toBeInstanceOf(Int32Array);
 		expect(a.view.names.months[0]!.name).toBe("January");
+		expect(a.view.clock).toEqual({ epoch: 0, dayNs: 86_400e9 });
 		const out = [0, 0, 0];
 		dayToDate(a.view.tables, 11016, out);
 		expect(out).toEqual([2000, 1, 29]);

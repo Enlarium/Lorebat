@@ -4,17 +4,17 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 7
+		"patch": 9
 	},
 	"name": "Wedding",
 	"kind": "general",
 	"start": {
 		"state": "exact",
-		"day": 9000
+		"t": 777600000
 	},
 	"end": {
 		"state": "exact",
-		"day": 9002
+		"t": 777772800
 	},
 	"category": "wedding",
 	"description": "Three days of feasting.",

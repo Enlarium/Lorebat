@@ -1,24 +1,20 @@
-// Changes to the bodies or the home world that move calendars (docs/format/calendars.md#editing-a-calendar).
+// Changes to the bodies that move calendars (docs/format/calendars.md#editing-a-calendar).
 //
-// A calendar's year and month come from the bodies it names, and its days from the home world,
-// so a change to either can change the cycles a calendar follows. For mean calendars that is a
-// calendar edit, so `mode` applies as in calendar.edit: cycle-aligned calendars are re-snapped
-// forward to an instant of their new cycles, and keep labels keeps the dates of the first mean
-// calendar that moved, in the timeline's order; the others move with the days.
+// A calendar's year and month come from the bodies it names, and its day from the world it is
+// kept on, so a change to a body can change the day of any calendar and the cycles a mean calendar
+// follows. Either changes the date stored instants show, so it is a calendar edit, and `mode`
+// applies as in calendar.edit: cycle-aligned calendars are re-snapped forward to an instant of
+// their new cycles, and keep labels keeps the dates of the first calendar that moved, in the
+// timeline's order; the others keep their instants.
 import type { CalendarEditMode, Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
 import type { Solution } from "../kernels/orbits/index.js";
 import { astronomy } from "../model/bodies.js";
-import { compileEntity, timelineOf } from "../model/calendars.js";
-import { applySpanShrink, labelMap, outsideSpan, remapProject, snapForward } from "../model/calendar-edit.js";
+import { compileEntity, timelineOf, type Span } from "../model/calendars.js";
+import { applySpanShrink, instantLabelMap, outsideSpan, remapProject, snapForward } from "../model/calendar-edit.js";
 import { calendarCycles } from "../model/cycles.js";
 import { nameOf } from "../model/names.js";
 import { ArgsError, confirm, done, reject, type CommandContext, type Outcome } from "../commands.js";
-
-interface Span {
-	minDay: number;
-	maxDay: number;
-}
 
 function calendarsOf(ctx: CommandContext, t: Entity): Entity[] {
 	return (t["calendars"] as Uuid[]).map((id) => ctx.store.get(id)).filter((c): c is Entity => c?.type === "calendar");
@@ -55,24 +51,36 @@ export function modeArg(v: unknown): CalendarEditMode | undefined {
 	return v;
 }
 
-/** The sky and every calendar's cycles before a change. */
+/** The sky, and every calendar's day length and cycles, before a change. */
 export interface SkyBefore {
 	sky: Solution;
+	days: Map<Uuid, number | null>;
 	cycles: Map<Uuid, string>;
+}
+
+function cyclesKey(c: ReturnType<typeof calendarCycles>): string {
+	return JSON.stringify(c.ok ? { sun: c.sun, moon: c.moon } : c);
 }
 
 export function skyBefore(ctx: CommandContext): SkyBefore {
 	const sky = astronomy(ctx.store);
 	const t = timelineOf(ctx.store);
+	const days = new Map<Uuid, number | null>();
 	const cycles = new Map<Uuid, string>();
-	if (t) for (const cal of calendarsOf(ctx, t)) cycles.set(cal.uuid, JSON.stringify(calendarCycles(cal, sky)));
-	return { sky, cycles };
+	if (t) {
+		for (const cal of calendarsOf(ctx, t)) {
+			const c = calendarCycles(cal, sky);
+			days.set(cal.uuid, c.ok ? c.clock.dayNs : null);
+			cycles.set(cal.uuid, cyclesKey(c));
+		}
+	}
+	return { sky, days, cycles };
 }
 
 /**
- * After a change to the bodies or the home world is in the transaction: refuses it when a
- * calendar can no longer follow its bodies, and treats it as a calendar edit of every mean
- * calendar whose cycles moved. Without `mode`, such a change is refused with needsMode, so the
+ * After a change to the bodies is in the transaction: refuses it when a calendar can no longer
+ * follow its bodies, and treats it as a calendar edit of every calendar whose day changed and every
+ * mean calendar whose cycles moved. Without `mode`, such a change is refused with needsMode, so the
  * client can ask which to keep and send it again.
  */
 export function settleSky(ctx: CommandContext, before: SkyBefore, mode: CalendarEditMode | undefined): Outcome {
@@ -83,22 +91,24 @@ export function settleSky(ctx: CommandContext, before: SkyBefore, mode: Calendar
 	for (const cal of calendarsOf(ctx, t)) {
 		const c = calendarCycles(cal, sky);
 		if (!c.ok) return reject("invalidCalendar", `${String(cal["name"])} couldn't be computed after this: it ${c.message}.`, [cal.uuid]);
-		if (JSON.stringify(c) !== before.cycles.get(cal.uuid)) moved.push(cal);
+		const dayMoved = before.days.get(cal.uuid) !== c.clock.dayNs;
+		const cyclesMoved = cal["intercalation"] === "mean" && cyclesKey(c) !== before.cycles.get(cal.uuid);
+		if (dayMoved || cyclesMoved) moved.push(cal);
+	}
+	if (moved.length > 0 && mode === undefined) {
+		const names = moved.map((c) => String(c["name"]));
+		return reject("needsMode", `This changes the day, year or month of ${names.join(", ")}, so moments already on the timeline can keep their dates or their place.`, moved.map((c) => c.uuid));
 	}
 	const mean = moved.filter((c) => c["intercalation"] === "mean");
-	if (mean.length > 0 && mode === undefined) {
-		const names = mean.map((c) => String(c["name"]));
-		return reject("needsMode", `This changes the year or month of ${names.join(", ")}, so days already on the timeline can keep their dates or their place.`, mean.map((c) => c.uuid));
-	}
-	const anchor = mode === "keepLabels" ? mean[0] : undefined;
+	const anchor = mode === "keepLabels" ? moved[0] : undefined;
 	const oldTables = anchor ? compileEntity(anchor, t, before.sky) : null;
 	if (oldTables && !oldTables.ok) return reject("invalidCalendar", `${String(anchor!["name"])} as stored can't be computed, so its labels can't be kept: ${oldTables.message}.`, [anchor!.uuid]);
 
 	const resnap = (cal: Entity): Outcome | null => {
-		if (cal["align"] === "manual") return null;
-		const day = snapForward(cal, sky, cal["epochDay"] as number);
-		if (day === null) return reject("invalidCalendar", `${String(cal["name"])} finds no day to start on with its new cycles.`, [cal.uuid]);
-		if (day !== cal["epochDay"]) ctx.tx.update(cal.uuid, (c) => (c["epochDay"] = day));
+		if (cal["intercalation"] !== "mean" || cal["align"] === "manual") return null;
+		const epoch = snapForward(cal, sky, cal["epoch"] as number);
+		if (epoch === null) return reject("invalidCalendar", `${String(cal["name"])} finds no day to start on with its new cycles.`, [cal.uuid]);
+		if (epoch !== cal["epoch"]) ctx.tx.update(cal.uuid, (c) => (c["epoch"] = epoch));
 		return null;
 	};
 	if (anchor && oldTables?.ok) {
@@ -108,8 +118,8 @@ export function settleSky(ctx: CommandContext, before: SkyBefore, mode: Calendar
 		const newTables = compileEntity(now, t, sky);
 		if (!newTables.ok) return reject("invalidCalendar", `${String(anchor["name"])} can't be computed with its new cycles: ${newTables.message}.`, [anchor.uuid]);
 		const ids = (e: Entity) => (e["months"] as { id: Uuid }[]).map((m) => m.id);
-		// Maps every stored day, and the epochs of the other calendars (re-snapping aligned ones).
-		remapProject(ctx.tx, ctx.store, anchor.uuid, labelMap(oldTables.tables, ids(anchor), newTables.tables, ids(now)), t, sky);
+		// Maps every stored instant, and the epochs of the other calendars (re-snapping aligned ones).
+		remapProject(ctx.tx, ctx.store, anchor.uuid, instantLabelMap(oldTables, ids(anchor), newTables, ids(now)), t, sky);
 	} else {
 		for (const cal of mean) {
 			const failed = resnap(cal);

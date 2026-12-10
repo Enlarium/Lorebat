@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "objects/time-difference.schema.json",
 	"title": "TimeDifference",
-	"description": "An ordered list of operations applied to a starting day, evaluated in the calendar of the binding or recurrence that owns it. See docs/format/calendars.md#time-differences.",
+	"description": "An ordered list of operations applied to a starting instant, evaluated in the calendar of the binding or recurrence that owns it. See docs/format/calendars.md#time-differences.",
 	"type": "array",
 	"items": {
 		"oneOf": [
@@ -17,11 +17,15 @@
 					},
 					"unit": {
 						"enum": [
+							"second",
+							"minute",
+							"hour",
 							"day",
 							"week",
 							"month",
 							"year"
-						]
+						],
+						"description": "second, minute and hour are SI. day is a day of the owner's calendar, or 86 400 s when it names none. week, month and year need a calendar."
 					}
 				},
 				"required": [

@@ -7,52 +7,65 @@ import type { Decimal, Quantity, QuantityUnit } from "./types.js";
 
 export type { Decimal, Quantity };
 export type Unit = QuantityUnit;
-export type Dimension = "mass" | "length" | "time" | "angularMomentum" | "luminosity" | "temperature" | "pressure" | "magneticField" | "massRate";
+export type Dimension = "mass" | "length" | "time" | "luminosity" | "temperature" | "pressure" | "magneticField" | "massRate" | "density" | "acceleration" | "speed";
 
 /** Newtonian constant of gravitation, CODATA 2018, m³ kg⁻¹ s⁻². */
 export const G = 6.6743e-11;
 /** Stefan–Boltzmann constant, W m⁻² K⁻⁴. */
 export const SIGMA = 5.670374419e-8;
+/** Speed of light, m/s. */
+export const C = 299_792_458;
+/** Boltzmann constant, J/K. */
+export const BOLTZMANN = 1.380649e-23;
+/** Avogadro constant, mol⁻¹. */
+export const AVOGADRO = 6.02214076e23;
 export const AU = 149_597_870_700;
 export const SOLAR_LUMINOSITY = 3.828e26;
+/** The Sun's effective temperature, K (IAU 2015). */
+export const SOLAR_TEMPERATURE = 5772;
+/** Absolute bolometric magnitude of the Sun (IAU 2015). */
+export const SOLAR_BOLOMETRIC_MAGNITUDE = 4.74;
 export const EARTH_DAY_S = 86_400;
 export const JULIAN_YEAR_S = 31_557_600;
 export const SOLAR_MASS = 1.98841e30;
 export const SOLAR_RADIUS = 6.957e8;
+export const JUPITER_MASS = 1.89812e27;
+/** Jupiter's mean radius, m. */
+export const JUPITER_RADIUS = 6.9911e7;
 export const EARTH_MASS = 5.97217e24;
-export const EARTH_RADIUS = 6.3781e6;
+/** Earth's mean radius, m. */
+export const EARTH_RADIUS = 6.371e6;
 /** Molar gas constant, J mol⁻¹ K⁻¹. */
 export const GAS_CONSTANT = 8.314462618;
 /** Standard gravity, m/s². */
 export const STANDARD_GRAVITY = 9.80665;
 
 /**
- * Every unit, with its dimension and its SI factor. `localDay` has no fixed factor: it is the
- * timeline's day, the home world's solar day (`dayLengthMs`). The factors are the format's definitions, so every client
- * converts alike; masses are the IAU 2015 nominal GM values divided by G. A unit with an
- * `offset` is affine: SI = value × factor + offset (only °C).
+ * Every unit, with its dimension and its SI factor. The factors are the format's definitions, so every client converts alike; masses are the IAU 2015 nominal GM values divided
+ * by G. A unit with an `offset` is affine: SI = value × factor + offset (only °C). The bolometric
+ * magnitude is logarithmic: L = L☉ × 10^((4.74 − value) / 2.5).
  */
-export const UNITS: Readonly<Record<Unit, { dimension: Dimension; factor: number | "localDay"; offset?: number; label: string }>> = {
+export const UNITS: Readonly<Record<Unit, { dimension: Dimension; factor: number | "magnitude"; offset?: number; label: string }>> = {
 	kg: { dimension: "mass", factor: 1, label: "kg" },
 	earthMass: { dimension: "mass", factor: EARTH_MASS, label: "M⊕" },
-	jupiterMass: { dimension: "mass", factor: 1.89812e27, label: "M♃" },
+	jupiterMass: { dimension: "mass", factor: JUPITER_MASS, label: "M♃" },
 	solarMass: { dimension: "mass", factor: SOLAR_MASS, label: "M☉" },
 	m: { dimension: "length", factor: 1, label: "m" },
 	km: { dimension: "length", factor: 1000, label: "km" },
 	earthRadius: { dimension: "length", factor: EARTH_RADIUS, label: "R⊕" },
-	jupiterRadius: { dimension: "length", factor: 7.1492e7, label: "R♃" },
+	jupiterRadius: { dimension: "length", factor: JUPITER_RADIUS, label: "R♃" },
 	solarRadius: { dimension: "length", factor: SOLAR_RADIUS, label: "R☉" },
 	au: { dimension: "length", factor: AU, label: "au" },
+	ms: { dimension: "time", factor: 0.001, label: "ms" },
 	s: { dimension: "time", factor: 1, label: "s" },
 	h: { dimension: "time", factor: 3600, label: "h" },
 	earthDay: { dimension: "time", factor: EARTH_DAY_S, label: "Earth days" },
-	localDay: { dimension: "time", factor: "localDay", label: "days" },
 	julianYear: { dimension: "time", factor: JULIAN_YEAR_S, label: "years" },
 	megayear: { dimension: "time", factor: 1e6 * JULIAN_YEAR_S, label: "Myr" },
 	gigayear: { dimension: "time", factor: 1e9 * JULIAN_YEAR_S, label: "Gyr" },
-	kgm2s: { dimension: "angularMomentum", factor: 1, label: "kg·m²/s" },
 	W: { dimension: "luminosity", factor: 1, label: "W" },
 	solarLuminosity: { dimension: "luminosity", factor: SOLAR_LUMINOSITY, label: "L☉" },
+	bolometricMagnitude: { dimension: "luminosity", factor: "magnitude", label: "M_bol" },
 	K: { dimension: "temperature", factor: 1, label: "K" },
 	celsius: { dimension: "temperature", factor: 1, offset: 273.15, label: "°C" },
 	Pa: { dimension: "pressure", factor: 1, label: "Pa" },
@@ -63,6 +76,12 @@ export const UNITS: Readonly<Record<Unit, { dimension: Dimension; factor: number
 	tesla: { dimension: "magneticField", factor: 1, label: "T" },
 	kgPerS: { dimension: "massRate", factor: 1, label: "kg/s" },
 	solarMassPerYear: { dimension: "massRate", factor: SOLAR_MASS / JULIAN_YEAR_S, label: "M☉/yr" },
+	kgPerM3: { dimension: "density", factor: 1, label: "kg/m³" },
+	gPerCm3: { dimension: "density", factor: 1000, label: "g/cm³" },
+	mPerS2: { dimension: "acceleration", factor: 1, label: "m/s²" },
+	standardGravity: { dimension: "acceleration", factor: STANDARD_GRAVITY, label: "g" },
+	mPerS: { dimension: "speed", factor: 1, label: "m/s" },
+	kmPerS: { dimension: "speed", factor: 1000, label: "km/s" },
 };
 
 export function unitsOf(dimension: Dimension): Unit[] {
@@ -73,10 +92,10 @@ export function isUnit(value: unknown): value is Unit {
 	return typeof value === "string" && Object.hasOwn(UNITS, value);
 }
 
-/** The SI factor of a unit, given the timeline's day length. Affine units also have an offset. */
-export function unitFactor(unit: Unit, dayLengthMs: number): number {
+/** The SI factor of a linear unit. Affine units also have an offset; the magnitude has none (1). */
+export function unitFactor(unit: Unit): number {
 	const f = UNITS[unit].factor;
-	return f === "localDay" ? dayLengthMs / 1000 : f;
+	return f === "magnitude" ? 1 : f;
 }
 
 /** The value of a decimal as a double, correctly rounded. */
@@ -85,18 +104,20 @@ export function decimalValue(d: Decimal): number {
 }
 
 /** A quantity in SI units. */
-export function toSI(q: Quantity, dayLengthMs: number): number {
-	return valueToSI(decimalValue(q), q.unit, dayLengthMs);
+export function toSI(q: Quantity): number {
+	return valueToSI(decimalValue(q), q.unit);
 }
 
 /** A number in a unit, in SI units. */
-export function valueToSI(value: number, unit: Unit, dayLengthMs: number): number {
-	return value * unitFactor(unit, dayLengthMs) + (UNITS[unit].offset ?? 0);
+export function valueToSI(value: number, unit: Unit): number {
+	if (UNITS[unit].factor === "magnitude") return SOLAR_LUMINOSITY * 10 ** ((SOLAR_BOLOMETRIC_MAGNITUDE - value) / 2.5);
+	return value * unitFactor(unit) + (UNITS[unit].offset ?? 0);
 }
 
 /** An SI value expressed in a unit. */
-export function fromSI(value: number, unit: Unit, dayLengthMs: number): number {
-	return (value - (UNITS[unit].offset ?? 0)) / unitFactor(unit, dayLengthMs);
+export function fromSI(value: number, unit: Unit): number {
+	if (UNITS[unit].factor === "magnitude") return SOLAR_BOLOMETRIC_MAGNITUDE - 2.5 * Math.log10(value / SOLAR_LUMINOSITY);
+	return (value - (UNITS[unit].offset ?? 0)) / unitFactor(unit);
 }
 
 /**

@@ -2,13 +2,13 @@
 import type { Version } from "@lorebat/protocol";
 
 /** The version this engine reads and writes. */
-export const CURRENT_VERSION: Readonly<Version> = Object.freeze({ major: 0, minor: 0, patch: 7 });
+export const CURRENT_VERSION: Readonly<Version> = Object.freeze({ major: 0, minor: 0, patch: 9 });
 
 /**
  * Versions this engine can read. Before 1.0.0 the shape changes without migrations, so only
  * versions the current one reads unchanged are listed; from 1.0.0 every older version is, through
- * migrations. 0.0.7 dropped the timeline's cycles and day length: calendars follow bodies, so no
- * earlier file is read.
+ * migrations. 0.0.9 stores moments as instants in SI seconds instead of days of a home world, so
+ * no earlier file is read.
  */
 const READABLE: readonly Version[] = [CURRENT_VERSION];
 

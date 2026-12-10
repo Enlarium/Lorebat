@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "entities/view.schema.json",
 	"title": "View",
-	"description": "Saved view state shared by every viewport: cursors, the global filter and the timeline strands. Root entity, one per project, stored as view.json.",
+	"description": "Saved view state shared by every viewport: cursors, the calendar each view displays, the global filter and the timeline strands. Root entity, one per project, stored as view.json.",
 	"type": "object",
 	"allOf": [
 		{
@@ -17,18 +17,54 @@
 			"type": "object",
 			"properties": {
 				"current": {
-					"type": "integer"
+					"type": "integer",
+					"minimum": -9007199254740990,
+					"maximum": 9007199254740990
 				},
 				"inspection": {
 					"type": [
 						"integer",
 						"null"
-					]
+					],
+					"minimum": -9007199254740990,
+					"maximum": 9007199254740990
 				}
 			},
 			"required": [
 				"current",
 				"inspection"
+			],
+			"additionalProperties": false,
+			"description": "Instants, SI seconds."
+		},
+		"display": {
+			"type": "object",
+			"description": "The calendar each view shows dates in, or null for the counter (a duration from t = 0 in SI units).",
+			"properties": {
+				"timeline": {
+					"oneOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "../common/uuid.schema.json"
+						}
+					]
+				},
+				"astronomy": {
+					"oneOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "../common/uuid.schema.json"
+						}
+					]
+				}
+			},
+			"required": [
+				"timeline",
+				"astronomy"
 			],
 			"additionalProperties": false
 		},
@@ -69,6 +105,7 @@
 	},
 	"required": [
 		"cursors",
+		"display",
 		"globalFilter",
 		"strands"
 	],

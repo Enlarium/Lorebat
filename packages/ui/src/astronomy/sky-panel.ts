@@ -1,11 +1,13 @@
 // The Sky position and Occultations calculators: docs/design/astronomy.md#display.
 //
-// Sky position: the other bodies of the system as seen from an observer on the shown day, from its
-// centre or from a place on it. Occultations: eclipses and transits found by a search from the
-// shown day over a span, each result a link to its peak.
+// Sky position: the other bodies of the system as seen from an observer at the shown instant, from
+// its centre or from a place on it. Occultations: eclipses and transits found by a search from the
+// shown instant over a span, each result a link to its peak. Moments are shown in the display
+// calendar of the astronomy view, or on the counter.
 import type { AstronomyEclipses, AstronomyInfo, AstronomySky, BodyInfo, Uuid } from "@lorebat/protocol";
+import { valueOf } from "@lorebat/engine/orbits";
 import type { EngineClient } from "@lorebat/client";
-import { formatDay, type CalendarView } from "@lorebat/engine/calendar";
+import { formatCounter, formatInstant, type CalendarView } from "@lorebat/engine/calendar";
 import { clear, h } from "../dom.js";
 import { LiveQuery } from "../timeline/live.js";
 
@@ -13,8 +15,10 @@ export interface SkyHost {
 	client: EngineClient;
 	astronomy(): AstronomyInfo | null;
 	system(): Uuid | null;
-	day(): number | null;
-	setDay(day: number): void;
+	/** The instant shown, s. */
+	t(): number | null;
+	setT(t: number): void;
+	/** The display calendar; null for the counter. */
 	calendar(): CalendarView | null;
 }
 
@@ -37,15 +41,13 @@ export function showDeg(deg: number, signed = true): string {
 	return signed && deg >= 0 ? `+${t}°` : `${t.replace("-", "−")}°`;
 }
 
-/** A fractional day as its date and the time of day in 24 hours of that day. */
-export function showMoment(view: CalendarView | null, day: number): string {
-	const whole = Math.floor(day);
-	const minutes = Math.min(24 * 60 - 1, Math.round((day - whole) * 24 * 60));
-	const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-	return `${view ? formatDay(view, whole).text : `Day ${whole}`} ${time}`;
+/** An instant as its date and local time in the display calendar (an hour being a 24th of its day), or on the counter. */
+export function showMoment(view: CalendarView | null, t: number): string {
+	const s = Math.round(t);
+	return view ? formatInstant(view, s).text : formatCounter(s);
 }
 
-/** The observer picker both calculators start with: the home world first, else a planet. */
+/** The observer picker both calculators start with: a planet first. */
 abstract class ObserverCalculator {
 	readonly element: HTMLElement;
 	protected readonly observerSelect = h("select", { "aria-label": "Observer" });
@@ -68,12 +70,11 @@ abstract class ObserverCalculator {
 	protected refreshObservers(): void {
 		const a = this.host.astronomy();
 		const system = this.host.system();
-		const bodies = a && system ? a.bodies.filter((b) => b.system === system && b.given.kind !== "system") : [];
+		const bodies = a && system ? a.bodies.filter((b) => b.system === system && b.given.class !== "belt") : [];
 		if (!bodies.some((b) => b.uuid === this.observer)) {
-			const home = bodies.find((b) => b.uuid === a?.home);
-			this.observer = (home ?? bodies.find((b) => b.given.kind === "planet") ?? bodies[0])?.uuid ?? null;
+			this.observer = (bodies.find((b) => b.depth === 1 && b.given.class !== "star") ?? bodies[0])?.uuid ?? null;
 		}
-		clear(this.observerSelect, bodies.map((b) => h("option", { value: b.uuid, selected: b.uuid === this.observer }, `${"  ".repeat(b.depth - 1)}${b.given.name}`)));
+		clear(this.observerSelect, bodies.map((b) => h("option", { value: b.uuid, selected: b.uuid === this.observer }, `${"  ".repeat(b.depth)}${b.given.name}`)));
 	}
 
 	protected name(id: Uuid): string {
@@ -99,7 +100,7 @@ export class SkyCalculator extends ObserverCalculator {
 		);
 	}
 
-	/** Shown: starts following the shown day. */
+	/** Shown: starts following the shown instant. */
 	open(): void {
 		if (!this.live) this.live = new LiveQuery(this.host.client, "astronomy.sky", (r) => this.show(r));
 		this.refresh();
@@ -117,8 +118,8 @@ export class SkyCalculator extends ObserverCalculator {
 		this.request();
 	}
 
-	/** After the shown day changed. */
-	dayChanged(): void {
+	/** After the shown instant changed. */
+	timeChanged(): void {
 		this.request();
 	}
 
@@ -127,8 +128,8 @@ export class SkyCalculator extends ObserverCalculator {
 	}
 
 	private request(): void {
-		const day = this.host.day();
-		if (!this.live || this.observer === null || day === null) {
+		const t = this.host.t();
+		if (!this.live || this.observer === null || t === null) {
 			clear(this.skyResult, this.observer === null ? "No bodies to look from." : "");
 			return;
 		}
@@ -137,7 +138,7 @@ export class SkyCalculator extends ObserverCalculator {
 			clear(this.skyResult, "Latitude is from −90 to 90 and longitude from −360 to 360, both in degrees.");
 			return;
 		}
-		this.live.request({ observer: this.observer, day, ...(place ?? {}) });
+		this.live.request({ observer: this.observer, t, ...(place ?? {}) });
 	}
 
 	private place(): { lat: number; lon: number } | null | "invalid" {
@@ -185,7 +186,7 @@ export class SkyCalculator extends ObserverCalculator {
 
 }
 
-/** Occultations: eclipses and transits seen from the observer, searched from the shown day. */
+/** Occultations: eclipses and transits seen from the observer, searched from the shown instant. */
 export class OccultationCalculator extends ObserverCalculator {
 	private readonly spanSelect = h("select", { "aria-label": "Search span" }, SPANS.map(([l, n]) => h("option", { value: String(n) }, l)));
 	private readonly eclipseResult = h("div", { class: "as-eclipse-result" });
@@ -215,16 +216,17 @@ export class OccultationCalculator extends ObserverCalculator {
 
 	private async findEclipses(): Promise<void> {
 		const a = this.host.astronomy();
-		const day = this.host.day();
-		if (!a || this.observer === null || day === null) return;
+		const t = this.host.t();
+		if (!a || this.observer === null || t === null) return;
 		const o = a.bodies.find((b) => b.uuid === this.observer);
 		const year = yearOf(o, a);
-		const to = day + Math.min(200_000, Number(this.spanSelect.value) * year);
+		const from = Math.round(t);
+		const to = from + Math.min(200_000 * 86_400, Math.round(Number(this.spanSelect.value) * year));
 		const run = ++this.search;
 		clear(this.eclipseResult, "Searching…");
 		let r: AstronomyEclipses;
 		try {
-			r = await this.host.client.query("astronomy.eclipses", { observer: this.observer, from: day, to });
+			r = await this.host.client.query("astronomy.eclipses", { observer: this.observer, from, to });
 		} catch (e) {
 			if (run === this.search) clear(this.eclipseResult, String(e instanceof Error ? e.message : e));
 			return;
@@ -241,7 +243,7 @@ export class OccultationCalculator extends ObserverCalculator {
 					h(
 						"li",
 						null,
-						h("button", { type: "button", class: "link", title: `${showMoment(view, e.start)} to ${showMoment(view, e.end)}`, onclick: () => this.host.setDay(e.peak) }, showMoment(view, e.peak)),
+						h("button", { type: "button", class: "link", title: `${showMoment(view, e.start)} to ${showMoment(view, e.end)}`, onclick: () => this.host.setT(e.peak) }, showMoment(view, e.peak)),
 						` ${KIND[e.kind]}: ${this.name(e.near)} over ${this.name(e.far)}${e.kind === "lunar" ? ` (from ${this.name(e.from)})` : ""}, ${e.type}, ${Math.round(e.coverage * 100)} %`,
 					),
 				),
@@ -251,10 +253,10 @@ export class OccultationCalculator extends ObserverCalculator {
 	}
 }
 
-/** A year for the search span, in days: the observer's (or for a moon, its planet's), else 365. */
+/** A year for the search span, s: the observer's (or for a moon, its planet's), else a Julian year. */
 function yearOf(o: BodyInfo | undefined, a: AstronomyInfo): number {
-	const daySeconds = a.dayLengthMs / 1000;
-	const parent = o?.given.kind === "moon" ? a.bodies.find((b) => b.uuid === o.given.parent) : o;
-	const p = parent?.derived.period ?? null;
-	return p !== null ? p / daySeconds : 365;
+	const link = o?.derived.light ? a.bodies.find((b) => b.uuid === o.given.parent && b.derived.light === o.derived.light && b.uuid !== o.derived.light) : undefined;
+	const year = link ?? o;
+	const p = year ? valueOf(year.derived, "period") : null;
+	return p !== null ? p : 31_557_600;
 }

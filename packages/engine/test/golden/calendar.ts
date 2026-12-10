@@ -1,5 +1,9 @@
 // Loads the calendar golden vectors (test/golden/calendar/*.json) as entities: names become
 // uuids, and each calendar, the timeline and its bodies are checked against their schemas.
+//
+// Every golden calendar is kept on the golden Earth, whose day is exactly 86 400 s, so the
+// vectors give days as standard days from t = 0 (instant = day × 86 400): the suite maps them to
+// and from each calendar's local days through its clock.
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Entity } from "../../src/io/load.js";
@@ -31,7 +35,7 @@ export interface GoldenCalendar {
 	timeline: Entity;
 	/** The bodies of the timeline, solved: what the calendar's cycles come from. */
 	sky: Solution;
-	/** Era boundary events by uuid, with their exact start days. */
+	/** Era boundary events by uuid, with their exact start days (standard days from t = 0). */
 	events: Map<string, number>;
 	monthIndex: (name: string) => number;
 	vectors: Vector[];
@@ -45,7 +49,7 @@ function check(e: Entity, file: string): Entity {
 	return e;
 }
 
-/** The golden timeline and its bodies: names become uuids, parents and the home world resolved by name. */
+/** The golden timeline and its bodies: names become uuids, parents resolved by name. */
 export function goldenTimeline(): { timeline: Entity; bodies: Entity[]; bodyIds: Map<string, string>; sky: Solution } {
 	const t = read("timeline.json");
 	const raw = t["bodies"] as Record<string, unknown>[];
@@ -56,8 +60,8 @@ export function goldenTimeline(): { timeline: Entity; bodies: Entity[]; bodyIds:
 		return u;
 	};
 	const bodies = raw.map((b) => check({ uuid: byName(b["name"]), type: "body", version: { ...CURRENT_VERSION }, ...b, parent: b["parent"] === null ? null : byName(b["parent"]) } as Entity, "timeline.json"));
-	const timeline = { uuid: uuid(899), type: "timeline", version: { ...CURRENT_VERSION }, calendars: [uuid(1)], span: t["span"], home: byName(t["home"]) } as Entity;
-	const sky = solveSky(bodyRecords(bodies), timeline["home"] as string);
+	const timeline = { uuid: uuid(899), type: "timeline", version: { ...CURRENT_VERSION }, calendars: [uuid(1)], span: t["span"] } as Entity;
+	const sky = solveSky(bodyRecords(bodies));
 	return { timeline: check(timeline, "timeline.json"), bodies, bodyIds, sky };
 }
 

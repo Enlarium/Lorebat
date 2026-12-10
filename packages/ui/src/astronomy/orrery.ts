@@ -1,13 +1,17 @@
-// The orrery: a top-down SVG view of one body and what orbits it, on the shown day
+// The orrery: a top-down SVG view of one body and its neighbourhood, on the shown day
 // (docs/design/astronomy.md#display). Drawn whole on each new set of positions.
 //
-// Distances are mapped radially from the focus, so only shapes centred on it keep their form: orbit
-// lines are drawn for the focus's own satellites only, and each habitable zone is a ring centred on
-// the body whose light makes it.
+// Distances are mapped radially from the focus, so only shapes centred on it keep their form. Every
+// orbit, belt and ring within MAX_RELATION of the focus (relation.ts) is drawn, mapped point by
+// point, fainter the less related it is: around the focus they are exact, farther off lopsided.
+// The scale fits the focus's own orbit and its satellites'; what lies beyond runs off the edge. The
+// habitable zone is drawn only for the focus itself, as a ring around the centre.
 import type { AstronomyInfo, AstronomyPositions, BodyInfo, Uuid } from "@lorebat/protocol";
+import { valueOf } from "@lorebat/engine/orbits";
 import { svg } from "../dom.js";
 import { fitScale, project, radial, type ScaleKind } from "./scale.js";
 import { showShort } from "./quantity.js";
+import { fade, relations } from "./relation.js";
 
 export interface OrreryContext {
 	astro: AstronomyInfo;
@@ -21,9 +25,9 @@ export interface OrreryContext {
 	pick(id: Uuid): void;
 }
 
-const DOT: Record<string, number> = { system: 3, star: 8, planet: 5, moon: 3.5, minor: 2.5 };
-/** How many levels below the focus are drawn. */
-const LEVELS = 2;
+const DOT: Record<string, number> = { star: 8, remnant: 4, giant: 5.5, terrestrial: 4.5, minor: 2.5, belt: 0 };
+/** Steps around a belt or ring as drawn. */
+const BELT_STEPS = 128;
 
 export function renderOrrery(root: SVGSVGElement, ctx: OrreryContext): void {
 	const { astro, positions, width, height } = ctx;
@@ -34,64 +38,106 @@ export function renderOrrery(root: SVGSVGElement, ctx: OrreryContext): void {
 	const focus = byId.get(ctx.focus);
 	const centre = at.get(ctx.focus);
 	if (!focus || !centre) return;
-
-	// The focus, and its satellites a few levels down.
-	const shown: { body: BodyInfo; level: number }[] = [{ body: focus, level: 0 }];
-	for (let i = 0; i < shown.length; i++) {
-		const { body, level } = shown[i]!;
-		if (level >= LEVELS) continue;
-		for (const c of body.children) {
-			const child = byId.get(c);
-			if (child && at.has(c)) shown.push({ body: child, level: level + 1 });
-		}
-	}
+	const shownBodies = astro.bodies.filter((b) => at.has(b.uuid));
+	const related = relations(ctx.focus, shownBodies);
+	const parent = focus.given.parent ? byId.get(focus.given.parent) : undefined;
+	const parentAt = parent ? at.get(parent.uuid) : undefined;
+	const satellites = focus.children.map((c) => byId.get(c)).filter((c): c is BodyInfo => !!c && at.has(c.uuid));
 	const rel = (x: number, y: number): [number, number] => [x - centre.x, y - centre.y];
 
-	// Fit the farthest point of the direct satellites' orbits.
+	// Fit the farthest point of the direct satellites' orbits and of the focus's own; with no
+	// satellites, the inner tenth goes to the parent's distance.
 	let farthest = 0;
 	let nearest = Infinity;
-	for (const { body, level } of shown) {
-		if (level !== 1) continue;
+	for (const [x, y] of centre.orbit ?? []) farthest = Math.max(farthest, Math.hypot(...rel(x, y)));
+	if (parentAt) {
+		const d = Math.hypot(...rel(parentAt.x, parentAt.y));
+		farthest = Math.max(farthest, d);
+		if (d > 0 && satellites.length === 0) nearest = d;
+	}
+	for (const body of satellites) {
 		const p = at.get(body.uuid)!;
 		for (const [x, y] of p.orbit ?? [[p.x, p.y]]) farthest = Math.max(farthest, Math.hypot(...rel(x, y)));
-		if (body.derived.periapsis !== null) nearest = Math.min(nearest, body.derived.periapsis);
+		const peri = valueOf(body.derived, "periapsis") ?? valueOf(body.derived, "innerRadius");
+		if (peri !== null) nearest = Math.min(nearest, peri);
+		const outer = valueOf(body.derived, "outerRadius");
+		if (outer !== null) farthest = Math.max(farthest, outer);
 	}
 	const radius = Math.min(width, height) / 2 - 24;
 	const scale = fitScale(ctx.scale, Number.isFinite(nearest) ? nearest : farthest / 10, farthest, radius);
 	const toPx = (x: number, y: number) => project(scale, ...rel(x, y));
+	const fx = (n: number) => n.toFixed(1);
 
-	// Each shown light's habitable zone, centred on it.
-	for (const { body, level } of shown) {
-		const hz = body.derived.habitableZone;
-		if (!hz || level > 1 || hz.inner > scale.extent) continue;
+	// The focus's habitable zone, when it gives light: centred on it, where the mapping is exact.
+	const hzInner = valueOf(focus.derived, "habitableZoneInner"), hzOuter = valueOf(focus.derived, "habitableZoneOuter");
+	if (hzInner !== null && hzOuter !== null && hzInner <= scale.extent) {
+		const r1 = radial(scale, hzInner);
+		const r2 = radial(scale, Math.min(hzOuter, scale.extent));
+		root.append(svg("circle", { cx: 0, cy: 0, r: (r1 + r2) / 2, class: "as-hz", "stroke-width": Math.max(1, r2 - r1) }, svg("title", null, `Habitable zone of ${focus.given.name}`)));
+	}
+
+	// Belts and rings: bands around their parent's centre, each edge mapped point by point.
+	for (const body of shownBodies) {
+		const r = related.get(body.uuid);
+		if (body.given.class !== "belt" || r === undefined) continue;
+		const inner = valueOf(body.derived, "innerRadius"), outer = valueOf(body.derived, "outerRadius");
 		const p = at.get(body.uuid)!;
-		const [cx, cy] = toPx(p.x, p.y);
-		const r1 = radial(scale, hz.inner);
-		const r2 = radial(scale, Math.min(hz.outer, scale.extent));
+		if (inner === null || outer === null) continue;
+		const ring = (radius: number, reverse: boolean) => {
+			const pts: string[] = [];
+			for (let i = 0; i < BELT_STEPS; i++) {
+				const a = (2 * Math.PI * (reverse ? BELT_STEPS - i : i)) / BELT_STEPS;
+				pts.push(`${i === 0 ? "M" : "L"}${toPx(p.x + radius * Math.cos(a), p.y + radius * Math.sin(a)).map(fx).join(" ")}`);
+			}
+			return `${pts.join(" ")} Z`;
+		};
+		const selected = body.uuid === ctx.selected;
 		root.append(
-			svg("circle", { cx: cx.toFixed(1), cy: cy.toFixed(1), r: (r1 + r2) / 2, class: "as-hz", "stroke-width": Math.max(1, r2 - r1) }, svg("title", null, `Habitable zone of ${body.given.name}`)),
+			svg(
+				"path",
+				{ d: `${ring(outer, false)} ${ring(inner, true)}`, class: `as-belt as-${body.given.subtype ?? "belt"}${selected ? " selected" : ""}`, style: selected ? null : `--fade: ${fade(r)}`, onclick: () => ctx.pick(body.uuid) },
+				svg("title", null, describe(body)),
+			),
 		);
 	}
 
-	// Orbits of the focus's own satellites: a satellite's satellites circle a point off the centre.
-	for (const { body, level } of shown) {
+	// Orbits, faintest first so the closer ones draw over them. The focus's own is gold when it is
+	// the selection (a selected belt or ring centres its parent, whose orbit stays plain).
+	const orbits = shownBodies.filter((b) => related.has(b.uuid) && at.get(b.uuid)!.orbit).sort((a, b) => related.get(b.uuid)! - related.get(a.uuid)!);
+	for (const body of orbits) {
 		const p = at.get(body.uuid)!;
-		if (!p.orbit || level !== 1) continue;
-		const d = p.orbit.map(([x, y], i) => `${i === 0 ? "M" : "L"}${toPx(x, y).map((n) => n.toFixed(1)).join(" ")}`).join(" ");
-		root.append(svg("path", { d, class: `as-orbit${body.uuid === ctx.selected ? " selected" : ""}${body.warnings.length > 0 ? " warn" : ""}` }));
+		const r = related.get(body.uuid)!;
+		const d = p.orbit!.map(([x, y], i) => `${i === 0 ? "M" : "L"}${toPx(x, y).map(fx).join(" ")}`).join(" ");
+		const own = body.uuid === ctx.focus && ctx.focus === ctx.selected;
+		const selected = body.uuid === ctx.selected && !own;
+		const cls = `as-orbit${own ? " own" : ""}${selected ? " selected" : ""}${body.warnings.length > 0 ? " warn" : ""}`;
+		root.append(svg("path", { d, class: cls, style: own || selected ? null : `--fade: ${fade(r)}` }));
 	}
-	for (const { body, level } of shown) {
-		const p = at.get(body.uuid)!;
+
+	// Dots: every body whose orbit is drawn, the focus, and any body such an orbit goes around.
+	const dots = new Map<Uuid, number>([[ctx.focus, 1]]);
+	for (const [id, r] of related) {
+		const b = byId.get(id)!;
+		if (b.given.class === "belt") continue;
+		dots.set(id, Math.min(dots.get(id) ?? Infinity, r));
+		const c = b.given.parent;
+		if (c !== null && at.has(c)) dots.set(c, Math.min(dots.get(c) ?? Infinity, r));
+	}
+	if (parent && parentAt) dots.set(parent.uuid, Math.min(dots.get(parent.uuid) ?? Infinity, 1));
+	const labelled = (id: Uuid, r: number) => r <= 2 || id === ctx.focus || id === parent?.uuid;
+	for (const [id, r] of [...dots].sort((a, b) => b[1] - a[1])) {
+		const body = byId.get(id)!;
+		const p = at.get(id)!;
 		// Bodies at their parent's centre are drawn there, slightly apart when they share it.
 		const [x, y] = toPx(p.x, p.y);
-		const r = (DOT[body.given.kind] ?? 3) * (level === 2 ? 0.75 : 1);
+		const size = (DOT[body.given.class] ?? 3) * (r >= 3 ? 0.75 : 1);
 		const g = svg(
 			"g",
-			{ class: `as-dot as-${body.given.kind}${body.uuid === ctx.selected ? " selected" : ""}`, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, onclick: () => ctx.pick(body.uuid), tabindex: 0 },
-			svg("title", null, describe(body, astro)),
-			body.uuid === ctx.selected ? svg("circle", { r: r + 4, class: "as-ring" }) : null,
-			svg("circle", body.derived.star?.color ? { r, style: `fill: ${body.derived.star.color}` } : { r }),
-			level < 2 && body.given.kind !== "system" ? svg("text", { x: r + 3, y: -r - 2 }, body.given.name) : null,
+			{ class: `as-dot as-${body.given.class}${id === ctx.selected ? " selected" : ""}`, style: id === ctx.focus || id === ctx.selected ? null : `--fade: ${fade(r)}`, transform: `translate(${fx(x)} ${fx(y)})`, onclick: () => ctx.pick(id), tabindex: 0 },
+			svg("title", null, describe(body)),
+			id === ctx.selected ? svg("circle", { r: size + 4, class: "as-ring" }) : null,
+			svg("circle", body.derived.color ? { r: size, style: `fill: ${body.derived.color}` } : { r: size }),
+			labelled(id, r) ? svg("text", { x: size + 3, y: -size - 2 }, body.given.name) : null,
 		);
 		root.append(g);
 	}
@@ -99,15 +145,15 @@ export function renderOrrery(root: SVGSVGElement, ctx: OrreryContext): void {
 		svg(
 			"text",
 			{ x: -width / 2 + 8, y: height / 2 - 8, class: "as-scale-label" },
-			`${scale.kind === "log" ? "Log scale" : "To scale"} · edge ${showShort(scale.extent, "length", astro.dayLengthMs)}`,
+			`${scale.kind === "log" ? "Log scale" : "To scale"} · edge ${showShort(scale.extent, "length")}`,
 		),
 	);
 }
-
-function describe(b: BodyInfo, astro: AstronomyInfo): string {
+function describe(b: BodyInfo): string {
 	const parts = [b.given.name];
-	if (b.derived.period !== null) parts.push(`year ${showShort(b.derived.period, "time", astro.dayLengthMs)}`);
-	if (b.derived.semiMajorAxis !== null) parts.push(`distance ${showShort(b.derived.semiMajorAxis, "length", astro.dayLengthMs)}`);
+	const period = valueOf(b.derived, "period"), a = valueOf(b.derived, "semiMajorAxis");
+	if (period !== null) parts.push(`year ${showShort(period, "time")}`);
+	if (a !== null) parts.push(`distance ${showShort(a, "length")}`);
 	for (const w of b.warnings) parts.push(`⚠ ${w.message}`);
 	return parts.join("\n");
 }

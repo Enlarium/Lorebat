@@ -4,14 +4,14 @@ import { canonicalText } from "../src/io/canonical.js";
 import { validateEntity } from "../src/io/schema.js";
 import { readFixture, text, uuid } from "./helpers.js";
 
-const header = (type: string) => ({ uuid: uuid(1), type, version: { major: 0, minor: 0, patch: 7 } });
+const header = (type: string) => ({ uuid: uuid(1), type, version: { major: 0, minor: 0, patch: 9 } });
 const months = (names: string[], extra: (i: number) => object = () => ({})) =>
 	names.map((name, i) => ({ id: uuid(200 + i), name, ...extra(i) }));
 const EARTH = uuid(11);
 const MOON = uuid(12);
 
 const base = {
-	epochDay: 0,
+	epoch: 0,
 	epochYear: 1,
 	epochWeekday: 3,
 	yearNumbering: { kind: "astronomical" },
@@ -128,7 +128,7 @@ describe("recurrence schema", () => {
 	const event = JSON.parse(text(fixture.find((f) => f.path === `events/${uuid(43)}.json`)!)) as Record<string, unknown>;
 
 	it("keeps detached overrides in their own list, and links their events without an index", () => {
-		const detached = [{ status: "cancelled", expectedDay: 9000 }, { status: "materialized", expectedDay: 9135, event: uuid(43) }];
+		const detached = [{ status: "cancelled", expected: 9000 }, { status: "materialized", expected: 9135, event: uuid(43) }];
 		expect(validateEntity({ ...rule, detached })).toEqual({ ok: true });
 		expect(() => canonicalText({ ...rule, detached })).not.toThrow();
 		expect(validateEntity({ ...event, recurrence: { rule: uuid(60) } })).toEqual({ ok: true });
@@ -136,7 +136,7 @@ describe("recurrence schema", () => {
 
 	it("rejects an empty or indexed detached list", () => {
 		expect(validateEntity({ ...rule, detached: [] }).ok).toBe(false);
-		expect(validateEntity({ ...rule, detached: { "0": { status: "cancelled", expectedDay: 1 } } }).ok).toBe(false);
+		expect(validateEntity({ ...rule, detached: { "0": { status: "cancelled", expected: 1 } } }).ok).toBe(false);
 	});
 });
 

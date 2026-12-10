@@ -59,9 +59,9 @@ Comparisons give **yes**, **no** or **maybe**.
 
 ### Time differences
 
-A [TimeDifference](./data-model.md#timedifference) is applied to a value in the `calendar` of the binding or recurrence that owns it, as [Calendars](./calendars.md#time-differences) defines. Applied to a sentinel, it returns the sentinel. If a result leaves the timeline's `span`, it becomes the sentinel on that side. A difference is **unusable** as Calendars defines: it uses weeks, months or years while its owner's `calendar` is null or names no calendar, a `weekday` index is not below the calendar's number of weekdays, or an `at` month id names no month of the calendar.
+A [TimeDifference](./data-model.md#timedifference) is applied to a value in the `calendar` of the binding or recurrence that owns it, as [Calendars](./calendars.md#time-differences) defines. Applied to a sentinel, it returns the sentinel. If a result leaves the timeline's `span`, it becomes the sentinel on that side. A difference is **unusable** as Calendars defines: it uses days other than plain day shifts, weeks, months or years while its owner's `calendar` is null or names no calendar, a `weekday` index is not below the calendar's number of weekdays, or an `at` month id names no month of the calendar.
 
-The **span** below is the timeline's `span`, `minDay` to `maxDay`. No calendar is primary.
+The **span** below is the timeline's `span`, `min` to `max`, in seconds. Values compared below are instants. No calendar is primary.
 
 ### People and lifetimes
 
@@ -116,7 +116,6 @@ One-way references, with the type each must resolve to:
 | filter expressions: `place` | place |
 | filter expressions: `filter` | filter |
 | body `parent`, when not null | body |
-| timeline `home` | body that is not a system |
 | timeline cycle `body` | body |
 
 Two-way links, which must agree on both sides:
@@ -128,9 +127,11 @@ Two-way links, which must agree on both sides:
 
 Subjects: for a one-way reference, [the referring entity]. For a two-way mismatch, both entities, where both exist; otherwise the one that exists. For a filter expression in `view.json`, the view.
 
+A `display` calendar in `view.json` that names no calendar is not a reference either: the view shows the counter.
+
 Links inside article bodies ([entity links](./specification.md#entity-links)) are not references in the format's sense. A body link to a missing entity is shown as such by the wiki, and raises no warning.
 
-Timeline `calendars` and `home`, the body and month ids inside calendars (`body`, `satellite`, `leapMonth`, leap-rule `month`), and the project's root references, are not covered here: a failure in them is fatal (see [Validity](./specification.md#validity)). An `at` operation's `month` is checked as usability, by `binding.invalidated` and `recurrence.invalid`.
+Timeline `calendars`, the body and month ids inside calendars (`body`, `satellite`, `leapMonth`, leap-rule `month`), and the project's root references, are not covered here: a failure in them is fatal (see [Validity](./specification.md#validity)). An `at` operation's `month` is checked as usability, by `binding.invalidated` and `recurrence.invalid`.
 
 ### place.cycle
 
@@ -141,6 +142,8 @@ Subjects: [every place in the component]. One warning per component.
 ### body.cycle
 
 **Undismissable.** The graph of body → parent body, over references that resolve, has a strongly connected component of more than one body, or a body that is its own parent. Such bodies belong to no system, so nothing physical is computed for them.
+
+Physical checks on bodies (a body outside its parent's Hill sphere, crossing orbits, an implausible temperature …) are not rules of this registry: they are computed for display, never stored or dismissed, in three tiers (error, warning, hint), as the [Astronomy module spec](../Astronomy%20module%20spec.md#validation) defines them. An error never blocks a save.
 
 Subjects: [every body in the component]. One warning per component.
 
@@ -274,7 +277,7 @@ Subjects: [the recurrence].
 **Undismissable.** For a recurrence that doesn't fire `recurrence.invalid`, and an override at index `k`, under the current rule, either:
 
 - instance `k` doesn't exist: `k` ≥ `count` for a count end; the instance's start is after the end point (yes) for a time-point end; or the selector has no match in its period and `missing` is `skip`; or
-- instance `k`'s start day is not the override's `expectedDay`.
+- instance `k`'s start is not the override's `expected` instant.
 
 Subjects: [the recurrence]. One warning per recurrence, however many overrides are orphaned. Entries in `detached` are not checked here.
 

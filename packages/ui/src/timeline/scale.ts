@@ -1,42 +1,46 @@
-// Days to pixels and back, zoom, and the choices that follow from the zoom: the engine's
-// resolution and the date ticks' granularity. Pure, so it can be tested without a DOM.
+// Instants to pixels and back, zoom, and the choices that follow from the zoom: the engine's
+// resolution and the ticks' granularity. Pure, so it can be tested without a DOM. Instants are SI
+// seconds from t = 0 (docs/format/calendars.md#timeline-and-calendars).
 import type { Granularity } from "@lorebat/protocol";
+import { counterGranularity, type CounterGranularity } from "@lorebat/engine/calendar";
 
 /** The height of a marker; markers closer than this are clustered. */
 export const MARKER_PX = 12;
-/** The least space between two date ticks. */
+/** The least space between two ticks. */
 export const MIN_TICK_PX = 36;
-/** The closest zoom: pixels per day. */
-export const MAX_PX_PER_DAY = 48;
+/** The closest zoom: pixels per second (48 px a minute). */
+export const MAX_PX_PER_S = 48 / 60;
 
 export interface View {
-	/** The day at the top edge, fractional. */
-	topDay: number;
-	/** Pixels per day. */
-	ppd: number;
+	/** The instant at the top edge, fractional. */
+	top: number;
+	/** Pixels per second. */
+	pps: number;
 }
 
-export const dayToPx = (v: View, day: number): number => (day - v.topDay) * v.ppd;
-export const pxToDay = (v: View, px: number): number => v.topDay + px / v.ppd;
+export const tToPx = (v: View, t: number): number => (t - v.top) * v.pps;
+export const pxToT = (v: View, px: number): number => v.top + px / v.pps;
 
-/** The engine's resolution at a zoom: a power of two, so nearby zooms share a cached layout. */
-export function resolutionFor(ppd: number): number {
-	const days = MARKER_PX / ppd;
-	return days <= 1 ? 1 : 2 ** Math.ceil(Math.log2(days));
+/** The engine's resolution at a zoom, in seconds: a power of two, so nearby zooms share a cached layout. */
+export function resolutionFor(pps: number): number {
+	const seconds = MARKER_PX / pps;
+	return seconds <= 1 ? 1 : 2 ** Math.min(52, Math.ceil(Math.log2(seconds)));
 }
 
+/** A calendar's nominal lengths, in seconds; `week` in days. */
 export interface Nominal {
+	day: number;
 	meanYear: number;
 	meanMonth: number;
 	week: number;
 }
 
-/** The finest granularity whose ticks are at least MIN_TICK_PX apart. */
-export function granularityFor(ppd: number, n: Nominal): Granularity {
-	const fits = (days: number) => days * ppd >= MIN_TICK_PX;
-	for (const step of [1, 2, 5]) if (fits(step)) return { unit: "day", step };
-	if (n.week >= 5 && n.week < 10 && fits(n.week)) return { unit: "week", step: 1 };
-	if (fits(10)) return { unit: "day", step: 10 };
+/** The finest calendar granularity whose ticks are at least MIN_TICK_PX apart. */
+export function granularityFor(pps: number, n: Nominal): Granularity {
+	const fits = (seconds: number) => seconds * pps >= MIN_TICK_PX;
+	for (const step of [1, 2, 5]) if (fits(step * n.day)) return { unit: "day", step };
+	if (n.week >= 5 && n.week < 10 && fits(n.week * n.day)) return { unit: "week", step: 1 };
+	if (fits(10 * n.day)) return { unit: "day", step: 10 };
 	for (const step of [1, 2, 3, 6]) if (fits(step * n.meanMonth)) return { unit: "month", step };
 	for (let step = 1; ; ) {
 		if (fits(step * n.meanYear) || step >= 1e8) return { unit: "year", step };
@@ -45,33 +49,44 @@ export function granularityFor(ppd: number, n: Nominal): Granularity {
 	}
 }
 
-/** The zoom limits: at most MAX_PX_PER_DAY, at least the whole span with a margin. */
-export function zoomLimits(spanDays: number, heightPx: number): [number, number] {
-	const min = heightPx / Math.max(1, spanDays * 1.2);
-	return [Math.min(min, MAX_PX_PER_DAY), MAX_PX_PER_DAY];
+/** The local-hour step that fits between a calendar's day ticks, or null when days are too close for hours. */
+export function hourStepFor(pps: number, day: number): number | null {
+	for (const step of [1, 2, 3, 6, 12]) if ((step * day * pps) / 24 >= MIN_TICK_PX) return step;
+	return null;
 }
 
-/** Zooms by `factor`, keeping `anchorDay` at the same pixel. */
-export function zoomAt(v: View, anchorDay: number, factor: number, limits: [number, number]): View {
-	const ppd = Math.min(limits[1], Math.max(limits[0], v.ppd * factor));
-	const px = (anchorDay - v.topDay) * v.ppd;
-	return { ppd, topDay: anchorDay - px / ppd };
+/** The counter's granularity at a zoom. */
+export function counterGranularityFor(pps: number): CounterGranularity {
+	return counterGranularity(MIN_TICK_PX / pps);
+}
+
+/** The zoom limits: at most MAX_PX_PER_S, at least the whole span with a margin. */
+export function zoomLimits(spanSeconds: number, heightPx: number): [number, number] {
+	const min = heightPx / Math.max(1, spanSeconds * 1.2);
+	return [Math.min(min, MAX_PX_PER_S), MAX_PX_PER_S];
+}
+
+/** Zooms by `factor`, keeping `anchor` at the same pixel. */
+export function zoomAt(v: View, anchor: number, factor: number, limits: [number, number]): View {
+	const pps = Math.min(limits[1], Math.max(limits[0], v.pps * factor));
+	const px = (anchor - v.top) * v.pps;
+	return { pps, top: anchor - px / pps };
 }
 
 /** Keeps the view near the span: at most half a screen beyond either end. */
-export function clampTop(v: View, span: { minDay: number; maxDay: number }, heightPx: number): View {
-	const screen = heightPx / v.ppd;
-	const lo = span.minDay - screen / 2;
-	const hi = span.maxDay + 1 - screen / 2;
-	return { ppd: v.ppd, topDay: Math.min(hi, Math.max(lo, v.topDay)) };
+export function clampTop(v: View, span: { min: number; max: number }, heightPx: number): View {
+	const screen = heightPx / v.pps;
+	const lo = span.min - screen / 2;
+	const hi = span.max + 1 - screen / 2;
+	return { pps: v.pps, top: Math.min(hi, Math.max(lo, v.top)) };
 }
 
-/** A view showing [from, to] with a margin. */
+/** A view showing [from, to] with a margin, and at least a month. */
 export function fit(from: number, to: number, heightPx: number, limits: [number, number]): View {
-	const days = Math.max(30, (to - from) * 1.15);
-	const ppd = Math.min(limits[1], Math.max(limits[0], heightPx / days));
+	const seconds = Math.max(30 * 86_400, (to - from) * 1.15);
+	const pps = Math.min(limits[1], Math.max(limits[0], heightPx / seconds));
 	const center = (from + to + 1) / 2;
-	return { ppd, topDay: center - heightPx / ppd / 2 };
+	return { pps, top: center - heightPx / pps / 2 };
 }
 
 /** Merges [a, b] into sorted, non-overlapping ranges. */

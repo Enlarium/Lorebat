@@ -2,6 +2,7 @@
 import { monthLength, monthStart, rangeDays, weekday, yearIndex, yearOf } from "./convert.js";
 import { shownYear, yearText, type CalendarView } from "./format.js";
 import { F_INTERCALARY } from "./spec.js";
+import { dayOf, startOf } from "../time/clock.js";
 
 export type Granularity =
 	| { unit: "day"; step: number }
@@ -119,6 +120,24 @@ export function ticks(v: CalendarView, from: number, to: number, g: Granularity,
 			}
 			firstOfYear = false;
 		}
+	}
+	return out;
+}
+
+export interface InstantTick {
+	t: number;
+	label: string;
+	major: boolean;
+}
+
+/** `ticks` between two instants: each tick at the first second of its local day. */
+export function instantTicks(v: CalendarView, from: number, to: number, g: Granularity, limit = TICK_LIMIT): InstantTick[] | null {
+	const list = ticks(v, dayOf(v.clock, from), dayOf(v.clock, to), g, limit);
+	if (!list) return null;
+	const out: InstantTick[] = [];
+	for (const k of list) {
+		const t = startOf(v.clock, k.day);
+		if (t >= from && t <= to) out.push({ t, label: k.label, major: k.major });
 	}
 	return out;
 }

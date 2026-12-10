@@ -5,20 +5,26 @@
 // moved yet. Editing happens in the right panel: the Timeline editor (its span), the Calendars editor and the Event editor (the selected event,
 // or a new one).
 //
-// The engine lays out in days (timeline.window); this side turns days into pixels. Layers are
-// drawn relative to an anchor day and moved with a transform while scrolling, so a scroll
-// redraws nothing until new data arrives.
-import type { CalendarTicks, CompiledCalendarData, Granularity, TimelineInfo, TimelineWindow, TimelineWindowArgs, Uuid, WindowItem } from "@lorebat/protocol";
-import { formatDay, FUTURE, PAST, type CalendarView } from "@lorebat/engine/calendar";
+// Moments are SI seconds from t = 0 (docs/format/calendars.md#timeline-and-calendars). The
+// timeline shows them in the display calendar view.json names for it, or on the counter when it
+// names none; the choice is saved with view.setDisplay. The engine lays out in seconds
+// (timeline.window); this side turns seconds into pixels. Layers are drawn relative to an anchor
+// instant and moved with a transform while scrolling, so a scroll redraws nothing until new data
+// arrives.
+import type { CalendarTicks, CompiledCalendarData, Granularity, Tick, TimelineInfo, TimelineWindow, TimelineWindowArgs, Uuid, WindowItem } from "@lorebat/protocol";
+import { counterTicks, dayOf, formatCounter, formatInstant, FUTURE, instantIn, JULIAN_YEAR, PAST, timeText, type CalendarView } from "@lorebat/engine/calendar";
 import type { OpenProject } from "../project.js";
 import type { EditorEntry, Viewport } from "../shell.js";
 import { clear, h } from "../dom.js";
+import { DateReadout } from "../date-readout.js";
 import { LiveQuery } from "./live.js";
 import { EventPanel } from "./event-panel.js";
 import { CalendarPanel } from "./calendar-panel.js";
 import { SpanPanel } from "./span-panel.js";
 import { renderAxis, renderBands, renderGrid, renderStrand, type RenderContext } from "./render.js";
-import { addRange, clampTop, fit, granularityFor, MARKER_PX, pxToDay, resolutionFor, zoomAt, zoomLimits, type View } from "./scale.js";
+import { run } from "../commands.js";
+import { addRange, clampTop, counterGranularityFor, fit, granularityFor, hourStepFor, MARKER_PX, pxToT, resolutionFor, zoomAt, zoomLimits, type View } from "./scale.js";
+import type { Reckoning } from "./time-point-form.js";
 
 export class TimelineViewport implements Viewport {
 	readonly element: HTMLElement;
@@ -41,16 +47,18 @@ export class TimelineViewport implements Viewport {
 	private ticksLive: LiveQuery<"calendar.ticks"> | null = null;
 	private data: TimelineWindow | null = null;
 	private ticks: CalendarTicks | null = null;
+	/** What `ticks` were asked for. */
+	private ticksArgs: { calendar: Uuid; granularity: Granularity } | null = null;
 	private compiled: CompiledCalendarData | null = null;
 	private compiling: string | null = null;
 
-	private view: View = { topDay: 0, ppd: 1 };
+	private view: View = { top: 0, pps: 1 / 86_400 };
 	private positioned = false;
 	private calendarId: Uuid | null = null;
 	private expanded: [number, number][][] = [];
 	private selected: Uuid | null = null;
 	private active = false;
-	/** The anchor day the layers were last drawn at. */
+	/** The anchor instant the layers were last drawn at. */
 	private anchor = 0;
 	private frame = 0;
 	private routeTimer = 0;
@@ -64,8 +72,8 @@ export class TimelineViewport implements Viewport {
 	private readonly bands = h("div", { class: "tl-layer" });
 	private strandLayers: HTMLElement[] = [];
 	private readonly hover = h("div", { class: "tl-hover", hidden: true });
-	private readonly dateBox = h("div", { class: "tl-datebox" });
-	private readonly calendarSelect = h("select", { title: "Calendar shown", hidden: true });
+	private readonly dateBox = new DateReadout("tl-datebox");
+	private readonly calendarSelect = h("select", { title: "Show moments in a calendar, or as time since t = 0" });
 
 	constructor(private readonly project: OpenProject) {
 		this.toolbar = [
@@ -75,29 +83,35 @@ export class TimelineViewport implements Viewport {
 			this.calendarSelect,
 		];
 		this.calendarSelect.addEventListener("change", () => {
-			this.calendarId = this.calendarSelect.value;
+			const id = this.calendarSelect.value === "" ? null : this.calendarSelect.value;
+			this.calendarId = id;
 			void this.loadCalendar();
+			this.eventPanel.calendarChanged();
+			this.refreshPanels();
 			this.requestData(true);
+			this.schedule(true);
+			void run(this.project.client, "view.setDisplay", { view: "timeline", calendar: id });
 		});
 		const axisCol = h("div", { class: "tl-axis" }, this.axis);
 		const gridCol = h("div", { class: "tl-gridcol" }, this.bands, this.grid);
-		this.body.append(gridCol, axisCol, this.strandsBox, this.hover, this.dateBox);
+		this.body.append(gridCol, axisCol, this.strandsBox, this.hover, this.dateBox.element);
 		this.element = h("div", { class: "timeline" }, h("div", { class: "tl-main" }, this.heads, this.body));
 		this.wireInput();
 		new ResizeObserver(() => this.active && this.schedule(true)).observe(this.body);
 		const client = project.client;
 		this.eventPanel = new EventPanel({
 			client,
-			calendar: () => this.calendarView(),
-			defaultDay: () => this.centerDay(),
+			calendar: () => this.reckoning(),
+			defaultInstant: () => this.centerT(),
 			select: (id) => this.selectEvent(id),
 		});
-		this.spanPanel = new SpanPanel({ client, info: () => this.info, calendar: () => this.calendarView() });
+		this.spanPanel = new SpanPanel({ client, info: () => this.info, calendar: () => this.reckoning() });
 		this.calendarPanel = new CalendarPanel({
 			client,
 			calendars: () => this.info?.calendars.map((c) => ({ id: c.id, name: c.name })) ?? [],
 			shown: () => this.calendarId,
-			centerDay: () => this.centerDay(),
+			centerInstant: () => this.centerT(),
+			reckoning: () => this.reckoning(),
 		});
 	}
 
@@ -125,19 +139,19 @@ export class TimelineViewport implements Viewport {
 
 	async show(route: string[]): Promise<void> {
 		this.active = true;
-		const [dayText, event] = route;
+		const [tText, event] = route;
 		const routeKey = route.join("/");
 		if (!this.infoLive) {
 			this.infoLive = new LiveQuery(this.project.client, "timeline.info", (i) => this.infoChanged(i));
 			this.infoLive.request({});
 		}
 		await this.whenInfo();
-		const day = dayText !== undefined && /^-?\d+$/.test(dayText) ? Number(dayText) : null;
-		if (routeKey !== this.lastRoute && day !== null) {
-			// A link to a day: centre it, at a zoom where days can be told apart.
+		const t = tText !== undefined && /^-?\d+$/.test(tText) ? Number(tText) : null;
+		if (routeKey !== this.lastRoute && t !== null && Number.isSafeInteger(t)) {
+			// A link to a moment: centre it, at a zoom where days can be told apart.
 			const height = this.height();
-			const ppd = this.positioned ? Math.max(this.view.ppd, height / 120) : height / 60;
-			this.setView({ ppd, topDay: day + 0.5 - height / ppd / 2 });
+			const pps = this.positioned ? Math.max(this.view.pps, height / (120 * 86_400)) : height / (60 * 86_400);
+			this.setView({ pps, top: t - height / pps / 2 });
 			this.positioned = true;
 			if (event) this.selected = event;
 		} else if (!this.positioned) {
@@ -176,12 +190,13 @@ export class TimelineViewport implements Viewport {
 		const strandsChanged = !this.info || JSON.stringify(this.info.strands.map((s) => s.filter)) !== JSON.stringify(i.strands.map((s) => s.filter)) || JSON.stringify(this.info.globalFilter) !== JSON.stringify(i.globalFilter);
 		this.info = i;
 		if (strandsChanged || this.expanded.length !== i.strands.length) this.expanded = i.strands.map(() => []);
-		if (!this.calendarId || !i.calendars.some((c) => c.id === this.calendarId)) this.calendarId = i.calendars[0]?.id ?? null;
-		clear(
-			this.calendarSelect,
-			i.calendars.map((c) => h("option", { value: c.id, selected: c.id === this.calendarId }, c.name)),
-		);
-		this.calendarSelect.hidden = i.calendars.length < 2;
+		const shown = this.calendarId;
+		this.calendarId = i.display.timeline;
+		if (shown !== this.calendarId) this.eventPanel.calendarChanged();
+		clear(this.calendarSelect, [
+			h("option", { value: "", selected: this.calendarId === null }, "Counter (SI)"),
+			...i.calendars.map((c) => h("option", { value: c.id, selected: c.id === this.calendarId }, c.name)),
+		]);
 		this.buildColumns();
 		void this.loadCalendar();
 		this.infoWaiters.splice(0).forEach((w) => w());
@@ -214,13 +229,19 @@ export class TimelineViewport implements Viewport {
 		return this.compiled && this.compiled.calendar === this.calendarId ? this.compiled.view : null;
 	}
 
+	/** What moments are shown and entered in: the calendar, null for the counter, undefined while the calendar loads. */
+	private reckoning(): Reckoning | undefined {
+		if (this.calendarId === null) return null;
+		return this.calendarView() ?? undefined;
+	}
+
 	private height(): number {
 		return Math.max(100, this.body.clientHeight || window.innerHeight - 120);
 	}
 
 	private limits(): [number, number] {
-		const span = this.info?.span ?? { minDay: 0, maxDay: 365 };
-		return zoomLimits(span.maxDay - span.minDay + 1, this.height());
+		const span = this.info?.span ?? { min: 0, max: JULIAN_YEAR };
+		return zoomLimits(span.max - span.min + 1, this.height());
 	}
 
 	private setView(v: View): void {
@@ -231,23 +252,23 @@ export class TimelineViewport implements Viewport {
 	private wanted(): { window: TimelineWindowArgs; ticks: { calendar: Uuid; from: number; to: number; granularity: Granularity } | null } | null {
 		const info = this.info;
 		if (!info) return null;
-		const screen = this.height() / this.view.ppd;
+		const screen = this.height() / this.view.pps;
 		// One screen of overscan on each side, rounded so small scrolls reuse the same window.
 		const step = Math.max(1, 2 ** Math.ceil(Math.log2(screen / 2)));
-		let from = Math.floor((this.view.topDay - screen) / step) * step;
-		let to = Math.ceil((this.view.topDay + 2 * screen) / step) * step;
+		let from = Math.floor((this.view.top - screen) / step) * step;
+		let to = Math.ceil((this.view.top + 2 * screen) / step) * step;
 		// Past the span, ask for the indeterminate events too.
-		if (from <= info.span.minDay) from = PAST;
-		if (to >= info.span.maxDay) to = FUTURE;
+		if (from <= info.span.min) from = PAST;
+		if (to >= info.span.max) to = FUTURE;
 		const window: TimelineWindowArgs = {
 			from,
 			to,
 			globalFilter: info.globalFilter,
 			strands: info.strands.map((s, i) => ({ filter: s.filter, expanded: this.expanded[i] ?? [] })),
-			resolution: resolutionFor(this.view.ppd),
+			resolution: resolutionFor(this.view.pps),
 		};
 		const cal = info.calendars.find((c) => c.id === this.calendarId);
-		const ticks = cal ? { calendar: cal.id, from: Math.max(from, info.span.minDay - 1), to: Math.min(to, info.span.maxDay + 1), granularity: granularityFor(this.view.ppd, cal) } : null;
+		const ticks = cal?.day ? { calendar: cal.id, from: Math.max(from, info.span.min - 1), to: Math.min(to, info.span.max + 1), granularity: granularityFor(this.view.pps, { ...cal, day: cal.day }) } : null;
 		return { window, ticks };
 	}
 
@@ -260,14 +281,15 @@ export class TimelineViewport implements Viewport {
 			this.schedule(true);
 		});
 		const have = this.windowLive.args as TimelineWindowArgs | null;
-		const screen = this.height() / this.view.ppd;
-		const covered = have !== null && have.from <= this.view.topDay - screen / 2 && have.to >= this.view.topDay + 1.5 * screen;
+		const screen = this.height() / this.view.pps;
+		const covered = have !== null && have.from <= this.view.top - screen / 2 && have.to >= this.view.top + 1.5 * screen;
 		if (force || !covered || have.resolution !== want.window.resolution) {
 			if (!this.windowLive.wants(want.window)) this.windowLive.request(want.window);
 		}
 		if (want.ticks) {
 			this.ticksLive ??= new LiveQuery(this.project.client, "calendar.ticks", (r) => {
 				this.ticks = r;
+				this.ticksArgs = this.ticksLive?.args as typeof this.ticksArgs;
 				this.schedule(true);
 			});
 			const t = this.ticksLive.args as typeof want.ticks | null;
@@ -300,13 +322,13 @@ export class TimelineViewport implements Viewport {
 	}
 
 	private context(): RenderContext {
-		const screen = this.height() / this.view.ppd;
+		const screen = this.height() / this.view.pps;
 		return {
 			anchor: this.anchor,
-			ppd: this.view.ppd,
+			pps: this.view.pps,
 			span: this.info!.span,
-			from: Math.floor(this.view.topDay - screen),
-			to: Math.ceil(this.view.topDay + 2 * screen),
+			from: Math.floor(this.view.top - screen),
+			to: Math.ceil(this.view.top + 2 * screen),
 			selected: this.selected,
 		};
 	}
@@ -323,13 +345,14 @@ export class TimelineViewport implements Viewport {
 	private redraw(): void {
 		const info = this.info;
 		if (!info) return;
-		this.anchor = Math.floor(this.view.topDay);
+		this.anchor = Math.floor(this.view.top);
 		const ctx = this.context();
 		const data = this.data;
-		const ticks = this.ticks?.ticks ?? [];
+		const calendar = this.calendarId !== null && this.ticksArgs?.calendar === this.calendarId ? this.ticks : null;
+		const ticks = this.calendarId === null ? this.counterTicks(ctx.from, ctx.to) : this.withHours(calendar?.ticks ?? []);
 		renderAxis(this.axis, ticks, ctx);
 		renderGrid(this.grid, ticks, ctx);
-		renderBands(this.bands, { before: this.ticks?.before ?? null, after: this.ticks?.after ?? null, calendarName: this.ticks?.calendarName ?? "", current: info.cursors.current }, ctx);
+		renderBands(this.bands, { before: calendar?.before ?? null, after: calendar?.after ?? null, calendarName: calendar?.calendarName ?? "", current: info.cursors.current }, ctx);
 		const overflow: number[] = [];
 		this.strandLayers.forEach((layer, i) => {
 			const win = data?.strands[i];
@@ -338,7 +361,7 @@ export class TimelineViewport implements Viewport {
 		});
 		clear(
 			this.heads,
-			h("div", { class: "tl-head tl-head-axis" }, this.ticks?.calendarName ?? ""),
+			h("div", { class: "tl-head tl-head-axis" }, this.calendarId === null ? "t (SI)" : (calendar?.calendarName ?? "")),
 			info.strands.map((s, i) => {
 				const win = data?.strands[i];
 				return h(
@@ -360,29 +383,66 @@ export class TimelineViewport implements Viewport {
 
 	/** Moves the layers to the current scroll position. */
 	private place(): void {
-		const shift = `translateY(${(this.anchor - this.view.topDay) * this.view.ppd}px)`;
+		const shift = `translateY(${(this.anchor - this.view.top) * this.view.pps}px)`;
 		for (const l of [this.axis, this.grid, this.bands, ...this.strandLayers]) l.style.transform = shift;
 	}
 
-	private format(day: number): string {
-		const v = this.calendarView();
-		if (!v) return day <= PAST ? "Past" : day >= FUTURE ? "Future" : `day ${day}`;
-		return formatDay(v, day).text;
+	/** The counter's ticks between two instants, at the zoom. */
+	private counterTicks(from: number, to: number): Tick[] {
+		const span = this.info!.span;
+		return counterTicks(Math.max(from, span.min), Math.min(to, span.max), counterGranularityFor(this.view.pps)) ?? [];
 	}
 
-	private centerDay(): number {
-		return Math.floor(pxToDay(this.view, this.height() / 2));
+	/** Day ticks with local-hour ticks between them, when days are far enough apart. */
+	private withHours(ticks: Tick[]): Tick[] {
+		const v = this.calendarView();
+		const day = this.info?.calendars.find((c) => c.id === this.calendarId)?.day;
+		const step = day ? hourStepFor(this.view.pps, day) : null;
+		const g = this.ticksArgs?.granularity;
+		if (!v || !step || g?.unit !== "day" || g.step !== 1) return ticks;
+		const out: Tick[] = [];
+		for (const k of ticks) {
+			out.push(k);
+			const d = dayOf(v.clock, k.t);
+			for (let hour = step; hour < 24; hour += step) out.push({ t: instantIn(v.clock, d, hour / 24), label: timeText(hour / 24), major: false });
+		}
+		return out;
+	}
+
+	/** An instant as shown: in the display calendar (with the time once days are tall enough), or on the counter. */
+	private format(t: number): string {
+		const withTime = this.withTime();
+		if (this.calendarId === null) return formatCounter(Math.round(t), withTime);
+		const v = this.calendarView();
+		if (!v) return t <= PAST ? "Past" : t >= FUTURE ? "Future" : formatCounter(Math.round(t), withTime);
+		return formatInstant(v, Math.round(t), withTime).text;
+	}
+
+	/** Whether instants show their time: once the display calendar's days are tall enough. */
+	private withTime(): boolean {
+		const day = this.info?.calendars.find((c) => c.id === this.calendarId)?.day ?? 86_400;
+		return day * this.view.pps >= 48;
+	}
+
+	private centerT(): number {
+		return Math.round(pxToT(this.view, this.height() / 2));
 	}
 
 	private renderDateBox(): void {
-		this.dateBox.textContent = this.info ? this.format(this.centerDay()) : "";
+		const t = this.centerT();
+		const v = this.info && this.calendarId !== null ? this.calendarView() : null;
+		if (v) this.dateBox.showInstant(v, t, this.withTime());
+		else {
+			this.dateBox.reset();
+			this.dateBox.showText(this.info ? this.format(t) : "");
+		}
 	}
 
 	private writeRoute(): void {
 		clearTimeout(this.routeTimer);
 		this.routeTimer = window.setTimeout(() => {
 			if (!this.active) return;
-			const route = `t/${this.centerDay()}${this.selected ? `/${this.selected}` : ""}`;
+			const route = `t/${this.centerT()}${this.selected ? `/${this.selected}` : ""}`;
 			this.lastRoute = route.slice(2);
 			if (location.hash !== `#/${route}`) history.replaceState(null, "", `#/${route}`);
 		}, 300);
@@ -408,11 +468,11 @@ export class TimelineViewport implements Viewport {
 	private expand(strand: number, lo: number, hi: number): void {
 		this.expanded[strand] = addRange(this.expanded[strand] ?? [], [lo, hi]);
 		// Zoom in on the cluster if it is still too dense to read.
-		const days = hi - lo + 1;
+		const seconds = hi - lo + 1;
 		const height = this.height();
-		if (days * this.view.ppd < MARKER_PX * 4 && days * 24 < height * 4) {
-			const ppd = Math.min(this.limits()[1], Math.max(this.view.ppd, (MARKER_PX * 4) / days));
-			this.setView({ ppd, topDay: (lo + hi + 1) / 2 - height / ppd / 2 });
+		if (seconds * this.view.pps < MARKER_PX * 4) {
+			const pps = Math.min(this.limits()[1], Math.max(this.view.pps, (MARKER_PX * 4) / seconds));
+			this.setView({ pps, top: (lo + hi + 1) / 2 - height / pps / 2 });
 		}
 		this.requestData(true);
 		this.schedule(true);
@@ -426,19 +486,19 @@ export class TimelineViewport implements Viewport {
 
 	/** Drops expanded ranges too small to matter at this zoom. */
 	private pruneExpanded(): void {
-		const min = (MARKER_PX * 2) / this.view.ppd;
+		const min = (MARKER_PX * 2) / this.view.pps;
 		this.expanded = this.expanded.map((rs) => rs.filter(([a, b]) => b - a + 1 >= min));
 	}
 
 	private zoomBy(factor: number, anchorPx = this.height() / 2): void {
-		const before = this.view.ppd;
-		this.setView(zoomAt(this.view, pxToDay(this.view, anchorPx), factor, this.limits()));
-		if (this.view.ppd < before) this.pruneExpanded();
+		const before = this.view.pps;
+		this.setView(zoomAt(this.view, pxToT(this.view, anchorPx), factor, this.limits()));
+		if (this.view.pps < before) this.pruneExpanded();
 		this.schedule(true);
 	}
 
 	private scrollBy(px: number): void {
-		this.setView({ ppd: this.view.ppd, topDay: this.view.topDay + px / this.view.ppd });
+		this.setView({ pps: this.view.pps, top: this.view.top + px / this.view.pps });
 		this.schedule();
 	}
 
@@ -447,7 +507,7 @@ export class TimelineViewport implements Viewport {
 		if (!info) return;
 		const height = this.height();
 		if (info.extent) this.setView(fit(info.extent.min, info.extent.max, height, this.limits()));
-		else this.setView(fit(info.cursors.current - 365 * 25, info.cursors.current + 365 * 25, height, this.limits()));
+		else this.setView(fit(info.cursors.current - 25 * JULIAN_YEAR, info.cursors.current + 25 * JULIAN_YEAR, height, this.limits()));
 		this.pruneExpanded();
 		this.schedule(true);
 	}
@@ -469,7 +529,7 @@ export class TimelineViewport implements Viewport {
 		let drag: { y: number; top: number; moved: boolean } | null = null;
 		this.body.addEventListener("pointerdown", (e) => {
 			if (e.button !== 0 || (e.target as HTMLElement).closest(".tl-item, .tl-cluster")) return;
-			drag = { y: e.clientY, top: this.view.topDay, moved: false };
+			drag = { y: e.clientY, top: this.view.top, moved: false };
 			this.body.setPointerCapture(e.pointerId);
 		});
 		this.body.addEventListener("pointermove", (e) => {
@@ -477,12 +537,12 @@ export class TimelineViewport implements Viewport {
 			const py = e.clientY - rect.top;
 			this.hover.hidden = false;
 			this.hover.style.top = `${py}px`;
-			this.hover.textContent = this.info ? this.format(Math.floor(pxToDay(this.view, py))) : "";
+			this.hover.textContent = this.info ? this.format(pxToT(this.view, py)) : "";
 			if (!drag) return;
 			const dy = e.clientY - drag.y;
 			if (Math.abs(dy) > 3) drag.moved = true;
 			if (drag.moved) {
-				this.setView({ ppd: this.view.ppd, topDay: drag.top - dy / this.view.ppd });
+				this.setView({ pps: this.view.pps, top: drag.top - dy / this.view.pps });
 				this.schedule();
 			}
 		});

@@ -1,7 +1,7 @@
 // The calendar kernel's golden-vector suite: docs/format/calendars.md#worked-examples.
 // Vectors that need the time-difference kernel are listed as todo.
 import { describe, expect, it } from "vitest";
-import { cycleOf, dateToDay, inputDate, dayToDate, formatDay, LUNISOLAR, monthLengthsAt, snapEpoch, SOLAR, weekday, yearStart, yearStartAt } from "../src/kernels/calendar/index.js";
+import { cycleOf, dateToDay, dayOf, FUTURE, FUTURE_DAY, PAST, PAST_DAY, dayToDate, formatInstant, inputInstant, LUNISOLAR, monthLengthsAt, snapEpoch, SOLAR, startOf, weekday, yearStart, yearStartAt } from "../src/kernels/calendar/index.js";
 import { regularPresent } from "../src/kernels/calendar/structure.js";
 import { compileEntity, namesFromEntity } from "../src/model/calendars.js";
 import { calendarCycles, type CycleField } from "../src/model/cycles.js";
@@ -11,10 +11,10 @@ import { goldenFiles, goldenTimeline, loadGolden } from "./golden/calendar.js";
 describe("golden bodies", () => {
 	it("give the mean tropical year and synodic month, at their reference instants", () => {
 		const { bodyIds, sky } = goldenTimeline();
-		const cal = { uuid: "golden", type: "calendar", kind: "lunisolar", body: bodyIds.get("Earth"), satellite: bodyIds.get("Moon") } as unknown as Parameters<typeof calendarCycles>[0];
-		expect(sky.dayLengthMs).toBe(86_400_000);
+		const cal = { uuid: "golden", type: "calendar", kind: "lunisolar", body: bodyIds.get("Earth"), satellite: bodyIds.get("Moon"), epoch: 0 } as unknown as Parameters<typeof calendarCycles>[0];
 		expect(calendarCycles(cal, sky)).toEqual({
 			ok: true,
+			clock: { epoch: 0, dayNs: 86_400e9 },
 			sun: { lengthNano: 365242200000, epochDay: 11036, epochNano: 316000000 },
 			moon: { lengthNano: 29530589000, epochDay: 10962, epochNano: 759700000 },
 		});
@@ -28,7 +28,14 @@ for (const file of goldenFiles()) {
 		if (!compiled.ok) throw new Error(compiled.message);
 		const c = compiled.tables;
 		const spec = compiled.spec;
-		const view = { tables: c, names: namesFromEntity(g.calendar, (ev) => g.events.get(ev) ?? null) };
+		const clock = compiled.clock;
+		const DAY = 86_400;
+		const view = { tables: c, names: namesFromEntity(g.calendar, (ev) => (g.events.has(ev) ? g.events.get(ev)! * DAY : null), clock), clock };
+		// Vector days (standard days from t = 0) to the calendar's local days and back.
+		const local = (day: number) => dayOf(clock, day * DAY);
+		const back = (localDay: number) => startOf(clock, localDay) / DAY;
+		// The vectors' day sentinels stand for the instant sentinels.
+		const instant = (day: number) => (day <= PAST_DAY ? PAST : day >= FUTURE_DAY ? FUTURE : day * DAY);
 		const lengthsOf = (y: number) => {
 			const out = new Int32Array(spec.monthBase.length);
 			monthLengthsAt(spec, y, out);
@@ -47,10 +54,10 @@ for (const file of goldenFiles()) {
 					case "date": {
 						const [y, m, d] = v.date;
 						const out = [0, 0, 0];
-						dayToDate(c, v.day, out);
+						dayToDate(c, local(v.day), out);
 						expect(out).toEqual([y, g.monthIndex(m), d]);
-						expect(dateToDay(c, y, g.monthIndex(m), d)).toBe(v.day);
-						if (v.weekday) expect(view.names.weekdays[weekday(c, v.day)]).toBe(v.weekday);
+						expect(back(dateToDay(c, y, g.monthIndex(m), d))).toBe(v.day);
+						if (v.weekday) expect(view.names.weekdays[weekday(c, local(v.day))]).toBe(v.weekday);
 						break;
 					}
 					case "invalidDate": {
@@ -59,8 +66,8 @@ for (const file of goldenFiles()) {
 						break;
 					}
 					case "yearStart":
-						expect(yearStartAt(spec, v.year)).toBe(v.day);
-						if (!Number.isNaN(yearStart(c, v.year))) expect(yearStart(c, v.year)).toBe(v.day);
+						expect(back(yearStartAt(spec, v.year))).toBe(v.day);
+						if (!Number.isNaN(yearStart(c, v.year))) expect(back(yearStart(c, v.year))).toBe(v.day);
 						break;
 					case "yearLength":
 						expect(yearLength(v.year)).toBe(v.days);
@@ -88,13 +95,16 @@ for (const file of goldenFiles()) {
 						break;
 					}
 					case "display":
-						expect(formatDay(view, v.day).text).toBe(v.text);
+						expect(formatInstant(view, instant(v.day), false).text).toBe(v.text);
 						break;
 					case "input": {
 						const [n, m, d] = v.date;
-						const r = inputDate(view, { era: v.era, n, month: g.monthIndex(m), day: d });
-						if (v.day !== undefined) expect(r).toEqual({ ok: true, day: v.day });
-						else expect(r).toEqual({ ok: false, reason: v.error, ...(v.suggestion === undefined ? {} : { suggestion: v.suggestion }) });
+						const r = inputInstant(view, { era: v.era, n, month: g.monthIndex(m), day: d });
+						if (v.day !== undefined) expect(r).toEqual({ ok: true, t: v.day * DAY });
+						else {
+							const suggestion = !r.ok && "suggestion" in r && r.suggestion !== undefined ? { ...r, suggestion: back(r.suggestion) } : r;
+							expect(suggestion).toEqual({ ok: false, reason: v.error, ...(v.suggestion === undefined ? {} : { suggestion: v.suggestion }) });
+						}
 						break;
 					}
 					case "snap": {
@@ -103,8 +113,8 @@ for (const file of goldenFiles()) {
 						const asCycle = (cy: CycleField | null) => (cy ? cycleOf(cy.epochDay, cy.epochNano, cy.lengthNano) : null);
 						const kind = spec.kind;
 						const governing = asCycle(kind === SOLAR ? cycles.sun : cycles.moon)!;
-						const a = snapEpoch(kind, governing, kind === LUNISOLAR ? asCycle(cycles.sun) : null, spec.yearStartRule, v.asked);
-						expect(a).toEqual({ epochDay: v.epochDay, phaseNano: BigInt(v.phaseNano), deltaNano: BigInt(v.deltaNano) });
+						const a = snapEpoch(kind, governing, kind === LUNISOLAR ? asCycle(cycles.sun) : null, spec.yearStartRule, local(v.asked));
+						expect(a && { ...a, epochDay: back(a.epochDay) }).toEqual({ epochDay: v.epochDay, phaseNano: BigInt(v.phaseNano), deltaNano: BigInt(v.deltaNano) });
 						break;
 					}
 				}

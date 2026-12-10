@@ -4,11 +4,15 @@
 	"version": {
 		"major": 0,
 		"minor": 0,
-		"patch": 7
+		"patch": 9
 	},
 	"cursors": {
-		"current": 20429,
+		"current": 1765065600,
 		"inspection": null
+	},
+	"display": {
+		"timeline": "00000000-0000-4000-8000-000000000010",
+		"astronomy": "00000000-0000-4000-8000-000000000010"
 	},
 	"globalFilter": null,
 	"strands": [

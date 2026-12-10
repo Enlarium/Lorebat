@@ -35,8 +35,7 @@ export class BodyViewer {
 				given,
 				derived: p?.derived ?? b.derived,
 				warnings: p?.warnings ?? b.warnings,
-				dayMs: a.dayLengthMs,
-				parentName: given.kind === "system" ? null : parent,
+				parentName: parent,
 				pending: p !== null,
 			}),
 		);
