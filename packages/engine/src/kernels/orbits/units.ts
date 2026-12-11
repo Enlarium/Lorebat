@@ -30,8 +30,10 @@ export const JULIAN_YEAR_S = 31_557_600;
 export const SOLAR_MASS = 1.98841e30;
 export const SOLAR_RADIUS = 6.957e8;
 export const JUPITER_MASS = 1.89812e27;
-/** Jupiter's mean radius, m. */
-export const JUPITER_RADIUS = 6.9911e7;
+/** Jupiter's mean radius, m: what the giant-planet formulas are anchored to. */
+export const JUPITER_MEAN_RADIUS = 6.9911e7;
+/** The `jupiterRadius` unit, m: the IAU 2015 nominal equatorial radius (docs/format/quantities.md). */
+export const JUPITER_RADIUS = 7.1492e7;
 export const EARTH_MASS = 5.97217e24;
 /** Earth's mean radius, m. */
 export const EARTH_RADIUS = 6.371e6;

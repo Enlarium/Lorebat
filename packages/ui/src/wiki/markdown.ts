@@ -59,6 +59,7 @@ md.renderer.rules.image = (tokens, idx, opts, env, self) => {
 	const src = String(tokens[idx]!.attrGet("src") ?? "");
 	if (!/^https?:\/\//i.test(src)) return md.utils.escapeHtml(tokens[idx]!.content);
 	tokens[idx]!.attrSet("loading", "lazy");
+	tokens[idx]!.attrSet("referrerpolicy", "no-referrer");
 	return defaultImage(tokens, idx, opts, env, self);
 };
 

@@ -4,14 +4,14 @@
 // and the Darwin–Radau flattening, which applies to any round body. SI in and out.
 import { solvePositive } from "./brent.js";
 import type { GiantType } from "./types.js";
-import { EARTH_MASS, EARTH_RADIUS, G, JULIAN_YEAR_S, JUPITER_MASS, JUPITER_RADIUS, SIGMA } from "./units.js";
+import { EARTH_MASS, EARTH_RADIUS, G, JULIAN_YEAR_S, JUPITER_MASS, JUPITER_MEAN_RADIUS, SIGMA } from "./units.js";
 
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
 const NEPTUNE_MASS = 17.1 * EARTH_MASS;
 const NEPTUNE_RADIUS = 3.88 * EARTH_RADIUS;
 
 const iceBranch = (m: number) => NEPTUNE_RADIUS * (m / NEPTUNE_MASS) ** 0.59;
-const gasBranch = (m: number) => JUPITER_RADIUS * (m / JUPITER_MASS) ** -0.04;
+const gasBranch = (m: number) => JUPITER_MEAN_RADIUS * (m / JUPITER_MASS) ** -0.04;
 
 /** Where the two branches meet, kg: the largest radius the fit gives. */
 export const GIANT_RADIUS_PEAK = solvePositive((m) => iceBranch(m) - gasBranch(m), EARTH_MASS, 100 * JUPITER_MASS)!;

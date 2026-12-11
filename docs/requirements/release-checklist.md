@@ -22,37 +22,44 @@ Drafted on December 11, 2026 from the working tree, including uncommitted change
 
 ### Decisions
 - [x] **License:** Apache 2.0 for code, schemas and docs ([decision](../decisions/format.md#license)).
-- [ ] **Hosting:** a domain for the Worker. `wrangler.jsonc` has `workers_dev: false` and no route, so check the dashboard has one.
-- [ ] **Version policy:** app version separate from format version (0.0.10). Recommended: yes.
-- [ ] **Compatibility promise:** recommended none, stated in the release notes. Only formats 0.0.9 and 0.0.10 open today.
-- [ ] **Unfinished UI:** recommended to hide the Maps and Languages tabs.
-- [ ] **Remote images** in articles load from any http(s) address, which exposes the reader's IP. Block, ask, or accept.
+- [x] **Hosting:** the Worker is served at `lorebat.enlarium.com`, set as a custom domain in `wrangler.jsonc`.
+- [x] **Version policy:** the app version (0.1.0) is separate from the format version ([decision](../decisions/format.md#app-version-and-format-version)).
+- [x] **Compatibility promise:** none for 0.1.0 ([decision](../decisions/format.md#no-compatibility-promise-in-010)). Say so in the release notes.
+- [x] **Unfinished UI:** the Maps and Languages tabs are hidden until there is something behind them.
+- [x] **Remote images:** accepted; they load without a referrer ([decision](../decisions/wiki.md#remote-images-load)).
 
 ### Data safety (blockers)
-- [ ] Close project drops unsaved edits when saving is paused or a write fails (`storage-fsa/src/index.ts:143`, `:166`).
-- [ ] New project overwrites existing `settings.json`, `view.json`, `timeline.json` or `wiki.json`; only `project.json` is checked (`storage-fsa/src/index.ts:90`).
-- [ ] One thrown command stops the article editor committing for good (`ui/src/wiki/editor.ts:50`).
-- [ ] Surface thrown errors and worker crashes (`ui/src/commands.ts:11`, `client/src/index.ts:31`).
-- [ ] Warn or block when two tabs open one folder.
-- [ ] Add tests for `storage-fsa` and `client`, which have none.
+- [x] Close project asks before dropping edits that couldn't be saved.
+- [x] New project refuses a folder with any of the five root files.
+- [x] A thrown command no longer stops the article editor committing.
+- [x] Thrown errors and worker crashes are shown.
+- [x] A folder open in one tab is refused in another ([storage](../app/storage.md#one-tab-per-folder)).
+- [x] Tests for `storage-fsa` and `client`.
+- [x] A failed first write of a file no longer leaves it empty, which paused saving and made the project unopenable.
+- [x] A focus check during a save no longer mistakes Lorebat's own writes for outside changes.
+- [x] Closing the browser tab asks first while the editor has uncommitted text.
+- [x] Text that can't be committed when its editor closes is offered for copying.
 
 ### Other bugs
-- [ ] Event panel promises a warning that is never created (`ui/src/timeline/event-panel.ts:229`).
-- [ ] Events can be set outside the timeline span (`engine/src/timeline/commands.ts:239`, `:292`).
-- [ ] Editing an event ignores move bindings, leaving dependents stale.
-- [ ] View Mode hides "Done" during a wiki edit, and hides timeline event details entirely.
-- [ ] Jupiter radius: spec says 71,492 km, code uses 69,911 km (`kernels/orbits/units.ts:34`). Settle before projects store values in it.
-- [ ] "Needs a newer Lorebat" also appears for projects that are too old (`ui/src/main.ts:41`).
+- [x] The event panel no longer promises a warning that is never created.
+- [x] Event commands refuse exact instants outside the timeline span.
+- [x] The anchor point of a move binding can't be edited, so dependents aren't left stale. Cascading is part of time logic (1.0.0).
+- [x] View Mode closes the article editor, and shows timeline event details read-only.
+- [x] The `jupiterRadius` unit is 71,492 km, as the format says; giant-planet formulas keep the mean radius.
+- [x] Projects that are too old are no longer told they need a newer Lorebat.
+- [x] Opening the Distance calculator no longer throws.
 
 ### Release basics
-- [ ] Commit the current work (live values, wiki date picker, format 0.0.10, astronomy changes, this documentation reorganization), including the untracked files.
-- [ ] Add `!` rules to `.gitignore` first: it silently ignores `LICENSE`, `CHANGELOG.md`, workflows, favicon and manifest.
-- [ ] `version` fields, `CHANGELOG.md`, git tag.
-- [ ] CI running `npm run check` and `npm run build`; deploy only after it passes.
-- [ ] Third-party notices in the bundle (none today).
-- [ ] Security headers (CSP, nosniff, frame-ancestors, referrer policy) in `packages/ui/public/_headers`.
-- [ ] Version shown in the app; favicon.
-- [ ] README: current status, live URL, Chromium requirement, "keep projects in git" advice.
+- [x] Commit the current work (live values, wiki date picker, format 0.0.10, astronomy changes, this documentation reorganization), including the untracked files.
+- [x] `!` rules in `.gitignore` for `CHANGELOG.md`, workflows, favicon and manifest.
+- [x] `CHANGELOG.md`.
+- [ ] Date the changelog entry and tag `v0.1.0`.
+- [x] CI running `npm run check` and `npm run build`.
+- [ ] Deploy only after checks pass: set the Workers Builds build command to `npm run check && npm run build` (Cloudflare dashboard).
+- [x] Third-party notices in the bundle (`third-party-notices.txt`, linked from the app).
+- [x] Security headers (CSP, nosniff, frame-ancestors, referrer policy) in `packages/ui/public/_headers`.
+- [x] Version shown in the app; favicon.
+- [x] README: current status, live URL, Chromium requirement, "keep projects in git" advice.
 
 ## 1.0.0: MVP plus Astronomy
 

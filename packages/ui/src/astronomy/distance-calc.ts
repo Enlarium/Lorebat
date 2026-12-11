@@ -45,7 +45,7 @@ export class DistanceCalculator {
 		if (!has(this.a)) this.a = null;
 		if (!has(this.b)) this.b = null;
 		const pick = (value: Uuid | null, set: (v: Uuid | null) => void, label: string) => {
-			const el = h("select", { "aria-label": label }, h("option", { value: "" }, "—"), bodies.map((b) => h("option", { value: b.uuid, selected: b.uuid === value }, `${"  ".repeat(b.depth - 1)}${b.given.name}`)));
+			const el = h("select", { "aria-label": label }, h("option", { value: "" }, "—"), bodies.map((b) => h("option", { value: b.uuid, selected: b.uuid === value }, `${"  ".repeat(b.depth)}${b.given.name}`)));
 			el.addEventListener("change", () => {
 				set(el.value === "" ? null : el.value);
 				void this.request();

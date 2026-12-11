@@ -76,3 +76,19 @@
 - **Question.** What license covers the code, and do the format docs and schemas get the same one?
 - **Decision.** Apache 2.0 for everything: code, JSON schemas and documentation.
 - **Why.** One license is the simplest to state and follow. It includes a patent grant, and it lets other clients copy and use the schemas as long as they keep the notice.
+
+## App version and format version
+
+*Dec 11, 2026 · [versioning](../format/versioning.md)*
+
+- **Question.** Does the app share the format's version number?
+- **Decision.** No. The app has its own version, starting at 0.1.0. The format keeps its own (currently 0.0.10).
+- **Why.** The app can ship fixes and features without implying that project files changed.
+
+## No compatibility promise in 0.1.0
+
+*Dec 11, 2026 · [versioning](../format/versioning.md)*
+
+- **Question.** Will later releases open projects made with 0.1.0?
+- **Decision.** No promise. The release notes say so and advise keeping project folders in git.
+- **Why.** Before 1.0.0 the format may change without migrations, and 0.1.0 is a preview.

@@ -20,7 +20,7 @@ import {
 	internalHeat,
 	isco,
 	JUPITER_MASS,
-	JUPITER_RADIUS,
+	JUPITER_MEAN_RADIUS,
 	ORBIT_GROUP,
 	pin,
 	release,
@@ -121,9 +121,9 @@ describe("remnants", () => {
 
 describe("giants", () => {
 	it("models Jupiter", () => {
-		near(giantRadius(JUPITER_MASS)! / JUPITER_RADIUS, 1, 0.1);
+		near(giantRadius(JUPITER_MASS)! / JUPITER_MEAN_RADIUS, 1, 0.1);
 		near(internalHeat(JUPITER_MASS, 4.6 * GYR), 3.3e17, 0.5);
-		near(flattening(JUPITER_MASS, JUPITER_RADIUS, 9.925 * 3600, 0.254), 0.065, 0.1);
+		near(flattening(JUPITER_MASS, JUPITER_MEAN_RADIUS, 9.925 * 3600, 0.254), 0.065, 0.1);
 	});
 });
 

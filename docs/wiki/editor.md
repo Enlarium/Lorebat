@@ -12,6 +12,8 @@
 Typing is a local gesture, like dragging a cursor: keystrokes stay in the UI and never cross the engine boundary.
 
 - **When.** One `article.setBody` is sent 1 s after the user stops typing, when the editor loses focus, on Ctrl+S, and before the page is left. Autosave then writes it, as for every commit ([Autosave](../app/storage.md#autosave)).
+- **Closing the tab** while some text is uncommitted sends it and asks before leaving.
+- **Failure.** A commit that fails is reported, and the next one sends the text again. If the editor closes with text that still can't be committed, the error box shows it with a button to copy it. It is held in memory only, since [no project data is kept outside the project folder](../format/project-layout.md#isolation), so closing the tab asks first until the box is dismissed.
 - **Undo.** Inside the editor, Ctrl+Z is the text editor's own undo. Outside it, each `article.setBody` is one step of project history, like any command.
 - **Normalisation.** The engine converts CRLF to LF and ensures one trailing LF. An empty body deletes the `.md` file.
 - **External changes.** A `.md` file edited outside the app is an external change like any other, with the same reload-or-overwrite choice ([External changes](../app/storage.md#external-changes)).

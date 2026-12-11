@@ -49,4 +49,5 @@ The UI shows convenient units: Earth, Jupiter and solar masses and radii; AU; ho
 | Astronomical unit | 1.496×10¹¹ m |
 | Solar mass, radius, luminosity, T\_eff | 1.989×10³⁰ kg, 6.957×10⁸ m, 3.828×10²⁶ W, 5,772 K |
 | Jupiter mass, mean radius | 1.898×10²⁷ kg, 6.9911×10⁷ m |
+| Jupiter radius as an entry unit (equatorial, [Quantities](../../format/quantities.md)) | 7.1492×10⁷ m |
 | Earth mass, mean radius | 5.972×10²⁴ kg, 6.371×10⁶ m |

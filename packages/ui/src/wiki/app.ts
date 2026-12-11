@@ -67,11 +67,15 @@ export class WikiViewport implements Viewport {
 		}
 	}
 
-	flush(): Promise<void> {
+	flush(): Promise<boolean> {
 		return this.pageView.flush();
 	}
 
 	open(): void {}
+
+	setViewMode(view: boolean): void {
+		this.pageView.setViewMode(view);
+	}
 
 	/** wiki.info changed: the header and sidebar may be other articles now. */
 	infoChanged(i: WikiInfo): void {

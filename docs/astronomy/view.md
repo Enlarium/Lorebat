@@ -15,7 +15,7 @@ The Display holds the 3D view (or the orrery) and, under it, the list of bodies.
     - Checks that offer a fix (a star past its lifetime, a body inside its parent's Roche limit) show it as a button.
 - **View tabs.**
   - **System:** the central body, the age, the bodies counted by class, the total mass, and each body with warnings.
-  - **Body:** every value by section, in a unit fit for its size with a familiar one beside it, its state badge (solved, default or pinned with its pin icon, ⚠ when pinned more than 25 % from the model), its traits, and its checks sorted by tier. Value names open the field help.
+  - **Body:** every value by section, in a unit fit for its size with a familiar one beside it, its traits, and its checks sorted by tier (one flags a value pinned more than 25 % from the model). Whether a value is pinned, default or solved shows only on the Edit tab. Value names open the field help.
 - **Calculators.** Distance, Sky position and Occultations, each following the shown instant.
 - **3D.** A 3D / Top-down switch; 3D is the default. Bodies are drawn as spheres, sized by class or at their true size; stars, white dwarfs, neutron stars and brown dwarfs glow in their blackbody colour; a black hole is a dark disc at its event horizon; belts and rings are translucent bands, picked by a click on them where no body is near.
 - **Wiki.** A body's page has a [structured panel](../wiki/pages.md#structured-panels).

@@ -67,3 +67,12 @@
 - **Decision.** Not in the MVP. Articles are found through links, backlinks, the home page, the sidebar and search.
 - **Why.** As with event categories, a registry adds format surface the MVP doesn't need yet.
 - **Later.** Article tags could be added as an optional `tags` field, derived into a list as event tags are.
+
+## Remote images load
+
+*Dec 11, 2026 · [article bodies](../format/article-bodies.md)*
+
+- **Question.** Remote images expose the reader's IP address to their host. Block them, ask first, or load them?
+- **Decision.** Load them, with `referrerpolicy="no-referrer"`. The README says what is exposed.
+- **Why.** This is a personal tool, so images are normally ones the author added. Blocking would leave articles with no images, since projects hold no image files. A client may decline to load them, so this can be tightened without a format change.
+- **Consequence.** The content security policy must allow images from any HTTPS site.

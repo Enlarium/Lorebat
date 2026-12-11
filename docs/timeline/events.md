@@ -21,7 +21,11 @@ Participants and locations are stored and filtered on, but [can't be edited yet]
 - The start's inner end must be on or before the end's inner end.
 - An exact point's inner start and end are both its value.
 
-The event editor points out an invalid event but allows it; it is also an [undismissable warning](../requirements/checks.md#eventinvalid).
+The event editor points out an invalid event but allows it; it will also be an [undismissable warning](../requirements/checks.md#eventinvalid) once checks are built.
+
+An exact instant outside the timeline's span can't be entered.
+
+The point a move binding is anchored to can't be changed yet, because [moving bound events](../requirements/bindings.md#modes) isn't built.
 
 ## Deleting
 

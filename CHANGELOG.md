@@ -1,0 +1,26 @@
+# Changelog
+
+The app version is separate from the project format version ([decision](./docs/decisions/format.md#app-version-and-format-version)).
+
+## 0.1.0 (2026-12-11)
+
+The first tagged preview of what works. It reads and writes project format 0.0.10, and reads 0.0.9.
+
+**No compatibility promise.** A later version may not open projects made with this one, so keep project folders in git.
+
+It needs a Chromium-based browser.
+
+### Included
+
+- Wiki: articles, links, live values, aliases, search, and header, sidebar and home pages.
+- Astronomy: star systems, bodies, a 3D view and orrery, the sky, and calculators.
+- Calendars: create, copy, edit and delete.
+- Timeline: zoomable view, and general events.
+
+### Not yet included
+
+- Creating or editing people, places, organizations, relationships, bindings, recurrences or filters.
+- Checks and warnings.
+- A family tree.
+- Editing calendars with mean intercalation.
+- Moving bound events: the anchor of a move binding can't be edited.

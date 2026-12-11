@@ -17,6 +17,8 @@ import type { EngineClient } from "@lorebat/client";
 import type { LinkTarget, Uuid, ValueTarget } from "@lorebat/protocol";
 import { extractLinks, formatLink, formatValue, valueRef, valueRefs } from "@lorebat/engine/links";
 import { h } from "../dom.js";
+import { offerText, reportError } from "../errors.js";
+import { createCommitter } from "./committer.js";
 import { renderMarkdown } from "./markdown.js";
 import { completePath, matchPath } from "./value-paths.js";
 
@@ -25,43 +27,43 @@ const namesChanged = StateEffect.define<null>();
 
 export interface BodyEditor {
 	element: HTMLElement;
-	/** Commits now if there are uncommitted changes. */
-	flush(): Promise<void>;
+	/** Commits now if there are uncommitted changes. False if that failed. */
+	flush(): Promise<boolean>;
+	/** Commits and closes. Text that can't be committed is offered for copying. */
 	destroy(): Promise<void>;
 	focus(): void;
 	/** Takes the page's newest names and values, which move with the project. */
 	refresh(links: Record<Uuid, LinkTarget>, values: Record<string, ValueTarget>): void;
 }
 
-export function createEditor(client: EngineClient, article: Uuid, initial: string, known: Record<Uuid, LinkTarget>, knownValues: Record<string, ValueTarget>): BodyEditor {
+export function createEditor(client: EngineClient, article: Uuid, title: string, initial: string, known: Record<Uuid, LinkTarget>, knownValues: Record<string, ValueTarget>): BodyEditor {
 	const names: Record<Uuid, LinkTarget> = { ...known };
 	const values: Record<string, ValueTarget> = { ...knownValues };
 	const asking = new Set<string>();
-	let committed = initial;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let previewTimer: ReturnType<typeof setTimeout> | undefined;
-	let commitChain: Promise<void> = Promise.resolve();
 
 	const preview = h("div", { class: "body preview" });
 	const source = h("div", { class: "source" });
 	const status = h("span", { class: "editor-status" }, "Saved");
 	const element = h("div", { class: "editor" }, h("div", { class: "editor-panes" }, source, preview), h("div", { class: "editor-foot" }, status, " · Markdown. Type [[ to link a page, or a path such as astronomy. or calendar. for a live value. Ctrl+S commits."));
 
-	const commit = (): Promise<void> => {
+	const committer = createCommitter(
+		initial,
+		() => view.state.doc.toString(),
+		async (body) => {
+			const result = await client.command("article.setBody", { article, body });
+			if (result.status !== "committed") throw new Error(result.status === "rejected" ? result.explanation : result.prompt.message);
+		},
+		(error) => {
+			status.textContent = error === undefined ? "Committed" : "Not committed";
+			if (error !== undefined) reportError("The article text wasn't committed", error);
+		},
+	);
+	const commit = (): Promise<boolean> => {
 		clearTimeout(timer);
 		timer = undefined;
-		const body = view.state.doc.toString();
-		if (body === committed) return commitChain;
-		commitChain = commitChain.then(async () => {
-			const result = await client.command("article.setBody", { article, body });
-			if (result.status === "committed") {
-				committed = body;
-				status.textContent = "Committed";
-			} else {
-				status.textContent = "Not committed";
-			}
-		});
-		return commitChain;
+		return committer.commit();
 	};
 
 	const redraw = () => {
@@ -156,6 +158,14 @@ export function createEditor(client: EngineClient, article: Uuid, initial: strin
 	});
 	renderPreview();
 
+	// Closing the tab can come before the commit delay has run out.
+	const onBeforeUnload = (e: BeforeUnloadEvent) => {
+		if (!committer.pending()) return;
+		e.preventDefault();
+		void commit();
+	};
+	window.addEventListener("beforeunload", onBeforeUnload);
+
 	return {
 		element,
 		flush: commit,
@@ -166,7 +176,8 @@ export function createEditor(client: EngineClient, article: Uuid, initial: strin
 			redraw();
 		},
 		async destroy() {
-			await commit();
+			if (!(await commit())) offerText(`Unsent text of “${title}”`, view.state.doc.toString());
+			window.removeEventListener("beforeunload", onBeforeUnload);
 			clearTimeout(previewTimer);
 			view.destroy();
 		},

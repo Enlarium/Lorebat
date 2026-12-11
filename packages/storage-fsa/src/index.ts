@@ -27,6 +27,8 @@ const CHUNK_BYTES = 8 * 1024 * 1024;
 const DEBOUNCE_MS = 1000;
 const MAX_DELAY_MS = 10_000;
 const MARKER = "lorebat";
+/** The files a new project writes at its root (docs/format/project-layout.md#root-entities). */
+const ROOT_FILES = ["project.json", "timeline.json", "wiki.json", "settings.json", "view.json"];
 
 export class FsaProject {
 	private snapshot = new Map<string, Stamp>();
@@ -35,13 +37,16 @@ export class FsaProject {
 	private deadline: ReturnType<typeof setTimeout> | undefined;
 	private flushing: Promise<void> = Promise.resolve();
 	private paused = false;
+	/** Whether the engine holds changes that aren't on disk, and how many times it has said so. */
+	private unsaved = false;
+	private edits = 0;
 	private unsubscribe: () => void;
 	private readonly onVisibility = () => {
 		if (document.visibilityState === "hidden") void this.flush();
 	};
-	private readonly onFocus = () => void this.checkExternal();
+	private readonly onFocus = () => void this.checkExternal().catch((e: unknown) => this.setState("error", e instanceof Error ? e.message : String(e)));
 	private readonly onBeforeUnload = (e: BeforeUnloadEvent) => {
-		if (this.state !== "saved") e.preventDefault();
+		if (this.unsaved) e.preventDefault();
 	};
 
 	private constructor(
@@ -61,7 +66,17 @@ export class FsaProject {
 	static async open(root: FileSystemDirectoryHandle, engine: EnginePort, events: StorageEvents = {}): Promise<{ project: FsaProject; summary: LoadSummary }> {
 		await checkMarker(root);
 		const project = new FsaProject(root, engine, events);
-		const files = await project.readAll();
+		try {
+			return { project, summary: await project.load() };
+		} catch (e) {
+			project.detach();
+			throw e;
+		}
+	}
+
+	private async load(): Promise<LoadSummary> {
+		const engine = this.engine;
+		const files = await this.readAll();
 		await engine.lifecycle("project.open.begin", {});
 		let chunk: ProjectFile[] = [];
 		let size = 0;
@@ -77,23 +92,26 @@ export class FsaProject {
 			if (size >= CHUNK_BYTES) await send();
 		}
 		await send();
+		return engine.lifecycle("project.open.end", {});
+	}
+
+	/** Creates a new project in `root`, which must not hold one already, and saves it at once. */
+	static async create(root: FileSystemDirectoryHandle, name: string, engine: EnginePort, events: StorageEvents = {}): Promise<{ project: FsaProject; summary: LoadSummary }> {
+		const taken: string[] = [];
+		for (const file of ROOT_FILES) if (await exists(root, file)) taken.push(file);
+		if (taken.includes("project.json")) throw new Error("This folder already has a project.json. Open it instead.");
+		if (taken.length > 0) throw new Error(`A new project would overwrite ${taken.join(", ")}. Choose another folder.`);
+		const project = new FsaProject(root, engine, events);
 		try {
-			const summary = await engine.lifecycle("project.open.end", {});
+			project.snapshot = await project.scan();
+			const summary = await engine.lifecycle("project.create", { name });
+			project.markDirty();
+			await project.flush();
 			return { project, summary };
 		} catch (e) {
 			project.detach();
 			throw e;
 		}
-	}
-
-	/** Creates a new project in `root`, which must not hold one already, and saves it at once. */
-	static async create(root: FileSystemDirectoryHandle, name: string, engine: EnginePort, events: StorageEvents = {}): Promise<{ project: FsaProject; summary: LoadSummary }> {
-		if (await fileIn(root, "project.json")) throw new Error("This folder already has a project.json. Open it instead.");
-		const project = new FsaProject(root, engine, events);
-		project.snapshot = await project.scan();
-		const summary = await engine.lifecycle("project.create", { name });
-		await project.flush();
-		return { project, summary };
 	}
 
 	get saveState(): SaveState {
@@ -118,7 +136,17 @@ export class FsaProject {
 	}
 
 	/** Compares the folder with the last snapshot. Pauses saving on a difference. */
-	async checkExternal(): Promise<boolean> {
+	checkExternal(): Promise<boolean> {
+		// Between batches, so a half-written one isn't taken for an outside change.
+		const check = this.flushing.then(() => this.compare());
+		this.flushing = check.then(
+			() => {},
+			() => {},
+		);
+		return check;
+	}
+
+	private async compare(): Promise<boolean> {
 		if (this.paused) return true;
 		const now = await this.scan();
 		let changed = now.size !== this.snapshot.size;
@@ -139,12 +167,13 @@ export class FsaProject {
 		return changed;
 	}
 
-	/** Flushes pending writes and lets go of the folder. The caller then closes the engine. */
-	async close(): Promise<void> {
-		if (!this.paused) await this.flush();
-		this.detach();
+	/** Flushes, and says whether everything is now on disk. Ask before closing. */
+	async save(): Promise<boolean> {
+		await this.flush();
+		return !this.unsaved;
 	}
 
+	/** Lets go of the folder without writing. The caller then closes the engine. */
 	detach(): void {
 		this.unsubscribe();
 		clearTimeout(this.debounce);
@@ -157,6 +186,8 @@ export class FsaProject {
 	// -----------------------------------------------------------------------
 
 	private markDirty(): void {
+		this.unsaved = true;
+		this.edits++;
 		if (this.state === "saved") this.setState("unsaved");
 		clearTimeout(this.debounce);
 		this.debounce = setTimeout(() => void this.flush(), DEBOUNCE_MS);
@@ -166,10 +197,11 @@ export class FsaProject {
 	private async writeBatch(): Promise<void> {
 		if (this.paused) return;
 		try {
-			if (await this.checkExternal()) return;
+			if (await this.compare()) return;
+			const seen = this.edits;
 			const batch = await this.engine.lifecycle("save.batch", {});
 			if (batch.writes.length === 0 && batch.deletes.length === 0) {
-				if (this.state !== "conflict") this.setState("saved");
+				this.settle(seen);
 				return;
 			}
 			this.setState("saving");
@@ -194,11 +226,16 @@ export class FsaProject {
 			}
 			await this.engine.lifecycle("save.written", { batch: batch.batch, failed });
 			if (failed.length > 0) this.setState("error", `${failed.length} file(s) could not be saved`);
-			else if (this.debounce === undefined) this.setState("saved");
-			else this.setState("unsaved");
+			else this.settle(seen);
 		} catch (e) {
 			this.setState("error", e instanceof Error ? e.message : String(e));
 		}
+	}
+
+	/** A batch is written. Changes reported since it was asked for are still to be saved. */
+	private settle(seen: number): void {
+		if (this.edits === seen) this.unsaved = false;
+		this.setState(this.unsaved ? "unsaved" : "saved");
 	}
 
 	private setState(state: SaveState, detail?: string): void {
@@ -252,6 +289,19 @@ async function fileIn(dir: FileSystemDirectoryHandle, name: string): Promise<Fil
 	}
 }
 
+/** Whether something named `name` is in `dir`. Any other failure is thrown, not read as "no". */
+async function exists(dir: FileSystemDirectoryHandle, name: string): Promise<boolean> {
+	try {
+		await dir.getFileHandle(name);
+		return true;
+	} catch (e) {
+		if (!(e instanceof DOMException)) throw e;
+		if (e.name === "NotFoundError") return false;
+		if (e.name === "TypeMismatchError") return true; // a folder by that name
+		throw e;
+	}
+}
+
 async function checkMarker(root: FileSystemDirectoryHandle): Promise<void> {
 	const handle = await fileIn(root, "project.json");
 	if (!handle) throw new NotAProjectError("Not a Lorebat project: there is no project.json.");
@@ -277,10 +327,18 @@ async function parentOf(root: FileSystemDirectoryHandle, path: string, create: b
 
 async function writeFile(root: FileSystemDirectoryHandle, path: string, bytes: Uint8Array): Promise<File> {
 	const [dir, name] = await parentOf(root, path, true);
+	const isNew = !(await exists(dir, name));
 	const handle = await dir.getFileHandle(name, { create: true });
-	const w = await handle.createWritable();
-	await w.write(bytes as Uint8Array<ArrayBuffer>);
-	await w.close();
+	try {
+		const w = await handle.createWritable();
+		await w.write(bytes as Uint8Array<ArrayBuffer>);
+		await w.close();
+	} catch (e) {
+		// Creating the handle made an empty file. Left there it would read as an outside change,
+		// and keep the project from opening.
+		if (isNew) await dir.removeEntry(name).catch(() => {});
+		throw e;
+	}
 	return handle.getFile();
 }
 

@@ -33,7 +33,7 @@ export class TimelineViewport implements Viewport {
 	readonly editors: EditorEntry[] = [
 		{ id: "timeline", label: "Timeline", kind: "editor", icon: timelineIcon },
 		{ id: "calendars", label: "Calendars", kind: "editor", icon: calendarIcon },
-		{ id: "event", label: "Event", kind: "editor", icon: eventIcon },
+		{ id: "event", label: "Event", kind: "inspector", icon: eventIcon },
 	];
 	readonly panel = h("div", { class: "tl-panel" });
 	openEditor: string | null = "event";
@@ -103,7 +103,8 @@ export class TimelineViewport implements Viewport {
 		this.eventPanel = new EventPanel({
 			client,
 			calendar: () => this.reckoning(),
-			defaultInstant: () => this.centerT(),
+			// The view can scroll past the span; new events can't start there.
+			defaultInstant: () => Math.min(this.info?.span.max ?? Infinity, Math.max(this.info?.span.min ?? -Infinity, this.centerT())),
 			select: (id) => this.selectEvent(id),
 		});
 		this.spanPanel = new SpanPanel({ client, info: () => this.info, calendar: () => this.reckoning() });
@@ -133,6 +134,10 @@ export class TimelineViewport implements Viewport {
 		} else {
 			this.panel.replaceChildren();
 		}
+	}
+
+	setViewMode(view: boolean): void {
+		this.eventPanel.setViewMode(view);
 	}
 
 	// -----------------------------------------------------------------------
@@ -175,7 +180,9 @@ export class TimelineViewport implements Viewport {
 		this.eventPanel.close();
 	}
 
-	async flush(): Promise<void> {}
+	async flush(): Promise<boolean> {
+		return true;
+	}
 
 	// -----------------------------------------------------------------------
 	// Data

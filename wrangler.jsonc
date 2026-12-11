@@ -5,6 +5,7 @@
 	"assets": {
 		"directory": "./packages/ui/dist"
 	},
-  "workers_dev": false,
-  "preview_urls": false
+	"routes": [{ "pattern": "lorebat.enlarium.com", "custom_domain": true }],
+	"workers_dev": false,
+	"preview_urls": false
 }

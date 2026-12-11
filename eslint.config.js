@@ -30,7 +30,7 @@ function forbidden(name) {
 }
 
 export default tseslint.config(
-	{ ignores: ["**/dist/**", "**/.tsbuild/**", "**/node_modules/**", "**/*.gen.ts", "packages/ui/vite.config.ts"] },
+	{ ignores: ["**/dist/**", "**/.tsbuild/**", "**/node_modules/**", "**/.wrangler/**", "**/*.gen.ts", "packages/ui/vite.config.ts"] },
 	...tseslint.configs.recommended,
 	...packages.map((name) => ({
 		files: [`packages/${name}/**/*.ts`],

@@ -305,7 +305,9 @@ export class AstronomyViewport implements Viewport {
 		this.disposeSpace();
 	}
 
-	async flush(): Promise<void> {}
+	async flush(): Promise<boolean> {
+		return true;
+	}
 
 	// -----------------------------------------------------------------------
 	// Data

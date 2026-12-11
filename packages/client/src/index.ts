@@ -25,10 +25,15 @@ export class EngineClient implements EnginePort {
 	private pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: unknown) => void }>();
 	private subs = new Map<number, { revision: number; deliver: (result: unknown) => void }>();
 	private notices = new Set<(n: Notice) => void>();
+	private failures = new Set<(message: string) => void>();
+	private terminated = false;
 
 	constructor(private readonly worker: Worker) {
 		worker.onmessage = (e: MessageEvent<EngineMessage>) => this.receive(e.data);
-		worker.onerror = (e) => console.error("engine worker error", e);
+		// The worker threw outside a request, or sent something unreadable. Any pending request may
+		// never be answered, so none is left waiting.
+		worker.onerror = (e) => this.fail(e.message || "the engine stopped unexpectedly", e);
+		worker.onmessageerror = (e) => this.fail("a message from the engine couldn't be read", e);
 	}
 
 	command<N extends keyof Commands>(name: N, args: Commands[N]): Promise<CommandResult> {
@@ -46,6 +51,12 @@ export class EngineClient implements EnginePort {
 	onNotice(listener: (notice: Notice) => void): () => void {
 		this.notices.add(listener);
 		return () => this.notices.delete(listener);
+	}
+
+	/** Told when the worker fails. */
+	onFailure(listener: (message: string) => void): () => void {
+		this.failures.add(listener);
+		return () => this.failures.delete(listener);
 	}
 
 	async subscribe<N extends keyof Queries>(name: N, args: Queries[N]["args"]): Promise<Subscription<Queries[N]["result"]>> {
@@ -82,12 +93,24 @@ export class EngineClient implements EnginePort {
 	}
 
 	terminate(): void {
+		this.terminated = true;
 		this.worker.terminate();
-		for (const p of this.pending.values()) p.reject(new EngineRequestError({ code: "notOpen", message: "the engine was closed" }));
+		this.rejectPending({ code: "notOpen", message: "the engine was closed" });
+	}
+
+	private fail(message: string, event: unknown): void {
+		console.error("engine worker error", event);
+		this.rejectPending({ code: "internal", message });
+		this.failures.forEach((l) => l(message));
+	}
+
+	private rejectPending(error: EngineError): void {
+		for (const p of this.pending.values()) p.reject(new EngineRequestError(error));
 		this.pending.clear();
 	}
 
 	private request(req: DistributiveOmit<Request, "id">, transfer: ArrayBuffer[] = []): Promise<unknown> {
+		if (this.terminated) return Promise.reject(new EngineRequestError({ code: "notOpen", message: "the engine was closed" }));
 		const id = this.nextId++;
 		return new Promise((resolve, reject) => {
 			this.pending.set(id, { resolve, reject });

@@ -4,8 +4,9 @@ import "./style.css";
 import { NotAProjectError } from "@lorebat/storage-fsa";
 import { EngineRequestError } from "@lorebat/client";
 import { clear, h } from "./dom.js";
+import { watchErrors } from "./errors.js";
 import { feedbackLinks } from "./feedback.js";
-import { lastFolder, openProject, rememberFolder } from "./project.js";
+import { lastFolder, openProject, rememberFolder, type OpenProject } from "./project.js";
 import { App } from "./shell.js";
 
 const root = document.getElementById("app")!;
@@ -16,8 +17,9 @@ async function start(dir: FileSystemDirectoryHandle, create?: { name: string }):
 	}
 	clear(root, h("p", { class: "loading" }, "Opening…"));
 	let app: App | null = null;
+	let project: OpenProject | undefined;
 	try {
-		const project = await openProject(
+		project = await openProject(
 			dir,
 			{
 				onState: (s, d) => app?.setSaveState(s, d),
@@ -30,6 +32,7 @@ async function start(dir: FileSystemDirectoryHandle, create?: { name: string }):
 		if (project.summary.misplaced.length > 0) console.warn("Misplaced files:", project.summary.misplaced);
 		await app.start();
 	} catch (e) {
+		await project?.close();
 		showStart(describe(e));
 	}
 }
@@ -38,7 +41,7 @@ function describe(e: unknown): string {
 	if (e instanceof NotAProjectError) return e.message;
 	if (e instanceof EngineRequestError) {
 		if (e.error.code === "invalidProject") return `This project can't be opened:\n${e.error.message}`;
-		if (e.error.code === "unsupportedVersion") return `This project needs a newer Lorebat:\n${e.error.message}`;
+		if (e.error.code === "unsupportedVersion") return `This version of Lorebat can't read this project:\n${e.error.message}`;
 		return e.error.message;
 	}
 	return e instanceof Error ? e.message : String(e);
@@ -97,4 +100,5 @@ async function showStart(error?: string): Promise<void> {
 	);
 }
 
+watchErrors();
 void showStart();

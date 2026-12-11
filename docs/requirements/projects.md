@@ -10,13 +10,12 @@ The engine, client and storage adapter are already per project, but the app open
 
 ## Detecting the same folder
 
-- **Within a tab,** the app shell compares a new root handle against every open project's handle with `isSameEntry`.
-- **Across tabs,** each tab announces its open projects' handles on a `BroadcastChannel` (handles are structured-cloneable). A tab asks the others before opening a folder, and they compare with `isSameEntry` too. The check and the open run under one Web Locks API lock (`lorebat:open`), so two tabs can't race through it.
+A folder already open in another tab is [refused](../app/storage.md#one-tab-per-folder). Unbuilt, with several projects in one tab:
+
+- **Within a tab,** the app shell compares a new root handle against every open project's handle with `isSameEntry`, and focuses the existing project instead of opening a second.
 - **Nested folders.** A folder inside an open project, or one containing it, is found with `resolve()`. It is allowed: readers ignore unknown root folders, so neither project sees the other's files. The one exception is a folder inside an open project's typed folder, which is refused, since it would make that project fatal.
 - **Residual risk.** One folder reached through two different paths (a symlink, say) may not compare equal. This is accepted. [External changes](../app/storage.md#external-changes) are the backstop: the second engine's writes show up as outside changes to the first.
 - **No lock file.** The format is closed, so no marker can be written into the folder.
-
-The app shell refuses to open a folder that is already open, and focuses the existing one instead, since two engines writing one folder would overwrite each other. The cross-tab check is wanted even while each tab holds one project.
 
 ## Reading the folder
 

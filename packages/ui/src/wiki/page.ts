@@ -14,6 +14,7 @@ export class PageView {
 	private sub: Subscription<Page> | null = null;
 	private editor: BodyEditor | null = null;
 	private editorArticle: string | null = null;
+	private viewMode = false;
 	private stop: (() => void) | null = null;
 	private readonly headSlot = h("header", { class: "page-head" });
 	private readonly panelSlot = h("div", { class: "panel-slot" });
@@ -38,6 +39,15 @@ export class PageView {
 		this.render(this.sub.current);
 	}
 
+	/** View Mode closes an open editor and offers no way to open one. */
+	setViewMode(view: boolean): void {
+		if (view === this.viewMode) return;
+		this.viewMode = view;
+		const redraw = () => this.sub && this.render(this.sub.current);
+		if (view) void this.closeEditor().then(redraw);
+		else redraw();
+	}
+
 	/** Commits the editor and closes the page. */
 	async leave(): Promise<void> {
 		await this.closeEditor();
@@ -46,8 +56,8 @@ export class PageView {
 		this.sub = null;
 	}
 
-	flush(): Promise<void> {
-		return this.editor?.flush() ?? Promise.resolve();
+	flush(): Promise<boolean> {
+		return this.editor?.flush() ?? Promise.resolve(true);
 	}
 
 	private gone(): void {
@@ -140,7 +150,7 @@ export class PageView {
 				"div",
 				{ class: "virtual" },
 				h("p", null, `${page.title} has no article yet.`),
-				h(
+				!this.viewMode && h(
 					"button",
 					{
 						type: "button",
@@ -154,7 +164,7 @@ export class PageView {
 				),
 			);
 		} else if (page.body === "") {
-			bodyArea = h("p", { class: "empty" }, "This article is empty. ", h("a", { href: "javascript:void 0", onclick: () => this.openEditor(page) }, "Write it."));
+			bodyArea = h("p", { class: "empty" }, "This article is empty. ", !this.viewMode && h("a", { href: "javascript:void 0", onclick: () => this.openEditor(page) }, "Write it."));
 		} else {
 			bodyArea = h("div", { class: "body" });
 			bodyArea.innerHTML = renderMarkdown(page.body, page.links, page.values);
@@ -183,7 +193,9 @@ export class PageView {
 	private openEditor(page: Page): void {
 		if (page.article === null) return;
 		void this.closeEditor().then(() => {
-			this.editor = createEditor(this.client, page.article!, page.body ?? "", page.links, page.values);
+			// "Create article" can resolve after a switch to View Mode.
+			if (this.viewMode) return;
+			this.editor = createEditor(this.client, page.article!, page.title, page.body ?? "", page.links, page.values);
 			this.editorArticle = page.article;
 			this.render(this.sub?.current ?? page);
 			this.editor.focus();

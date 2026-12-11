@@ -8,11 +8,11 @@ import { astronomy } from "../model/bodies.js";
 import { solarDayOf, yearOf } from "../model/cycles.js";
 import { CURRENT_VERSION } from "../io/version.js";
 import { compileEntity, timelineOf, type Span } from "../model/calendars.js";
-import { applySpanShrink, instantLabelMap, outsideSpan, remapProject } from "../model/calendar-edit.js";
+import { applySpanShrink, instantLabelMap, outsideSpan, pointOutside, remapProject } from "../model/calendar-edit.js";
 import { MAX_T, MIN_T } from "../kernels/time/index.js";
 import { brokenCalendar, shrinkTo } from "./sky-change.js";
 import { nameOf } from "../model/names.js";
-import { ArgsError, confirm, done, reject, stringArg, uuidArg, type CommandContext, type Handler } from "../commands.js";
+import { ArgsError, confirm, done, reject, stringArg, uuidArg, type CommandContext, type Handler, type Outcome } from "../commands.js";
 
 type TimelineCommand = Extract<keyof Commands, `timeline.${string}` | `calendar.${string}` | `event.${string}` | `view.${string}`>;
 
@@ -269,16 +269,43 @@ function applyDetails(e: Record<string, unknown>, args: { category?: unknown; ta
 	if (args.description !== undefined) e["description"] = stringArg(args.description, "description");
 }
 
+/** A point entered here must keep its exact instants within the span (docs/format/calendars/timeline.md). */
+function spanProblem(ctx: CommandContext, ...points: TimePoint[]): Outcome | null {
+	const span = timeline(ctx)["span"] as Span;
+	if (!points.some((p) => pointOutside(p, span))) return null;
+	return reject("outsideSpan", "That moment is outside the timeline. Choose Past or Future, or widen the timeline's span first.");
+}
+
+/**
+ * Move bindings aren't cascaded yet (docs/requirements/bindings.md#modes), so the point one hangs
+ * from can't change: its dependent would be left behind.
+ */
+function anchorProblem(ctx: CommandContext, event: Entity, field: "start" | "end"): Outcome | null {
+	type Ref = { event: Uuid; point: "start" | "end" };
+	const moving = [...ctx.store.ofType("binding")].filter((b) => {
+		const anchor = b["anchor"] as Ref;
+		return b["mode"] === "move" && anchor.event === event.uuid && anchor.point === field;
+	});
+	if (moving.length === 0) return null;
+	const dependents = moving.map((b) => (b["dependent"] as Ref).event);
+	const names = [...new Set(dependents.map((u) => nameOf(ctx.store, u)))].join(", ");
+	return reject("unsupported", `The ${field} of ${String(event["name"])} can't be changed yet: a move binding ties ${names} to it, and moving bound events isn't supported.`, [event.uuid, ...moving.map((b) => b.uuid)]);
+}
+
 const eventCreate: Handler<"event.create"> = (ctx, args) => {
 	const uuid = ctx.newUuid();
+	const start = pointArg(args.start, "start");
+	const end = pointArg(args.end, "end");
+	const outside = spanProblem(ctx, start, end);
+	if (outside) return outside;
 	const e: Entity = {
 		uuid,
 		type: "event",
 		version: { ...CURRENT_VERSION },
 		name: nameArg(args.name),
 		kind: "general",
-		start: pointArg(args.start, "start"),
-		end: pointArg(args.end, "end"),
+		start,
+		end,
 		description: "",
 		tags: [],
 		participants: [],
@@ -294,6 +321,8 @@ function setPoint(field: "start" | "end"): Handler<"event.setStart" | "event.set
 		const e = eventArg(ctx, args.event);
 		const point = pointArg(args.point, "point");
 		if (JSON.stringify(point) === JSON.stringify(e[field])) return done;
+		const problem = spanProblem(ctx, point) ?? anchorProblem(ctx, e, field);
+		if (problem) return problem;
 		ctx.tx.update(e.uuid, (c) => (c[field] = point));
 		return done;
 	};

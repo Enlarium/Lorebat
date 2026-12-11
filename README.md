@@ -6,7 +6,7 @@ It is a personal tool, built first for its author. It has no accounts, onboardin
 
 ## Status
 
-Early development (0.\*.\*): breaking changes may be made aggressively until 1.0.0.
+Early development (0.\*.\*): breaking changes may be made aggressively until 1.0.0. There is no compatibility promise: a later version may not open projects made with an earlier one, so keep project folders in git.
 
 | Area | State |
 | --- | --- |
@@ -16,7 +16,7 @@ Early development (0.\*.\*): breaking changes may be made aggressively until 1.0
 | People, places, relationships, bindings, recurrences | Stored and loaded, not editable |
 | Checks and warnings, family tree | Not built |
 
-What's left is in [requirements](./docs/requirements/README.md).
+What's left is in [requirements](./docs/requirements/README.md), and what each version includes is in the [changelog](./CHANGELOG.md).
 
 ## Principles
 
@@ -30,6 +30,8 @@ What's left is in [requirements](./docs/requirements/README.md).
 ## Platform
 
 The app runs in the browser and reads and writes project folders directly through the File System Access API, so it needs a Chromium-based browser. The engine is pure TypeScript with no dependency on the DOM or file system; it runs in a Web Worker ([architecture](./docs/app/architecture.md)).
+
+An article can embed images from the web. They load when the article is shown, so each image's host sees your IP address; keep that in mind when opening a project someone else wrote.
 
 ## Development
 
@@ -45,7 +47,7 @@ npm run preview    # build, then serve it locally as the Cloudflare Worker would
 npm run deploy     # build, then deploy to Cloudflare (run `npx wrangler login` first)
 ```
 
-The app is deployed as a Cloudflare Worker that only serves the static build (`wrangler.jsonc`). Projects stay on the user's machine. With Workers Builds connected to the repository, set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
+The app is hosted at <https://lorebat.enlarium.com>, deployed as a Cloudflare Worker that only serves the static build (`wrangler.jsonc`). Projects stay on the user's machine. With Workers Builds connected to the repository, set the build command to `npm run check && npm run build` and the deploy command to `npx wrangler deploy`, so nothing deploys unless the checks pass. GitHub Actions runs the same checks on pushes to `master` and on pull requests.
 
 Packages and import rules are in [module layout](./docs/app/architecture.md#module-layout).
 

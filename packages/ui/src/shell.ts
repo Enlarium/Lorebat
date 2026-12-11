@@ -1,7 +1,7 @@
 // The app frame around the viewports (layout.png):
 //
 //   [icon] [project]  [< >]  [ search ]                    [View | Edit]
-//   File | Wiki | Astronomy | Timeline | Languages | Maps
+//   File | Wiki | Astronomy | Timeline
 //   Editors, Viewers, Calculators | Display (the active viewport) | Open Editor/Viewer/Calculator
 //   status bar: save state, history
 //
@@ -57,8 +57,8 @@ export interface Viewport {
 	show(route: string[]): Promise<void>;
 	/** Called before another viewport is shown: close subscriptions, commit pending edits. */
 	leave(): Promise<void>;
-	/** Commits pending edits, as before undo or a save. */
-	flush(): Promise<void>;
+	/** Commits pending edits, as before undo or a save. False if one couldn't be. */
+	flush(): Promise<boolean>;
 	/** The editors, viewers and calculators listed in the left column while the viewport is active. */
 	readonly editors: EditorEntry[];
 	/** The right column's content. */
@@ -208,8 +208,6 @@ export class App {
 				this.wikiTab,
 				this.astronomyTab,
 				this.timelineTab,
-				h("span", { class: "tab", "aria-disabled": "true", title: "Not built yet" }, "Languages"),
-				h("span", { class: "tab", "aria-disabled": "true", title: "Not built yet" }, "Maps"),
 			),
 			this.banner,
 			h("div", { class: "workspace" }, this.sidebar, this.displayBar, h("main", { class: "display" }, this.host), this.panelSlot),
@@ -254,6 +252,12 @@ export class App {
 
 	private async close(reload: boolean): Promise<void> {
 		this.closeFileMenu();
+		// Reloading says it loses unsaved changes. Closing must not do so unasked.
+		if (!reload) {
+			const committed = (await this.active?.flush()) ?? true;
+			const saved = await this.project.storage.save();
+			if (!(committed && saved) && !window.confirm("Some changes couldn't be saved. Close anyway and lose them?")) return;
+		}
 		await this.active?.leave();
 		this.active = null;
 		window.removeEventListener("hashchange", this.onHash);
@@ -319,6 +323,8 @@ export class App {
 		this.editBtn.setAttribute("aria-pressed", String(!on));
 		this.viewBtn.title = "Hide the editors to read and browse";
 		this.editBtn.title = "Show the editors";
+		this.wiki?.setViewMode(on);
+		this.timeline?.setViewMode(on);
 		this.astronomy?.setViewMode(on);
 		this.renderEditors();
 		this.updateFeedback();

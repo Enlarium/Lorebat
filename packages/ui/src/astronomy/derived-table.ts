@@ -1,16 +1,15 @@
 // A body's sheet, read-only: everything known about it, pinned, default or solved, laid out as the
-// spec's body card (docs/astronomy/view.md). Each name opens its help; each value says
-// where it comes from, and a pinned value far from its model is flagged. Shown in the astronomy
-// Body viewer, in both modes.
-import type { BodyDerived, BodyDraft, BodyWarning, Severity, Value, ValueId } from "@lorebat/protocol";
-import { COMPOSITION_LABELS, LIFE_STAGE_LABELS, PINNED_TOLERANCE, TRAIT_LABELS, typeLabel } from "@lorebat/engine/orbits";
+// spec's body card (docs/astronomy/view.md). Each name opens its help. A value's state (pinned,
+// default or solved) shows in the Body editor, not here; the checks above the sheet flag a pinned
+// value far from its model. Shown in the astronomy Body viewer, in both modes.
+import type { BodyDerived, BodyDraft, BodyWarning, Severity, ValueId } from "@lorebat/protocol";
+import { COMPOSITION_LABELS, LIFE_STAGE_LABELS, TRAIT_LABELS, typeLabel } from "@lorebat/engine/orbits";
 import { h } from "../dom.js";
-import { pinIcon, warningIcon } from "../icons.js";
 import { helpLabel } from "./field-help.js";
 import { formatCounter } from "@lorebat/engine/calendar";
 import { formatSci, showValue, type Shown } from "./quantity.js";
 
-type Row = [label: Node, value: string | Node, state: Node | null];
+type Row = [label: Node, value: string | Node];
 
 const pct = (x: number, digits = 5) => `${formatSci(x * 100, digits)} %`;
 const deg = (x: number) => `${formatSci(x, 6)}°`;
@@ -70,19 +69,6 @@ export function showOf(id: ValueId, v: number): string {
 	}
 }
 
-/** Where a value comes from, with a flag when a stored value strays from its model. */
-function badge(v: Value): Node {
-	if (v.state === "derived") return h("span", { class: "as-state as-state-derived", title: "Solved from the other values" }, "solved");
-	const off = v.model !== undefined && v.model > 0 ? v.value / v.model - 1 : 0;
-	const far = Math.abs(off) > PINNED_TOLERANCE;
-	return h(
-		"span",
-		{ class: `as-state as-state-${v.state}`, title: v.state === "pinned" ? "Pinned: holds still while other values change" : "A default: holds still until a pin needs it to give way" },
-		v.state === "pinned" ? [pinIcon(), " pinned"] : "default",
-		far ? h("span", { class: "as-far", title: `${Math.round(Math.abs(off) * 100)} % ${off > 0 ? "above" : "below"} what the model gives` }, " ", warningIcon()) : null,
-	);
-}
-
 /** Every row of a body, by section. `parentName` names what it orbits. */
 export function derivedRows(given: BodyDraft, v: BodyDerived, parentName: string | null = null): [string, Row[]][] {
 	const sections: [string, Row[]][] = [];
@@ -98,10 +84,10 @@ export function derivedRows(given: BodyDraft, v: BodyDerived, parentName: string
 			let label: string | undefined;
 			if (id === "periapsis") label = v.apsides[0];
 			if (id === "apoapsis") label = v.apsides[1];
-			rows.push([helpLabel(id, label), showOf(id, x.value), badge(x)]);
+			rows.push([helpLabel(id, label), showOf(id, x.value)]);
 		}
 	};
-	const info = (id: string, value: string | Node, label?: string) => rows.push([helpLabel(id, label), value, null]);
+	const info = (id: string, value: string | Node, label?: string) => rows.push([helpLabel(id, label), value]);
 
 	begin("Body");
 	info("class", typeLabel(given.class, given.subtype), "Type");
@@ -148,7 +134,6 @@ export function derivedRows(given: BodyDraft, v: BodyDerived, parentName: string
 		rows.push([
 			h("span", { class: "field-label" }, g.label),
 			`${pct(g.fraction)}${g.partialPressure !== null && g.partialPressure > 0 ? `, ${showValue(g.partialPressure, "pressure")}` : ""}${g.retained === false ? " — escapes" : ""}`,
-			null,
 		]);
 	}
 	if (v.gases.length > 0 && Math.abs(v.gasTotal - 1) > 1e-4) info("atmosphere.gases", `${pct(v.gasTotal)}, should be 100 %`, "Total");
@@ -190,7 +175,7 @@ export function bodySheet(s: SheetInput): HTMLElement {
 			"table",
 			{ class: "as-derived" },
 			sections.map(([title, rows]) =>
-				h("tbody", null, h("tr", { class: "as-group" }, h("th", { colspan: 3 }, title)), rows.map(([l, value, state]) => h("tr", null, h("th", null, l), h("td", null, value), h("td", { class: "hint" }, state)))),
+				h("tbody", null, h("tr", { class: "as-group" }, h("th", { colspan: 2 }, title)), rows.map(([l, value]) => h("tr", null, h("th", null, l), h("td", null, value)))),
 			),
 		),
 	);

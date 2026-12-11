@@ -40,3 +40,11 @@ If a point's state changes so a binding is no longer valid (an anchor becomes un
 ## Commands
 
 `binding.add`, and `settings.setChainLimit` for the chain limit. Moving an anchor cascades in one transaction: dragging a wedding moves a feast bound to it and re-checks the warn bindings the feast now breaks, and one undo reverses all of it. Today `event.delete` already deletes the bindings on the event.
+
+## When time differences are built
+
+Move bindings aren't cascaded yet. When [time differences](./time-differences.md) are built:
+
+- Replace the refusal in `anchorProblem` (`packages/engine/src/timeline/commands.ts`) with the cascade, and update its tests (`packages/engine/test/event-edit.test.ts`) and the note in [Events](../timeline/events.md#validity).
+- Cascade, too, from the two edits that move instants without going through that check: a calendar edit with keep labels, and a timeline span shrink. Today either can leave a dependent behind.
+

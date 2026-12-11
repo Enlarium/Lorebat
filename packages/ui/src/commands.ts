@@ -6,9 +6,20 @@
 // and the command is sent again with that mode.
 import type { EngineClient } from "@lorebat/client";
 import type { CalendarEditMode, CommandResult, Commands } from "@lorebat/protocol";
+import { reportError } from "./errors.js";
 import { choose } from "./form.js";
 
+/** Never throws: a failed command is reported and comes back as rejected. */
 export async function run<N extends keyof Commands>(client: EngineClient, name: N, args: Commands[N]): Promise<CommandResult> {
+	try {
+		return await confirmAndRun(client, name, args);
+	} catch (e) {
+		reportError("The change wasn't made", e);
+		return { status: "rejected", reason: "internal", explanation: e instanceof Error ? e.message : String(e), subjects: [] };
+	}
+}
+
+async function confirmAndRun<N extends keyof Commands>(client: EngineClient, name: N, args: Commands[N]): Promise<CommandResult> {
 	let sent = args;
 	let result = await client.command(name, sent);
 	for (;;) {

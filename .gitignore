@@ -7,6 +7,7 @@
 !/.gitignore
 !/README.md
 !/LICENSE.md
+!/CHANGELOG.md
 !/package.json
 !/package-lock.json
 !/tsconfig.json
@@ -16,6 +17,7 @@
 !/wrangler.jsonc
 !/.node-version
 !/.github/ISSUE_TEMPLATE/*.yml
+!/.github/workflows/*.yml
 
 # Documentation, schemas and scripts
 !/docs/**/*.md
@@ -34,6 +36,7 @@
 !/packages/ui/index.html
 !/packages/ui/vite.config.ts
 !/packages/ui/public/_headers
+!/packages/ui/public/manifest.webmanifest
 !/packages/*/test/**/*.ts
 !/packages/*/test/fixtures/**
 !/packages/*/test/golden/**

@@ -146,6 +146,21 @@ function toInt(text: string): number | null {
 	return /^-?\d+$/.test(t) ? Number(t) : null;
 }
 
+/** A stored point as read: its moment in the calendar or on the counter, or its state. */
+export function describePoint(v: Reckoning, p: TimePoint): string {
+	const moment = (t: number) => (v ? formatInstant(v, t, timeOfDay(v.clock, t) > 0).text : formatCounter(t));
+	const end = (e: TimePointEndpoint) => (e.state === "exact" ? moment(e.t) : e.dir === "past" ? "Past" : "Future");
+	switch (p.state) {
+		case "exact":
+		case "indeterminate":
+			return end(p);
+		case "bounded":
+			return `Between ${end(p.start)} and ${end(p.end)}`;
+		default:
+			return "Unknown";
+	}
+}
+
 /** The earliest and latest instant of a point, for the start-before-end hint. NaN when unknown. */
 function bounds(p: TimePoint): [number, number] {
 	const end = (e: TimePointEndpoint, past: number, future: number) => (e.state === "exact" ? e.t : e.dir === "past" ? past : future);

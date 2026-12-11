@@ -1,6 +1,6 @@
 # Time differences
 
-Normative, part of the [project format](../format/README.md). Not implemented, apart from the month and year arithmetic that ages and calendar edits use.
+Normative, part of the [project format](../format/README.md). Not implemented, apart from the month and year arithmetic that ages and calendar edits use. Building it also unblocks [cascading move bindings](./bindings.md#when-time-differences-are-built).
 
 ## Purpose
 

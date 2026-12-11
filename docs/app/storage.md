@@ -2,6 +2,14 @@
 
 The engine never sees a file handle. It sees files only as `{ path, bytes }`: a path relative to the project folder and the file's raw contents as a `Uint8Array`, transferred rather than copied. The engine decodes them with `TextDecoder("utf-8", { fatal: true })`, so it can enforce the format's encoding rules (valid UTF-8, no byte-order mark) itself; text decoded on the main thread would already have lost that information.
 
+## Creating a project
+
+The adapter refuses a folder that already has any of the five [root files](../format/project-layout.md#root-entities), and writes nothing to it.
+
+## One tab per folder
+
+Two engines writing one folder would overwrite each other, so a folder opens in one tab only. A tab with a project holds a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API). Before opening a folder, a tab asks the others over a `BroadcastChannel`, which carries the directory handle for `isSameEntry`, and waits for every lock holder to answer. If one doesn't within 3 s, the user decides. The check and the claim run under the lock `lorebat:open`, so two tabs can't both be told a folder is free.
+
 ## Opening a project
 
 1. The storage adapter asks for the folder and reads `project.json`. If it lacks the [format marker](../format/project-layout.md#identity), the adapter reports "not a Lorebat project" and stops. Nothing is sent to an engine, and nothing is written.
@@ -27,7 +35,8 @@ The project is saved automatically. Long-term history comes from git, so silent 
 
 - **Debounced.** The adapter flushes 1 s after the last `dirty` notice, and never later than 10 s after the first unsaved one, so continuous editing still saves.
 - **Explicit.** Ctrl+S (Cmd+S) flushes at once. It is never needed, but it is there for users who expect it.
-- **Lifecycle.** Pending writes flush when the tab becomes hidden (`visibilitychange`), and before a project is closed. If a flush fails, the UI shows that the project has unsaved changes, and `beforeunload` asks before leaving.
+- **Lifecycle.** Pending writes flush when the tab becomes hidden (`visibilitychange`), and before a project is closed. While changes are unsaved, `beforeunload` asks before leaving.
+- **Closing.** If the flush before a close leaves anything unsaved (a failed write, or saving paused), the UI asks before closing. A file whose first write fails is removed, so no empty file is left behind.
 - **One batch at a time.** A flush that starts while another is writing waits for it, so writes never interleave.
 - **Feedback.** The UI shows a small saved, saving or unsaved indicator, driven by the `dirty` notice and the adapter's write results.
 
@@ -36,7 +45,7 @@ The project is saved automatically. Long-term history comes from git, so silent 
 Another program may change the folder while it is open: a git checkout or pull, a text editor, a sync tool. The app doesn't merge. It detects the change and lets the user choose.
 
 - **Snapshot.** The adapter records each file's `lastModified` and size when it reads or writes it, and the list of files in each folder.
-- **When it checks:** when the window regains focus, and before every write batch. It compares the snapshot with the folder as it is now.
+- **When it checks:** when the window regains focus, and before every write batch. It compares the snapshot with the folder as it is now, never in the middle of a batch.
 - **On a difference,** the adapter pauses saving and the UI offers two choices:
   - **Reload:** close the engine and open the folder again. Session history and unsaved changes are lost, and the prompt says so.
   - **Overwrite:** write the session's state over the outside changes. Only dirty files are written, so files changed outside but not edited in the session keep their outside version. The prompt says this may leave the project mixed.
