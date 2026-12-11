@@ -88,11 +88,14 @@ export const SPECTRAL_BANDS: readonly { letter: string; hot: number; cool: numbe
 	{ letter: "Y", hot: 550, cool: 250 },
 ];
 
-/** Letter and subclass, such as "G2", from an effective temperature: subclass 0 at the hot end of the band. */
+/**
+ * Letter and subclass to a tenth, such as "G2" or "F9.2", from an effective temperature: subclass 0
+ * at the hot end of the band. Cut off rather than rounded, so it never reaches the next letter.
+ */
 export function spectralClass(T: number | null): string | null {
 	if (!ok(T) || !(T > 0)) return null;
 	const band = SPECTRAL_BANDS.find((b) => T >= b.cool) ?? SPECTRAL_BANDS[SPECTRAL_BANDS.length - 1]!;
-	const s = Math.max(0, Math.min(9, Math.floor((10 * (band.hot - T)) / (band.hot - band.cool) + 1e-9)));
+	const s = Math.max(0, Math.min(9.9, Math.floor((100 * (band.hot - T)) / (band.hot - band.cool) + 1e-9) / 10));
 	return `${band.letter}${s}`;
 }
 

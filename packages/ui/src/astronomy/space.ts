@@ -40,6 +40,8 @@ const ORBIT_SELECTED = 0xe0a030;
 const ORBIT_WARN = 0xc0604a;
 const HZ = 0x3fa060;
 const PICK_PX = 12;
+/** The nearest the camera comes to the focus, in its radii: it then fills most of the view. */
+const MIN_FOCUS_RADII = 4;
 /** A warned orbit's dashes and gaps, px on screen at any distance (as the orrery's 4 3). */
 const DASH_PX = 4;
 const GAP_PX = 3;
@@ -121,6 +123,7 @@ export class SpaceView {
 		this.labels.setSize(this.width, this.height);
 		this.camera.aspect = this.width / this.height;
 		this.camera.updateProjectionMatrix();
+		this.limitZoom();
 		this.render();
 	}
 
@@ -180,6 +183,7 @@ export class SpaceView {
 			this.fitted = key;
 			this.fitCamera(focus, byId, at, rel, map);
 		}
+		this.limitZoom();
 		this.render();
 	}
 
@@ -323,6 +327,18 @@ export class SpaceView {
 			this.scene.add(m);
 			this.bands.push(m);
 		}
+	}
+
+	/**
+	 * Keeps the camera outside the focus body, which it orbits: no nearer than a few of its true
+	 * radii (further in a view taller than wide), nor so near that the near plane cuts it.
+	 */
+	private limitZoom(): void {
+		const info = this.ctx && this.shown.get(this.ctx.focus)?.info;
+		const radius = info && (valueOf(info.derived, "radius") ?? valueOf(info.derived, "eventHorizon"));
+		const size = this.scale && radius ? sizeAt(this.scale, radius) : 0;
+		this.controls.minDistance = Math.max(this.camera.near * 2, (size * MIN_FOCUS_RADII) / Math.min(1, this.camera.aspect));
+		this.controls.update();
 	}
 
 	/** Points the camera at the focus from where it looks now, far enough to see its neighbourhood. */

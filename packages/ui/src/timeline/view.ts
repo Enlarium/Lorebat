@@ -16,7 +16,7 @@ import { counterTicks, dayOf, formatCounter, formatInstant, FUTURE, instantIn, J
 import type { OpenProject } from "../project.js";
 import type { EditorEntry, Viewport } from "../shell.js";
 import { clear, h } from "../dom.js";
-import { zoomInIcon, zoomOutIcon } from "../icons.js";
+import { calendarIcon, eventIcon, timelineIcon, zoomInIcon, zoomOutIcon } from "../icons.js";
 import { DateReadout } from "../date-readout.js";
 import { LiveQuery } from "./live.js";
 import { EventPanel } from "./event-panel.js";
@@ -31,9 +31,9 @@ export class TimelineViewport implements Viewport {
 	readonly element: HTMLElement;
 	readonly toolbar: Node[];
 	readonly editors: EditorEntry[] = [
-		{ id: "timeline", label: "Timeline", kind: "editor" },
-		{ id: "calendars", label: "Calendars", kind: "editor" },
-		{ id: "event", label: "Event", kind: "editor" },
+		{ id: "timeline", label: "Timeline", kind: "editor", icon: timelineIcon },
+		{ id: "calendars", label: "Calendars", kind: "editor", icon: calendarIcon },
+		{ id: "event", label: "Event", kind: "editor", icon: eventIcon },
 	];
 	readonly panel = h("div", { class: "tl-panel" });
 	openEditor: string | null = "event";

@@ -5,8 +5,8 @@
 //   Editors, Viewers, Calculators | Display (the active viewport) | Open Editor/Viewer/Calculator
 //   status bar: save state, history
 //
-// The left column lists the active viewport's editors, viewers and calculators, by kind, and the
-// one chosen opens in the right column, which is hidden while none is open. Its left edge is
+// The left column lists the active viewport's editors, viewers and calculators, by kind. Its right
+// edge is dragged to switch between icons with names and icons alone. The one chosen opens in the right column, which is hidden while none is open. Its left edge is
 // dragged to share the width with the Display; its × closes it. Editors are only offered in Edit
 // Mode: View Mode leaves them out and closes an open one, and hides the left column when nothing
 // else is listed. Routes: `#/t…` is the timeline, `#/a…` the astronomy view, anything else the wiki.
@@ -16,7 +16,7 @@ import type { SaveState } from "@lorebat/storage-fsa";
 import type { OpenProject } from "./project.js";
 import { clear, h } from "./dom.js";
 import { feedbackLinks } from "./feedback.js";
-import { closeIcon, logoIcon, nextIcon, previousIcon } from "./icons.js";
+import { calculatorIcon, closeIcon, editorIcon, logoIcon, nextIcon, previousIcon, viewerIcon } from "./icons.js";
 import { run } from "./commands.js";
 import { WikiViewport } from "./wiki/app.js";
 import { pageLink } from "./wiki/page.js";
@@ -31,13 +31,18 @@ export interface EditorEntry {
 	id: string;
 	label: string;
 	kind: EntryKind;
+	icon(): SVGSVGElement;
 }
 
-const KIND_HEADINGS: [EntryKind, string][] = [
-	["editor", "Editors"],
-	["viewer", "Viewers"],
-	["calculator", "Calculators"],
+const KIND_HEADINGS: [EntryKind, string, () => SVGSVGElement][] = [
+	["editor", "Editors", editorIcon],
+	["viewer", "Viewers", viewerIcon],
+	["calculator", "Calculators", calculatorIcon],
 ];
+
+function kindHeading(label: string, icon: () => SVGSVGElement): HTMLElement {
+	return h("h2", { title: label }, icon(), h("span", { class: "sidebar-label" }, label));
+}
 
 export interface Viewport {
 	/** The viewport's content, kept while another viewport is shown. */
@@ -70,6 +75,9 @@ interface NavigationLike extends EventTarget {
 
 const VIEW_MODE_KEY = "lorebat.viewMode";
 const PANEL_WIDTH_KEY = "lorebat.editorWidth";
+const SIDEBAR_COLLAPSED_KEY = "lorebat.sidebarCollapsed";
+/** Dragged narrower than this, in pixels, the left column shows icons alone. */
+const SIDEBAR_SNAP = 96;
 /** The narrowest the Open Editor and the Display may be dragged, in pixels. */
 const MIN_PANEL = 260;
 const MIN_DISPLAY = 320;
@@ -115,7 +123,9 @@ export class App {
 	private readonly astronomyTab = h("a", { href: "#/a", class: "tab" }, "Astronomy");
 
 	// Workspace
-	private readonly sidebar = h("aside", { class: "editor-sidebar", "aria-label": "Editors" });
+	private readonly sidebarBody = h("div", { class: "editor-sidebar-body" });
+	private readonly sidebarResizer = h("div", { class: "sidebar-resizer", role: "separator", "aria-orientation": "vertical", "aria-label": "Collapse or expand the sidebar", "aria-valuemin": "0", "aria-valuemax": "1", tabindex: 0 });
+	private readonly sidebar = h("aside", { class: "editor-sidebar", "aria-label": "Editors" }, this.sidebarBody, this.sidebarResizer);
 	private readonly displayBar = h("div", { class: "display-bar" });
 	private readonly host = h("div", { class: "viewport" });
 	private readonly panelBody = h("div", { class: "editor-panel-body" });
@@ -163,6 +173,8 @@ export class App {
 		const saved = Number(localStorage.getItem(PANEL_WIDTH_KEY));
 		if (saved > 0) this.panelSlot.style.width = `${saved}px`;
 		this.wireResizer();
+		this.setSidebarCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
+		this.wireSidebarResizer();
 	}
 
 	async start(): Promise<void> {
@@ -325,16 +337,16 @@ export class App {
 		this.sidebar.hidden = this.viewMode && entries.length === 0;
 		this.appEl?.classList.toggle("no-sidebar", this.sidebar.hidden);
 		clear(
-			this.sidebar,
+			this.sidebarBody,
 			entries.length === 0
-				? [h("h2", null, "Editors"), h("p", { class: "hint" }, "Nothing to edit here yet.")]
-				: KIND_HEADINGS.map(([kind, heading]) => {
+				? [kindHeading("Editors", editorIcon), h("p", { class: "hint sidebar-label" }, "Nothing to edit here yet.")]
+				: KIND_HEADINGS.map(([kind, heading, icon]) => {
 						const group = entries.filter((e) => e.kind === kind);
 						if (group.length === 0) return null;
 						return h(
 							"section",
 							{ class: "entry-group" },
-							h("h2", null, heading),
+							kindHeading(heading, icon),
 							h(
 								"ul",
 								null,
@@ -347,13 +359,15 @@ export class App {
 											{
 												type: "button",
 												class: "editor-entry",
+												title: e.label,
 												"aria-pressed": String(v.openEditor === e.id),
 												onclick: () => {
 													v.open(v.openEditor === e.id ? null : e.id);
 													this.renderEditors();
 												},
 											},
-											e.label,
+											e.icon(),
+											h("span", { class: "sidebar-label" }, e.label),
 										),
 									),
 								),
@@ -414,6 +428,48 @@ export class App {
 			const width = this.panelSlot.getBoundingClientRect().width;
 			if (e.key === "ArrowLeft") this.setPanelWidth(width + step);
 			else if (e.key === "ArrowRight") this.setPanelWidth(width - step);
+			else return;
+			e.preventDefault();
+		});
+	}
+
+	// -----------------------------------------------------------------------
+	// Collapsing the left column to its icons
+
+	private get sidebarCollapsed(): boolean {
+		return this.sidebar.classList.contains("collapsed");
+	}
+
+	private setSidebarCollapsed(on: boolean): void {
+		this.sidebar.classList.toggle("collapsed", on);
+		this.sidebarResizer.setAttribute("aria-valuenow", on ? "0" : "1");
+		this.sidebarResizer.setAttribute("aria-valuetext", on ? "Icons only" : "Icons and names");
+		localStorage.setItem(SIDEBAR_COLLAPSED_KEY, on ? "1" : "0");
+	}
+
+	private wireSidebarResizer(): void {
+		const r = this.sidebarResizer;
+		r.addEventListener("pointerdown", (e) => {
+			e.preventDefault();
+			r.setPointerCapture(e.pointerId);
+			this.appEl?.classList.add("resizing");
+			const left = this.sidebar.getBoundingClientRect().left;
+			const move = (m: PointerEvent) => this.setSidebarCollapsed(m.clientX - left < SIDEBAR_SNAP);
+			const up = () => {
+				r.removeEventListener("pointermove", move);
+				r.removeEventListener("pointerup", up);
+				r.removeEventListener("pointercancel", up);
+				this.appEl?.classList.remove("resizing");
+			};
+			r.addEventListener("pointermove", move);
+			r.addEventListener("pointerup", up);
+			r.addEventListener("pointercancel", up);
+		});
+		r.addEventListener("dblclick", () => this.setSidebarCollapsed(!this.sidebarCollapsed));
+		r.addEventListener("keydown", (e) => {
+			if (e.key === "ArrowLeft") this.setSidebarCollapsed(true);
+			else if (e.key === "ArrowRight") this.setSidebarCollapsed(false);
+			else if (e.key === "Enter") this.setSidebarCollapsed(!this.sidebarCollapsed);
 			else return;
 			e.preventDefault();
 		});

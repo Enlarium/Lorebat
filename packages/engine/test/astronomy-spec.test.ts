@@ -63,7 +63,7 @@ describe("stars", () => {
 		near(v(s, SUN, "temperature"), 5772, 0.03);
 		near(v(s, SUN, "luminosity"), SOLAR_LUMINOSITY, 0.03);
 		near(v(s, SUN, "mainSequenceLifetime")! / GYR, 10, 0.05);
-		expect(s.bodies.get(SUN)!.derived.spectralType).toMatch(/^G\d V$/);
+		expect(s.bodies.get(SUN)!.derived.spectralType).toMatch(/^G\d(\.\d)? V$/);
 		expect(s.bodies.get(SUN)!.derived.lifeStage).toBe("mainSequence");
 	});
 
@@ -82,7 +82,10 @@ describe("stars", () => {
 	});
 
 	it("names spectral classes, brown dwarfs included", () => {
-		expect(spectralClass(5772)).toBe("G2");
+		expect(spectralClass(5772)).toBe("G2.8");
+		expect(spectralClass(6110)).toBe("F9.2");
+		expect(spectralClass(5840)).toBe("G2");
+		expect(spectralClass(6000)).toBe("F9.9");
 		expect(spectralClass(9940)).toMatch(/^A/);
 		expect(spectralClass(3000)).toMatch(/^M/);
 		expect(spectralClass(1500)).toMatch(/^L|^T/);

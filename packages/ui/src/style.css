@@ -6,6 +6,7 @@
 	--accent: #2f5fb3;
 	--missing: #b3412f;
 	--panel: #f2efe8;
+	--header: #fff;
 	font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 	color: var(--fg);
 	background: var(--bg);
@@ -20,6 +21,7 @@
 		--accent: #7fa6ec;
 		--missing: #e3826f;
 		--panel: #202328;
+		--header: #292d33;
 	}
 }
 * {
@@ -601,7 +603,7 @@ button.primary {
 	flex: 1;
 	min-height: 0;
 	display: grid;
-	grid-template-columns: 10rem minmax(0, 1fr) auto;
+	grid-template-columns: auto minmax(0, 1fr) auto;
 }
 .display {
 	display: flex;
@@ -635,13 +637,27 @@ button.primary {
 	overflow: hidden;
 }
 .editor-sidebar {
+	position: relative;
+	width: 10rem;
+	min-height: 0;
 	border-right: 1px solid var(--line);
-	padding: 0.75rem 0.5rem;
 	font-size: 0.875rem;
+}
+.editor-sidebar-body {
+	height: 100%;
+	padding: 0 0.5rem 0.75rem;
 	overflow: auto;
 }
+/* Each kind's header: a lighter band across the column, with a bar below it. */
 .editor-sidebar h2 {
-	margin: 0 0 0.5rem 0.25rem;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	white-space: nowrap;
+	margin: 0 -0.5rem 0.5rem;
+	padding: 0.4rem 0.75rem;
+	background: var(--header);
+	border-bottom: 1px solid var(--line);
 	font-size: 0.75rem;
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
@@ -660,10 +676,17 @@ button.primary {
 	margin-top: 1rem;
 }
 .editor-entry {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
 	width: 100%;
 	text-align: left;
 	border-color: transparent;
 	margin-bottom: 0.15rem;
+}
+.editor-sidebar h2 .icon-svg,
+.editor-entry .icon-svg {
+	flex-shrink: 0;
 }
 .editor-entry:hover {
 	border-color: var(--line);
@@ -706,19 +729,28 @@ button.primary {
 	background: var(--panel);
 	color: var(--fg);
 }
-.panel-resizer {
+.panel-resizer,
+.sidebar-resizer {
 	position: absolute;
 	z-index: 3;
 	top: 0;
 	bottom: 0;
-	left: -4px;
 	width: 8px;
 	cursor: col-resize;
 	touch-action: none;
 }
+.panel-resizer {
+	left: -4px;
+}
+.sidebar-resizer {
+	right: -4px;
+}
+.sidebar-resizer:hover,
+.sidebar-resizer:focus-visible,
+.sidebar-resizer:active,
 .panel-resizer:hover,
 .panel-resizer:focus-visible,
-.app.resizing .panel-resizer {
+.app.resizing .panel-resizer:active {
 	background: color-mix(in srgb, var(--accent) 35%, transparent);
 	outline: none;
 }
@@ -736,8 +768,36 @@ button.primary {
 	grid-template-columns: minmax(0, 1fr) auto;
 }
 @media (max-width: 70rem) {
-	.workspace {
-		grid-template-columns: 9rem minmax(0, 1fr) auto;
+	.editor-sidebar {
+		width: 9rem;
+	}
+}
+/* The left column collapsed to icons; not where it is stacked above the display. */
+@media not (max-width: 50rem) {
+	.editor-sidebar.collapsed {
+		width: 3rem;
+	}
+	.editor-sidebar.collapsed .editor-sidebar-body {
+		padding-inline: 0.25rem;
+	}
+	.editor-sidebar.collapsed h2 {
+		justify-content: center;
+		margin-inline: -0.25rem;
+		padding-inline: 0;
+	}
+	.editor-sidebar.collapsed .editor-entry {
+		justify-content: center;
+		padding-inline: 0;
+	}
+	/* Hidden from sight, still read out as the names of the headings and buttons. */
+	.editor-sidebar.collapsed .sidebar-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 }
 @media (max-width: 50rem) {
@@ -753,6 +813,7 @@ button.primary {
 		height: 70vh;
 	}
 	.editor-sidebar {
+		width: auto;
 		border-right: none;
 		border-bottom: 1px solid var(--line);
 	}
@@ -765,7 +826,8 @@ button.primary {
 		border-left: none;
 		border-top: 1px solid var(--line);
 	}
-	.panel-resizer {
+	.panel-resizer,
+	.sidebar-resizer {
 		display: none;
 	}
 	.search {

@@ -19,7 +19,7 @@ import { run } from "../commands.js";
 import type { OpenProject } from "../project.js";
 import type { EditorEntry, Viewport } from "../shell.js";
 import { clear, h, svg } from "../dom.js";
-import { outIcon, pauseIcon, playIcon, stepBackIcon, stepForwardIcon, warningIcon } from "../icons.js";
+import { bodyIcon, distanceIcon, occultationIcon, outIcon, pauseIcon, playIcon, skyPositionIcon, stepBackIcon, stepForwardIcon, systemIcon, warningIcon } from "../icons.js";
 import { DateReadout } from "../date-readout.js";
 import { TimePointInput } from "../timeline/time-point-input.js";
 import { LiveQuery } from "../timeline/live.js";
@@ -89,13 +89,13 @@ export class AstronomyViewport implements Viewport {
 	readonly element: HTMLElement;
 	readonly toolbar: Node[];
 	readonly editors: EditorEntry[] = [
-		{ id: "system", label: "System", kind: "editor" },
-		{ id: "body", label: "Body", kind: "editor" },
-		{ id: "system-view", label: "System", kind: "viewer" },
-		{ id: "body-view", label: "Body", kind: "viewer" },
-		{ id: "distance", label: "Distance", kind: "calculator" },
-		{ id: "sky", label: "Sky position", kind: "calculator" },
-		{ id: "occultations", label: "Occultations", kind: "calculator" },
+		{ id: "system", label: "System", kind: "editor", icon: systemIcon },
+		{ id: "body", label: "Body", kind: "editor", icon: bodyIcon },
+		{ id: "system-view", label: "System", kind: "viewer", icon: systemIcon },
+		{ id: "body-view", label: "Body", kind: "viewer", icon: bodyIcon },
+		{ id: "distance", label: "Distance", kind: "calculator", icon: distanceIcon },
+		{ id: "sky", label: "Sky position", kind: "calculator", icon: skyPositionIcon },
+		{ id: "occultations", label: "Occultations", kind: "calculator", icon: occultationIcon },
 	];
 	readonly panel = h("div", { class: "as-panel" });
 	openEditor: string | null = "body-view";

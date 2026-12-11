@@ -385,7 +385,7 @@ In solar units, with the Sun at 5772 K:
 T_{eff} \approx 5772\,\mathrm{K} \times L^{1/4} R^{-1/2}
 ```
 
-**Spectral type.** Pick the letter by temperature, then the subclass 0–9 by linear position inside its band (0 at the hot end). Luminosity class is V on the main sequence and III on the giant branch.
+**Spectral type.** Pick the letter by temperature, then the subclass, 0 to 9.9 in steps of 0.1, by linear position inside its band (0 at the hot end). Luminosity class is V on the main sequence and III on the giant branch.
 
 | Letter | Temperature (K) |
 | --- | --- |
