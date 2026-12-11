@@ -1,0 +1,10 @@
+// Serves the static build as a Cloudflare Worker with no server code: Lorebat runs
+// entirely in the browser.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "lorebat",
+	"compatibility_date": "2026-12-11",
+	"assets": {
+		"directory": "./packages/ui/dist"
+	}
+}

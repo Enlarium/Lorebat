@@ -55,7 +55,11 @@ npm run check      # type-check, lint and test
 npm test           # tests only
 npm run dev        # the app, at http://localhost:5173 (Chromium-based browsers)
 npm run build      # a static build in packages/ui/dist
+npm run preview    # build, then serve it locally as the Cloudflare Worker would
+npm run deploy     # build, then deploy to Cloudflare (run `npx wrangler login` first)
 ```
+
+The app is deployed as a Cloudflare Worker that only serves the static build (`wrangler.jsonc`). Projects stay on the user's machine. With Workers Builds connected to the repository, set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
 
 - `packages/protocol`: types shared across the engine boundary.
 - `packages/engine`: the engine, run in a Web Worker (`src/worker.ts`, `src/engine.ts`). `src/io/` reads and writes project files: decoding, strict JSON, layout, schema validation, versions and canonical form. `src/model/` holds the project in memory, with history and the link index. `src/wiki/` has the wiki's commands, queries, search and structured panels. `src/links/` is the entity-link grammar, a pure leaf module the UI imports too.

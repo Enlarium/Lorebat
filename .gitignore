@@ -12,6 +12,8 @@
 !/tsconfig.base.json
 !/eslint.config.js
 !/vitest.config.ts
+!/wrangler.jsonc
+!/.node-version
 
 # Documentation, schemas and scripts
 !/docs/**/*.md
@@ -29,6 +31,7 @@
 !/packages/*/src/**/*.css
 !/packages/ui/index.html
 !/packages/ui/vite.config.ts
+!/packages/ui/public/_headers
 !/packages/*/test/**/*.ts
 !/packages/*/test/fixtures/**
 
@@ -36,4 +39,5 @@
 # Listed last so they win, and so git never descends into these folders.
 node_modules/
 dist/
+.wrangler/
 /packages/engine/src/io/schemas.gen.ts

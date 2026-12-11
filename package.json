@@ -12,7 +12,9 @@
 		"lint": "eslint .",
 		"check": "npm run typecheck && npm run lint && vitest run",
 		"dev": "npm run schemas && npm run dev -w @lorebat/ui",
-		"build": "npm run schemas && npm run build -w @lorebat/ui"
+		"build": "npm run schemas && npm run build -w @lorebat/ui",
+		"preview": "npm run build && wrangler dev",
+		"deploy": "npm run build && wrangler deploy"
 	},
 	"dependencies": {
 		"json-schema-faker": "^0.6.4"
@@ -22,6 +24,7 @@
 		"eslint": "^10.16.0",
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.74.0",
-		"vitest": "^5.1.2"
+		"vitest": "^5.1.2",
+		"wrangler": "^4.173.1"
 	}
 }
