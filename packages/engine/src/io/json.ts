@@ -1,6 +1,6 @@
 // A strict RFC 8259 JSON parser that also rejects duplicate keys.
 // JSON.parse silently keeps the last of two equal keys; the format makes them invalid
-// (docs/format/specification.md#entity-files), so entity files are parsed here instead.
+// (docs/format/encoding.md#entity-files), so entity files are parsed here instead.
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 

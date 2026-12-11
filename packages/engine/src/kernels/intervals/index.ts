@@ -1,5 +1,5 @@
 // Interval layout in instants (SI seconds): clustering of dense markers and sub-columns for overlaps.
-// docs/design/engine-boundary.md#catalog (layout work done in instants lives in the engine).
+// docs/app/queries.md#catalog (layout work done in instants lives in the engine).
 //
 // Inputs are items sorted by lo, as parallel arrays. Instants may be the ±(2⁵³ − 1) sentinels;
 // arithmetic is in doubles, and the sentinels are never added to.

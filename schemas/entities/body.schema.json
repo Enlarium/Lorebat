@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "entities/body.schema.json",
 	"title": "Body",
-	"description": "An astronomical body. A system is a tree of bodies whose root, the central body, has no parent. A body's class decides its components. Solving groups (bulk, orbit shape, spin, climate) store their inputs, pinned or default; everything else is derived (docs/design/astronomy.md).",
+	"description": "An astronomical body. A system is a tree of bodies whose root, the central body, has no parent. A body's class decides its components. Solving groups (bulk, orbit shape, spin, climate) store their inputs, pinned or default; everything else is derived (docs/format/data-model/bodies.md).",
 	"type": "object",
 	"allOf": [
 		{
@@ -883,7 +883,7 @@
 				"minor",
 				"belt"
 			],
-			"description": "What supports the body and where its energy comes from; it decides which components the body has (docs/design/astronomy.md#body-classes)."
+			"description": "What supports the body and where its energy comes from; it decides which components the body has (docs/astronomy/physics/body-classes.md)."
 		},
 		"subtype": {
 			"type": "string",

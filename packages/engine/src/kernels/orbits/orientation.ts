@@ -1,4 +1,4 @@
-// Which way a body's axis points and how far it has turned: docs/design/astronomy.md#orientation.
+// Which way a body's axis points and how far it has turned: docs/astronomy/frames.md#orientation.
 //
 // Pure; used by solve to give each body its equatorial axes once.
 import { orbitBasis, type Elements, type Vec3 } from "./kepler.js";

@@ -1,5 +1,6 @@
 // Compiling a calendar to tables, with its computability checks:
-// docs/format/calendars.md#definition-and-validity and #day-and-date-conversion (Compiled form).
+// docs/format/calendars/definition.md and
+// docs/format/calendars/dates.md#day-and-date-conversion (Compiled form).
 import { mod } from "./nano.js";
 import { meanYear, monthLengthsAt, monthsBetween, regularPresent, yearStartAt } from "./structure.js";
 import {
@@ -32,7 +33,7 @@ export type CompileResult = { status: typeof OK; compiled: CompiledCalendar } | 
 
 const failed = (status: number): CompileResult => ({ status, compiled: null });
 
-/** The checks that need no year: docs/format/calendars.md#definition-and-validity. */
+/** The checks that need no year: docs/format/calendars/definition.md. */
 export function checkStatic(s: CalendarSpec): number {
 	const n = s.monthBase.length;
 	let regularNonLeap = 0;

@@ -1,4 +1,4 @@
-// Small vector helpers for the frames: docs/design/astronomy.md#frames. Plain arrays, SI units.
+// Small vector helpers for the frames: docs/astronomy/frames.md#frames. Plain arrays, SI units.
 import type { Vec3 } from "./kepler.js";
 
 /** Three axes as unit vectors in the system's frame: x, y and z of another frame. */

@@ -1,4 +1,4 @@
-// The wiki viewport: header, sidebar and the page area (docs/design/wiki.md#pages).
+// The wiki viewport: header, sidebar and the page area (docs/wiki/pages.md).
 // The shell (../shell.ts) owns the frame, search, history and saving.
 import type { Subscription } from "@lorebat/client";
 import type { Page, PageRef, PageType, WikiInfo } from "@lorebat/protocol";
@@ -8,6 +8,7 @@ import { clear, h } from "../dom.js";
 import { renderMarkdown } from "./markdown.js";
 import { PageView, pageLink } from "./page.js";
 import { run } from "../commands.js";
+import { ReferenceDate } from "./reference-date.js";
 
 const TYPES: PageType[] = ["article", "person", "place", "event", "organization", "state", "language", "body"];
 
@@ -21,6 +22,7 @@ export class WikiViewport implements Viewport {
 	onEditorChange: (() => void) | null = null;
 	private chrome: { header: Subscription<Page> | null; sidebar: Subscription<Page> | null } = { header: null, sidebar: null };
 	private readonly pageView: PageView;
+	private readonly date: ReferenceDate;
 	private readonly main = h("main", { class: "content" });
 	private readonly headerArea = h("div", { class: "wiki-header" });
 	private readonly sidebarArea = h("div", { class: "wiki-sidebar" });
@@ -34,9 +36,11 @@ export class WikiViewport implements Viewport {
 		private readonly info: () => WikiInfo,
 	) {
 		this.pageView = new PageView(project.client);
+		this.date = new ReferenceDate(project.client);
 		this.toolbar = [
 			h("button", { type: "button", onclick: () => void this.newArticle() }, "New article"),
 			h("a", { href: "#/all", class: "button" }, "All pages"),
+			...this.date.nodes,
 		];
 		this.element = h("div", { class: "columns" }, h("div", { class: "side" }, this.sidebarArea), h("div", { class: "center" }, this.headerArea, this.main));
 	}
@@ -44,6 +48,7 @@ export class WikiViewport implements Viewport {
 	async show(route: string[]): Promise<void> {
 		this.active = true;
 		this.infoChanged(this.info());
+		void this.date.open();
 		const [kind, ...rest] = route;
 		const arg = rest.join("/");
 		if (kind === "p" && arg) return this.showPage(arg);
@@ -54,6 +59,7 @@ export class WikiViewport implements Viewport {
 
 	async leave(): Promise<void> {
 		this.active = false;
+		this.date.close();
 		await this.leavePage();
 		for (const role of ["header", "sidebar"] as const) {
 			this.chrome[role]?.close();
@@ -95,7 +101,7 @@ export class WikiViewport implements Viewport {
 		this.chrome[role] = sub;
 		const draw = (p: Page) => {
 			area.hidden = false;
-			area.innerHTML = renderMarkdown(p.body ?? "", p.links);
+			area.innerHTML = renderMarkdown(p.body ?? "", p.links, p.values);
 			area.appendChild(h("a", { class: "edit-chrome", href: `#/p/${p.id}`, title: `Edit the ${role}` }, "edit"));
 		};
 		sub.onChange((p) => ("error" in (p as object) ? clear(area) : draw(p)));

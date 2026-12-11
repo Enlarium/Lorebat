@@ -1,8 +1,8 @@
 // Running a command with the engine's confirmation pattern
-// (docs/design/engine-boundary.md#confirmation): ask, then resend with the token.
+// (docs/app/commands.md#confirmation): ask, then resend with the token.
 //
 // A change to the bodies or the home world that moves mean calendars is refused with needsMode
-// (docs/format/calendars.md#editing-a-calendar): the user chooses keep labels or keep moments,
+// (docs/format/calendars/editing.md): the user chooses keep labels or keep moments,
 // and the command is sent again with that mode.
 import type { EngineClient } from "@lorebat/client";
 import type { CalendarEditMode, CommandResult, Commands } from "@lorebat/protocol";

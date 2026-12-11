@@ -1,4 +1,4 @@
-// Wiki commands: docs/design/wiki.md#editing and docs/design/engine-boundary.md#commands.
+// Wiki commands: docs/wiki/editor.md and docs/app/commands.md.
 //
 // A command reads its arguments, checks them, and either changes the project through a
 // transaction, asks for a confirmation, or refuses. It never touches the store directly.

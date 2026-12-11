@@ -1,4 +1,4 @@
-// Changes to the bodies that move calendars (docs/format/calendars.md#editing-a-calendar).
+// Changes to the bodies that move calendars (docs/format/calendars/editing.md).
 //
 // A calendar's year and month come from the bodies it names, and its day from the world it is
 // kept on, so a change to a body can change the day of any calendar and the cycles a mean calendar
@@ -31,7 +31,7 @@ export function brokenCalendar(ctx: CommandContext, t: Entity): { id: Uuid; mess
 }
 
 /**
- * Range shrink (docs/format/calendars.md#editing-a-calendar): asks shrinkRange when exact days lie
+ * Range shrink (docs/format/calendars/editing.md): asks shrinkRange when exact days lie
  * outside the span, and once confirmed makes them indeterminate and clamps the cursors.
  */
 export function shrinkTo(ctx: CommandContext, span: Span, lead: string): Outcome | null {

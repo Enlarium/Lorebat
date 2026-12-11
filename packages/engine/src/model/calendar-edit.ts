@@ -1,4 +1,4 @@
-// Calendar edits after data exists: docs/format/calendars.md#editing-a-calendar.
+// Calendar edits after data exists: docs/format/calendars/editing.md.
 //
 // Keep labels maps every stored exact instant so it shows the same date, and the same share of
 // its day, in the edited calendar as before. Range shrink turns exact instants outside the
@@ -158,7 +158,7 @@ function editStoredInstants(tx: Transaction, store: Store, edit: PointEdit, inst
 			if (o.patch?.end) o.patch.end = edit(o.patch.end);
 		}
 		// TODO: re-snap the recurrence's start and instance 0 once the recurrence kernel exists
-		// (docs/format/calendars.md "Re-snap").
+		// (docs/format/calendars/editing.md).
 		if (changed(copy, r)) tx.put(copy);
 	}
 	if (view && instantEdit) {

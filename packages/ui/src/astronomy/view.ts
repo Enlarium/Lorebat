@@ -1,11 +1,11 @@
-// The astronomy viewport: docs/design/astronomy.md#display.
+// The astronomy viewport: docs/astronomy/view.md.
 //
 // One solar system at a time. The Display holds a 3D view of the whole system around the centred
 // body at the shown instant, or a top-down orrery of its satellites, and the system's bodies as an indented
 // list. Everything else opens in the right column:
-// - editors (Edit Mode only): System (name, age) and Body (the selected body's fields);
-// - viewers: System (the system at a glance) and Body (the selected body's whole sheet, given and
-//   computed; it follows the Body editor's unsaved draft);
+// - inspectors: System (at a glance; edit its name and age) and Body (the selected body's whole
+//   sheet, given and computed; edit its fields). Each has View and Edit tabs, Edit only in Edit
+//   Mode, and the sheet follows the Body editor's unsaved draft;
 // - calculators: Distance, Sky position and Occultations.
 // The shown instant (SI seconds from t = 0) is this viewport's own state, starting at the timeline's
 // current cursor; it steps and plays from the toolbar. No world's day is built in: with a display
@@ -14,18 +14,18 @@
 // none, both are in SI seconds with metric prefixes (ks, Ms, Gs).
 import type { AstronomyInfo, AstronomyPositions, BodyInfo, CompiledCalendarData, TimelineInfo, Uuid } from "@lorebat/protocol";
 import { typeLabel, valueOf } from "@lorebat/engine/orbits";
-import { formatSiCounter, parseCounter, type CalendarView } from "@lorebat/engine/calendar";
+import type { CalendarView } from "@lorebat/engine/calendar";
 import { run } from "../commands.js";
 import type { OpenProject } from "../project.js";
 import type { EditorEntry, Viewport } from "../shell.js";
 import { clear, h, svg } from "../dom.js";
 import { bodyIcon, distanceIcon, occultationIcon, outIcon, pauseIcon, playIcon, skyPositionIcon, stepBackIcon, stepForwardIcon, systemIcon, warningIcon } from "../icons.js";
-import { DateReadout } from "../date-readout.js";
-import { TimePointInput } from "../timeline/time-point-input.js";
+import { DateButton } from "../date-button.js";
 import { LiveQuery } from "../timeline/live.js";
 import { BodyPanel, type BodyPreview } from "./body-panel.js";
 import { BodyViewer } from "./body-view.js";
 import { DistanceCalculator } from "./distance-calc.js";
+import { Inspector, type InspectorTab } from "./inspector.js";
 import { createSystem, SystemPanel } from "./system-panel.js";
 import { renderOrrery } from "./orrery.js";
 import { showShort, showValue } from "./quantity.js";
@@ -89,16 +89,14 @@ export class AstronomyViewport implements Viewport {
 	readonly element: HTMLElement;
 	readonly toolbar: Node[];
 	readonly editors: EditorEntry[] = [
-		{ id: "system", label: "System", kind: "editor", icon: systemIcon },
-		{ id: "body", label: "Body", kind: "editor", icon: bodyIcon },
-		{ id: "system-view", label: "System", kind: "viewer", icon: systemIcon },
-		{ id: "body-view", label: "Body", kind: "viewer", icon: bodyIcon },
+		{ id: "system", label: "System", kind: "inspector", icon: systemIcon },
+		{ id: "body", label: "Body", kind: "inspector", icon: bodyIcon },
 		{ id: "distance", label: "Distance", kind: "calculator", icon: distanceIcon },
 		{ id: "sky", label: "Sky position", kind: "calculator", icon: skyPositionIcon },
 		{ id: "occultations", label: "Occultations", kind: "calculator", icon: occultationIcon },
 	];
 	readonly panel = h("div", { class: "as-panel" });
-	openEditor: string | null = "body-view";
+	openEditor: string | null = "body";
 	onEditorChange: (() => void) | null = null;
 
 	private timeline: TimelineInfo | null = null;
@@ -132,13 +130,9 @@ export class AstronomyViewport implements Viewport {
 	private preview: { id: Uuid; value: BodyPreview } | null = null;
 
 	private readonly systemSelect = h("select", { title: "System shown", hidden: true });
-	private readonly tInput = h("input", { type: "text", class: "as-day", "aria-label": "Shown instant, time since t = 0", title: "Time since t = 0 in SI seconds: 5000 s, 12.5 ks, 3.2 Ms, 1.1 Gs" });
 	private readonly stepSelect = h("select", { title: "Step" });
 	private readonly displaySelect = h("select", { title: "Show the instant in a calendar, or as time since t = 0" });
-	private readonly dateLabel = new DateReadout("as-date");
-	/** The date in the display calendar: opens a date input to go to another. */
-	private readonly datePop = h("div", { id: `as-goto-${Math.random().toString(36).slice(2)}`, class: "as-help as-goto", popover: "auto", role: "dialog", "aria-label": "Go to a date" });
-	private readonly dateBtn = h("button", { type: "button", class: "as-date-btn", popovertarget: this.datePop.id, title: "Go to a date", hidden: true }, this.dateLabel.element);
+	private readonly date = new DateButton("Shown instant, time since t = 0", (t) => this.setT(t));
 	private readonly playBtn = h("button", { type: "button", title: "Play (Space)" }, playIcon());
 	private readonly orrery = svg("svg", { class: "as-orrery", role: "img", "aria-label": "Orrery" });
 	private readonly orreryBox = h("div", { class: "as-orrery-box" }, this.orrery);
@@ -149,8 +143,9 @@ export class AstronomyViewport implements Viewport {
 	private readonly table = h("div", { class: "as-tree" });
 	private readonly empty = h("div", { class: "as-empty", hidden: true });
 
-	private readonly bodyPanel: BodyPanel;
-	private readonly systemPanel: SystemPanel;
+	private readonly bodyInspector: Inspector;
+	private tab: InspectorTab = "view";
+	private viewMode = false;
 	private readonly panels: Record<string, Panel>;
 	/** The panel open in the right column. */
 	private current: Panel | null = null;
@@ -161,26 +156,10 @@ export class AstronomyViewport implements Viewport {
 			this.step = this.steps().find((s) => s.key === this.stepKey)?.seconds ?? this.step;
 		});
 		this.renderSteps();
-		this.datePop.addEventListener("toggle", (e) => {
-			if ((e as ToggleEvent).newState !== "open") return;
-			const v = this.calendarView();
-			const t = Math.round(this.t ?? 0);
-			const input = new TimePointInput(v, { state: "exact", t }, t, (p) => p.state === "exact" && this.setT(p.t), { exactOnly: true });
-			clear(this.datePop, h("h4", null, "Go to"), input.element);
-			// Placed by the button when shown, as anchor positioning isn't everywhere yet.
-			const r = this.dateBtn.getBoundingClientRect();
-			this.datePop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - this.datePop.offsetWidth - 8))}px`;
-			this.datePop.style.top = `${Math.min(r.bottom + 4, window.innerHeight - this.datePop.offsetHeight - 8)}px`;
-		});
 		this.systemSelect.addEventListener("change", () => {
 			this.system = this.systemSelect.value;
 			this.selected = this.system;
 			this.update();
-		});
-		this.tInput.addEventListener("change", () => {
-			const t = parseCounter(this.tInput.value);
-			if (t !== null) this.setT(t);
-			else this.tInput.classList.add("invalid");
 		});
 		this.displaySelect.addEventListener("change", () => {
 			const id = this.displaySelect.value === "" ? null : this.displaySelect.value;
@@ -206,10 +185,8 @@ export class AstronomyViewport implements Viewport {
 			this.playBtn,
 			h("button", { type: "button", title: "Step forward", onclick: () => this.setT((this.t ?? 0) + this.step) }, stepForwardIcon()),
 			this.stepSelect,
-			h("label", { class: "as-day-label" }, this.tInput),
 			this.displaySelect,
-			this.dateBtn,
-			this.datePop,
+			...this.date.nodes,
 			h("button", { type: "button", title: "Go to the timeline's current moment", onclick: () => this.timeline && this.setT(this.timeline.cursors.current) }, "Now"),
 			this.modeSelect,
 			this.sizeSelect,
@@ -232,7 +209,7 @@ export class AstronomyViewport implements Viewport {
 		});
 
 		const client = project.client;
-		this.bodyPanel = new BodyPanel({
+		const bodyPanel = new BodyPanel({
 			client,
 			astronomy: () => this.astro,
 			selected: () => this.selected,
@@ -240,10 +217,11 @@ export class AstronomyViewport implements Viewport {
 			t: () => this.t ?? 0,
 			preview: (id, value) => {
 				this.preview = id !== null && value !== null ? { id, value } : null;
-				if (this.current === this.panels["body-view"]) this.current.refresh();
+				// Only the sheet follows: refreshing the editor would render it again.
+				if (this.current === this.bodyInspector && this.bodyInspector.showing === "view") this.current.refresh();
 			},
 		});
-		this.systemPanel = new SystemPanel({
+		const systemPanel = new SystemPanel({
 			client,
 			astronomy: () => this.astro,
 			system: () => this.system,
@@ -260,11 +238,17 @@ export class AstronomyViewport implements Viewport {
 			setT: (t: number) => this.setT(t),
 			calendar: () => this.calendarView(),
 		};
+		const inspectorHost = {
+			tab: () => this.tab,
+			setTab: (tab: InspectorTab) => (this.tab = tab),
+			editable: () => !this.viewMode,
+		};
+		const systemViewer = new SystemViewer({ astronomy: () => this.astro, system: () => this.system, select: (id) => this.select(id) });
+		const bodyViewer = new BodyViewer({ astronomy: () => this.astro, selected: () => this.selected, preview: () => this.preview });
+		this.bodyInspector = new Inspector(inspectorHost, bodyViewer, bodyPanel);
 		this.panels = {
-			system: this.systemPanel,
-			body: this.bodyPanel,
-			"system-view": new SystemViewer({ astronomy: () => this.astro, system: () => this.system, select: (id) => this.select(id) }),
-			"body-view": new BodyViewer({ astronomy: () => this.astro, selected: () => this.selected, preview: () => this.preview }),
+			system: new Inspector(inspectorHost, systemViewer, systemPanel),
+			body: this.bodyInspector,
 			distance: new DistanceCalculator({ client, astronomy: () => this.astro, system: () => this.system, t: () => this.t }),
 			sky: new SkyCalculator(skyHost),
 			occultations: new OccultationCalculator(skyHost),
@@ -273,6 +257,11 @@ export class AstronomyViewport implements Viewport {
 
 	// -----------------------------------------------------------------------
 	// Viewport
+
+	setViewMode(view: boolean): void {
+		this.viewMode = view;
+		if (this.current instanceof Inspector) this.current.refresh();
+	}
 
 	open(editor: string | null): void {
 		this.openEditor = editor;
@@ -414,7 +403,6 @@ export class AstronomyViewport implements Viewport {
 	private setT(t: number): void {
 		const span = this.timeline?.span;
 		this.t = span ? Math.min(span.max, Math.max(span.min, t)) : t;
-		this.tInput.classList.remove("invalid");
 		this.renderDate();
 		this.requestPositions();
 		this.current?.timeChanged?.();
@@ -445,16 +433,7 @@ export class AstronomyViewport implements Viewport {
 	}
 
 	private renderDate(): void {
-		const t = this.t === null ? null : Math.round(this.t);
-		const v = this.calendarView();
-		this.tInput.hidden = v !== null;
-		this.dateBtn.hidden = v === null;
-		if (document.activeElement !== this.tInput) this.tInput.value = t === null ? "" : formatSiCounter(t);
-		if (v && t !== null) this.dateLabel.showInstant(v, t);
-		else {
-			this.dateLabel.reset();
-			this.dateLabel.showText("");
-		}
+		this.date.show(this.calendarView(), this.t === null ? null : Math.round(this.t));
 	}
 
 	private requestPositions(): void {

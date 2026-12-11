@@ -1,5 +1,5 @@
 // The orrery: a top-down SVG view of one body and its neighbourhood, on the shown day
-// (docs/design/astronomy.md#display). Drawn whole on each new set of positions.
+// (docs/astronomy/view.md). Drawn whole on each new set of positions.
 //
 // Distances are drawn to scale from the focus. Every orbit, belt and ring within MAX_RELATION of
 // the focus (relation.ts) is drawn, fainter the less related it is.

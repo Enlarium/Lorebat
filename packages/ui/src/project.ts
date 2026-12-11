@@ -1,5 +1,5 @@
 // One open project: its engine worker, client and storage adapter
-// (docs/design/engine-boundary.md#multiple-projects).
+// (docs/app/architecture.md#multiple-projects).
 import { EngineClient } from "@lorebat/client";
 import { FsaProject, type StorageEvents } from "@lorebat/storage-fsa";
 import type { LoadSummary } from "@lorebat/protocol";
@@ -13,7 +13,7 @@ export interface OpenProject {
 
 function startEngine(): EngineClient {
 	// The worker is the engine's entry point. It is named by path, not imported, so the UI
-	// never links against the engine's internals (docs/design/engine-boundary.md#module-layout).
+	// never links against the engine's internals (docs/app/architecture.md#module-layout).
 	const worker = new Worker(new URL("../../engine/src/worker.ts", import.meta.url), { type: "module", name: "lorebat-engine" });
 	return new EngineClient(worker);
 }

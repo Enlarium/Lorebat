@@ -1,16 +1,19 @@
-// Entity links in article bodies: docs/format/specification.md#entity-links.
+// Entity links in article bodies: docs/format/article-bodies.md#entity-links.
 //
 //   [[<uuid>]]
 //   [[<uuid>|<label>]]
+//   [[<uuid>#<field>]]    a live value of the entity
 //
 // A pure leaf module: the engine uses it to index links, and the UI imports it so the
-// rendered page and the index agree on one grammar (docs/design/wiki.md#engine).
+// rendered page and the index agree on one grammar (docs/wiki/search.md#indexes).
 // It holds no state and imports nothing.
 
 export interface EntityLink {
 	uuid: string;
 	/** The label, or null when the link has none. */
 	label: string | null;
+	/** For a live value, the field shown in place of a link, such as `day`; else null. */
+	field: string | null;
 	/** Offset of the first `[`. */
 	start: number;
 	/** Offset just after the closing `]]`. */
@@ -19,6 +22,7 @@ export interface EntityLink {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const UUID_LENGTH = 36;
+const FIELD = /^[A-Za-z]+(\.[1-9][0-9]{0,3})?$/;
 
 /**
  * Matches an entity link starting exactly at `pos`, ignoring context (code spans and the
@@ -30,13 +34,19 @@ export function matchLinkAt(text: string, pos: number): EntityLink | null {
 	const uuid = text.slice(idStart, idStart + UUID_LENGTH);
 	if (!UUID.test(uuid)) return null;
 	const after = idStart + UUID_LENGTH;
-	if (text.startsWith("]]", after)) return { uuid, label: null, start: pos, end: after + 2 };
+	if (text.startsWith("]]", after)) return { uuid, label: null, field: null, start: pos, end: after + 2 };
+	if (text.charCodeAt(after) === 0x23) {
+		// #
+		const close = text.indexOf("]]", after + 1);
+		const field = close < 0 ? "" : text.slice(after + 1, close);
+		return FIELD.test(field) ? { uuid, label: null, field, start: pos, end: close + 2 } : null;
+	}
 	if (text.charCodeAt(after) !== 0x7c) return null; // |
 	const close = text.indexOf("]]", after + 1);
 	if (close < 0) return null;
 	const label = text.slice(after + 1, close);
 	if (label.length === 0 || /[\r\n]/.test(label)) return null;
-	return { uuid, label, start: pos, end: close + 2 };
+	return { uuid, label, field: null, start: pos, end: close + 2 };
 }
 
 /**
@@ -66,6 +76,21 @@ export function replaceLinks(body: string, replace: (link: EntityLink) => string
 		last = link.end;
 	}
 	return out + body.slice(last);
+}
+
+/** A live value's reference, as the protocol names it: `<uuid>#<field>`. */
+export function valueRef(uuid: string, field: string): string {
+	return `${uuid}#${field}`;
+}
+
+/** The references of a body's live values, without duplicates. */
+export function valueRefs(body: string): string[] {
+	return [...new Set(extractLinks(body).flatMap((l) => (l.field === null ? [] : [valueRef(l.uuid, l.field)])))];
+}
+
+/** Writes a live value in its stored form. */
+export function formatValue(uuid: string, field: string): string {
+	return `[[${valueRef(uuid, field)}]]`;
 }
 
 /** Writes a link in its stored form. */

@@ -1,4 +1,4 @@
-// The Body editor: the selected body's given values, as fields only (docs/design/astronomy.md#display).
+// The Body editor: the selected body's given values, as fields only (docs/astronomy/view.md).
 // Everything known about the body, given or computed, is in the Body viewer.
 //
 // The draft is local; Save sends one body.edit. While the user types, the draft is solved with the
@@ -55,7 +55,11 @@ export function childDraft(parent: BodyInfo, siblings: BodyInfo[], t: number): B
 
 /** A new system: a Sun-like star at its center. */
 export function systemDraft(): BodyDraft {
-	return { name: "New star", parent: null, ...template("sun"), age: { m: 46, e: -1, unit: "gigayear" } } as BodyDraft;
+	// The central body's equator is the reference plane, so it has no tilt.
+	const fields = template("sun");
+	const spin = { ...fields.spin };
+	delete spin.axialTilt;
+	return { name: "New star", parent: null, ...fields, spin, age: { m: 46, e: -1, unit: "gigayear" } } as BodyDraft;
 }
 
 const ORIGINS: [FormationOrigin | "", string][] = [["", "Native"], ["captured", "Captured"], ["impact", "Impact"], ["accreted", "Accreted"], ["artificial", "Artificial"]];

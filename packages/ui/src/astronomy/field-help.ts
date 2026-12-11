@@ -1,5 +1,5 @@
 // Field help: clicking a field's name shows what it means, the formula behind it and a source
-// (docs/design/astronomy.md#field-help). The text is the kernel's catalog.
+// (docs/astronomy/field-help.md). The text is the kernel's catalog.
 import { helpFor, type CatalogEntry, type Provenance } from "@lorebat/engine/orbits";
 import { h } from "../dom.js";
 import { externalLinkIcon } from "../icons.js";

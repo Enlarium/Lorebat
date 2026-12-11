@@ -1,4 +1,4 @@
-// Structured panels: docs/design/wiki.md#structured-panels.
+// Structured panels: docs/wiki/pages.md#structured-panels.
 //
 // Draft: the panel lists the subject's full history, but dates are shown on the counter (a
 // duration from t = 0) and nothing is marked at the cursor yet. A display calendar for the wiki is
@@ -12,7 +12,8 @@ import { descendants } from "../model/places.js";
 import { astronomy } from "../model/bodies.js";
 import { AU, COMPOSITION_LABELS, formatNumber, LIFE_STAGE_LABELS, SOLAR_LUMINOSITY, TRAIT_LABELS, typeLabel, valueOf, type BodyClass, type BodySubtype } from "../kernels/orbits/index.js";
 import { sortDay, type TimePoint as Point } from "../model/points.js";
-import { formatCounter, HOUR, STANDARD_DAY } from "../kernels/time/index.js";
+import { formatCounter } from "../kernels/time/index.js";
+import { formatPeriod } from "./values.js";
 
 interface Participant {
 	entity: Uuid;
@@ -75,11 +76,11 @@ function bodyPanel(store: Store, body: Entity): PanelSection[] {
 	const b = s.bodies.get(body.uuid);
 	const dv = b?.derived;
 	const cls = body["class"] as BodyClass;
-	// Durations in SI units: hours, standard days of 86 400 s, and for the year also the body's own days.
+	// Durations in SI units, and for the year also the body's own days.
 	const solarDay = dv ? valueOf(dv, "solarDay") : null;
 	const days = (seconds: number | null, local = false) => {
 		if (seconds === null) return null;
-		const si = seconds < 2 * STANDARD_DAY ? `${formatNumber(seconds / HOUR, 5)} h` : `${formatNumber(seconds / STANDARD_DAY, 6)} standard days`;
+		const si = formatPeriod(seconds);
 		return local && solarDay !== null && solarDay > 0 ? `${si} (${formatNumber(seconds / solarDay, 6)} local days)` : si;
 	};
 	const rows: PanelRow[] = [{ label: "Type", items: [text(typeLabel(cls, body["subtype"] as BodySubtype | undefined))] }];

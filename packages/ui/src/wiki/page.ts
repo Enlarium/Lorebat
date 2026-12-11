@@ -1,4 +1,4 @@
-// One wiki page: docs/design/wiki.md#page-anatomy.
+// One wiki page: docs/wiki/pages.md#page-anatomy.
 import type { EngineClient, Subscription } from "@lorebat/client";
 import type { Page, PageRef, PanelSection, SubjectType } from "@lorebat/protocol";
 import { clear, h } from "../dom.js";
@@ -133,6 +133,7 @@ export class PageView {
 
 		let bodyArea: HTMLElement;
 		if (this.editor && this.editorArticle === page.article) {
+			this.editor.refresh(page.links, page.values);
 			bodyArea = this.editor.element;
 		} else if (page.body === null) {
 			bodyArea = h(
@@ -156,7 +157,7 @@ export class PageView {
 			bodyArea = h("p", { class: "empty" }, "This article is empty. ", h("a", { href: "javascript:void 0", onclick: () => this.openEditor(page) }, "Write it."));
 		} else {
 			bodyArea = h("div", { class: "body" });
-			bodyArea.innerHTML = renderMarkdown(page.body, page.links);
+			bodyArea.innerHTML = renderMarkdown(page.body, page.links, page.values);
 		}
 
 		// The page is redrawn on every push, including the one that follows each commit of the
@@ -182,7 +183,7 @@ export class PageView {
 	private openEditor(page: Page): void {
 		if (page.article === null) return;
 		void this.closeEditor().then(() => {
-			this.editor = createEditor(this.client, page.article!, page.body ?? "", page.links);
+			this.editor = createEditor(this.client, page.article!, page.body ?? "", page.links, page.values);
 			this.editorArticle = page.article;
 			this.render(this.sub?.current ?? page);
 			this.editor.focus();

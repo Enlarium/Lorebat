@@ -182,7 +182,7 @@ describe("calendar.create and calendar.delete", () => {
 		expect(h.cmd("calendar.delete", { calendar: GREGORIAN })).toMatchObject({ status: "rejected", reason: "inUse", subjects: [GREGORIAN, FAIR_RULE] });
 		// A view that displayed it goes back to the counter.
 		committed(h.cmd("view.setDisplay", { view: "astronomy", calendar: r.created[0]! }));
-		expect(h.q("timeline.info", {}).display).toEqual({ timeline: GREGORIAN, astronomy: r.created[0]! });
+		expect(h.q("timeline.info", {}).display).toEqual({ timeline: GREGORIAN, astronomy: r.created[0]!, wiki: GREGORIAN });
 		committed(h.cmd("calendar.delete", { calendar: r.created[0]! }));
 		expect(h.q("timeline.info", {}).calendars.map((c) => c.id)).toEqual([GREGORIAN]);
 		expect(get(h, VIEW)["display"]).toEqual({ timeline: GREGORIAN, astronomy: null });

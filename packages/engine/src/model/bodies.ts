@@ -1,4 +1,4 @@
-// Astronomical bodies: docs/design/astronomy.md.
+// Astronomical bodies: docs/astronomy/solving.md.
 //
 // Bodies store only their given values; children and everything physical are derived here, per
 // revision. ("Body" also names an article's Markdown elsewhere in the engine; this module is only

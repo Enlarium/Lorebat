@@ -1,4 +1,4 @@
-// Solving groups: docs/design/astronomy.md#solving-groups.
+// Solving groups: docs/astronomy/solving.md.
 //
 // A group is a set of fields related by equations; a fixed number of them, the inputs, fix the
 // rest. Each input is pinned by the user or a stored default. This module says which input sets
@@ -41,28 +41,39 @@ export interface GroupState<F extends string> {
 
 /**
  * Pins `field`, typed into or clicked: it becomes the newest pin. When the group then has more
- * inputs than it takes, inputs are released, defaults first, then the least recently edited pin,
- * until the set is valid. `released` names what was released.
+ * inputs than it takes, defaults are released until it fits; pins never are. A field that fits no
+ * valid set beside the pins is blocked: nothing changes, and `blockedBy` names the pins in the way.
  */
-export function pin<F extends string>(spec: GroupSpec<F>, state: GroupState<F>, field: F): GroupState<F> & { released: F[] } {
+export function pin<F extends string>(spec: GroupSpec<F>, state: GroupState<F>, field: F): GroupState<F> & { released: F[]; blockedBy: F[] } {
+	const blockedBy = blockers(spec, state.pinned, field);
+	if (blockedBy.length > 0) return { inputs: [...state.inputs], pinned: [...state.pinned], released: [], blockedBy };
 	const pinned = [...state.pinned.filter((f) => f !== field), field];
 	const inputs = state.inputs.includes(field) ? [...state.inputs] : [...state.inputs, field];
 	const set = new Set(inputs);
-	if (spec.valid(set) || partial(spec, set)) return { inputs, pinned, released: [] };
-	const order = [...inputs.filter((f) => f !== field && !pinned.includes(f)), ...pinned.filter((f) => f !== field)];
-	for (const f of order) {
-		const without = new Set(inputs.filter((x) => x !== f));
-		if (spec.valid(without)) return { inputs: inputs.filter((x) => x !== f), pinned: pinned.filter((x) => x !== f), released: [f] };
+	if (spec.valid(set) || partial(spec, set)) return { inputs, pinned, released: [], blockedBy };
+	const defaults = inputs.filter((f) => !pinned.includes(f));
+	// One default is usually enough, and leaves the group fully given.
+	for (const f of defaults) {
+		const without = inputs.filter((x) => x !== f);
+		if (spec.valid(new Set(without))) return { inputs: without, pinned, released: [f], blockedBy };
 	}
-	for (let i = 0; i < order.length; i++) {
-		for (let j = i + 1; j < order.length; j++) {
-			const gone = [order[i]!, order[j]!];
-			const kept = inputs.filter((x) => !gone.includes(x));
-			if (spec.valid(new Set(kept))) return { inputs: kept, pinned: pinned.filter((x) => !gone.includes(x)), released: gone };
-		}
+	// Else drop defaults until what is left is part of some valid set; the pins alone are.
+	const kept = [...inputs];
+	const released: F[] = [];
+	for (const f of defaults) {
+		if (partial(spec, new Set(kept))) break;
+		kept.splice(kept.indexOf(f), 1);
+		released.push(f);
 	}
-	const kept = inputs.filter((x) => x === field || !order.includes(x));
-	return { inputs: kept.length ? kept : [field], pinned: [field], released: order };
+	return { inputs: kept, pinned, released, blockedBy };
+}
+
+/** The pins that keep `field` from being set: none when some valid set holds them all and it. */
+function blockers<F extends string>(spec: GroupSpec<F>, pinned: readonly F[], field: F): F[] {
+	if (pinned.includes(field) || partial(spec, new Set([...pinned, field]))) return [];
+	// Those whose unpinning alone would free it, else every pin.
+	const freeing = pinned.filter((p) => partial(spec, new Set([...pinned.filter((x) => x !== p), field])));
+	return freeing.length > 0 ? freeing : [...pinned];
 }
 
 /** What pinning `field` would release, for naming it before the user commits. */

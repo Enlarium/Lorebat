@@ -1,4 +1,4 @@
-// Day and date conversion on a compiled calendar: docs/format/calendars.md#day-and-date-conversion
+// Day and date conversion on a compiled calendar: docs/format/calendars/dates.md#day-and-date-conversion
 // and #weekdays. A date is (year, month index, day of month from 1).
 import { mod } from "./nano.js";
 import { OK, OUT_OF_RANGE, type CompiledCalendar } from "./spec.js";
@@ -83,6 +83,27 @@ export function monthStart(c: CompiledCalendar, y: number, m: number): number {
 /** The weekday index of `day`. */
 export function weekday(c: CompiledCalendar, day: number): number {
 	return mod(day - c.epochDay + c.epochWeekday, c.weekdays);
+}
+
+/**
+ * `shift(n, year)` (docs/requirements/time-differences.md): the same month and day n years on,
+ * else the last real day before it. NaN outside the table.
+ */
+export function shiftYears(c: CompiledCalendar, day: number, n: number): number {
+	const date = [0, 0, 0];
+	if (dayToDate(c, day, date) !== OK) return NaN;
+	const [y, m, d] = date as [number, number, number];
+	const len = monthLength(c, y + n, m);
+	// A month with no days that year: the last day before where it would start.
+	return len === 0 ? monthStart(c, y + n, m) - 1 : monthStart(c, y + n, m) + Math.min(d, len) - 1;
+}
+
+/** The age on `day` of someone born on `born`: whole years, 0 before. NaN outside the table. */
+export function ageOn(c: CompiledCalendar, born: number, day: number): number {
+	const years = yearOf(c, day) - yearOf(c, born);
+	if (Number.isNaN(years)) return NaN;
+	if (day <= born) return 0;
+	return shiftYears(c, born, years) > day ? years - 1 : years;
 }
 
 /** The first and last day of the calendar's range. */

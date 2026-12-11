@@ -1,4 +1,4 @@
-// UTF-8 decoding with the format's encoding rules (docs/format/specification.md#encoding):
+// UTF-8 decoding with the format's encoding rules (docs/format/encoding.md):
 // valid UTF-8 only, and no byte-order mark.
 
 export type DecodeResult = { ok: true; text: string } | { ok: false; message: string };

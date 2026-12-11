@@ -549,6 +549,6 @@
 		"weekdays",
 		"leapRules"
 	],
-	"description": "A calendar: names for instants. It counts days of the world it is kept on (body, or for a lunar calendar without one, the satellite's parent), each its mean solar day, from epoch, where epochYear begins. Arithmetic: docs/format/calendars.md.",
+	"description": "A calendar: names for instants. It counts days of the world it is kept on (body, or for a lunar calendar without one, the satellite's parent), each its mean solar day, from epoch, where epochYear begins. Arithmetic: docs/format/calendars/README.md.",
 	"unevaluatedProperties": false
 }

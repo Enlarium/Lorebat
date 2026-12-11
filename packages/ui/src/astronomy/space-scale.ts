@@ -1,5 +1,5 @@
 // The 3D view's mapping from metres to scene units, around the focus body
-// (docs/design/astronomy.md#display). The orrery's scale applied in three dimensions, to scale
+// (docs/astronomy/view.md). The orrery's scale applied in three dimensions, to scale
 // from the focus. Pure, so it is tested without a DOM.
 import { radial, type OrreryScale } from "./scale.js";
 

@@ -1,4 +1,4 @@
-// The File System Access storage adapter: docs/design/engine-boundary.md#storage.
+// The File System Access storage adapter: docs/app/storage.md.
 //
 // It holds one project's directory handle, reads and writes files as bytes, saves
 // automatically, and notices changes made outside the app. It never looks inside files,

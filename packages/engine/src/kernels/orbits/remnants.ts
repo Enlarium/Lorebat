@@ -1,4 +1,4 @@
-// Stellar remnants: docs/design/astronomy.md#stellar-remnants.
+// Stellar remnants: docs/astronomy/physics/remnants.md.
 //
 // White dwarfs cool, neutron stars are small and fast, black holes have only a horizon. SI in and
 // out; null when an input is missing or out of range.

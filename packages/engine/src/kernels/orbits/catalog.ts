@@ -1,8 +1,8 @@
-// Field help: docs/design/astronomy.md#field-help.
+// Field help: docs/astronomy/field-help.md.
 //
 // What each value and editor field means, how it is found and where the relation comes from. The
 // editor and the viewer show an entry when a field name is clicked; the wiki panel takes its
-// labels from here. Formulas are LaTeX, as written in docs/Astronomy module spec.md.
+// labels from here. Formulas are LaTeX, as written in docs/astronomy/physics/README.md.
 import type { ValueId } from "./types.js";
 
 /**
@@ -109,7 +109,7 @@ export const VALUE_CATALOG: Record<ValueId, CatalogEntry> = {
 	flattening: { label: "Flattening", symbol: "f", short: "How much rotation squashes the body: 0 is a sphere.", provenance: "Δ", formula: "q = \\frac{\\omega^2 R^3}{GM} \\qquad f \\approx \\frac{\\tfrac{5}{2}q}{1 + \\tfrac{25}{4}\\left(1 - \\tfrac{3}{2}k\\right)^2}", legend: "ω = 2π/P_rot, R radius, M mass, k moment of inertia factor (Darwin–Radau).", source: S.flattening },
 	equatorialRadius: { label: "Equatorial radius", short: "The radius at the equator, from the mean radius and the flattening.", provenance: "Δ", formula: "R_{eq} = R\\left(1 + \\tfrac{f}{3}\\right)", legend: "R mean radius, f flattening.", source: S.flattening },
 	polarRadius: { label: "Polar radius", short: "The radius at the poles, from the mean radius and the flattening.", provenance: "Δ", formula: "R_{pol} = R\\left(1 - \\tfrac{2f}{3}\\right)", legend: "R mean radius, f flattening.", source: S.flattening },
-	inertiaFactor: { label: "Moment of inertia factor", symbol: "k", short: "How concentrated the mass is toward the centre: 0.4 for a uniform sphere, less with a dense core.", provenance: "O", formula: "k \\approx 0.4 - 0.24\\,\\mathrm{CMF}", legend: "For terrestrial bodies by core mass fraction; giants take 0.25, ice giants 0.22.", source: S.inertia },
+	inertiaFactor: { label: "Moment of inertia factor", symbol: "k", short: "How concentrated the mass is toward the center: 0.4 for a uniform sphere, less with a dense core.", provenance: "O", formula: "k \\approx 0.4 - 0.24\\,\\mathrm{CMF}", legend: "For terrestrial bodies by core mass fraction; giants take 0.25, ice giants 0.22.", source: S.inertia },
 	spinMomentum: { label: "Spin angular momentum", short: "The angular momentum of the body's rotation. Shown only.", provenance: "Δ", formula: "L_{spin} = k\\,m R^2\\,\\frac{2\\pi}{P_{rot}}", legend: "k moment of inertia factor, m mass, R radius, P_rot rotation period.", source: S.inertia },
 	// Stars and remnants.
 	luminosity: { label: "Luminosity", symbol: "L", short: "Total power radiated. Can be entered as an absolute bolometric magnitude.", provenance: "Δ*", formula: "L \\approx \\begin{cases} 0.23\\,M^{2.3} & M < 0.43 \\\\ M^{4} & 0.43 \\le M < 2 \\\\ 1.4\\,M^{3.5} & 2 \\le M < 55 \\\\ 32000\\,M & M \\ge 55 \\end{cases}", legend: "Main-sequence fit in solar units; with two of L, R and T pinned it follows the Stefan–Boltzmann law instead.", source: S.massLuminosity },
@@ -178,7 +178,7 @@ export const VALUE_CATALOG: Record<ValueId, CatalogEntry> = {
 	synodicPeriod: { label: "Synodic period", short: "The time between alignments with the parent and its light: the month for a moon.", provenance: "Δ", formula: "\\frac{1}{T_{syn}} = \\left|\\frac{1}{T_1} - \\frac{1}{T_2}\\right|", legend: "T₁ the body's period, T₂ its parent's.", source: S.synodic },
 	hillRadius: { label: "Hill radius", symbol: "r_H", short: "Within this the body's gravity holds its own moons.", provenance: "Δ", formula: "r_H \\approx a(1-e)\\sqrt[3]{\\frac{m}{3M}}", source: S.hill },
 	rocheLimit: { label: "Roche limit", symbol: "d_{Roche}", short: "Inside this the parent's tides tear the body apart.", provenance: "Δ", formula: "d_{Roche} \\approx 2.44\\,R\\left(\\frac{\\rho}{\\rho_s}\\right)^{1/3}", legend: "R and ρ the parent's radius and density, ρ_s the body's density; 1.26 in place of 2.44 for rigid bodies.", source: S.roche },
-	barycenterOffset: { label: "Barycentre offset", symbol: "d_{bary}", short: "How far from the parent's centre the pair's centre of mass lies.", provenance: "Δ", formula: "d_{bary} = a\\,\\frac{m}{M+m}", source: S.barycenter },
+	barycenterOffset: { label: "Barycenter offset", symbol: "d_{bary}", short: "How far from the parent's center the pair's center of mass lies.", provenance: "Δ", formula: "d_{bary} = a\\,\\frac{m}{M+m}", source: S.barycenter },
 	stableSatelliteLimit: { label: "Stable moon limit", symbol: "a_{crit}", short: "Moons beyond this are stripped over time.", provenance: "Δ", formula: "a_{crit} \\approx 0.4895\\,r_H\\,(1 - 1.0305e_p - 0.2738e_s)", legend: "Prograde; 0.9309 r_H (1 − 1.0764 e_p − 0.9812 e_s) for retrograde moons.", source: S.domingos },
 	flux: { label: "Stellar flux", symbol: "S", short: "Starlight received per square metre, averaged over the orbit.", provenance: "Δ", formula: "S = \\frac{L}{4\\pi a^2\\sqrt{1-e^2}}", legend: "For a moon, a and e are its planet's.", source: S.equilibrium },
 	fluxEarth: { label: "Insolation", short: "Stellar flux relative to what Earth receives.", provenance: "Δ", formula: "S / S_\\oplus", legend: "S⊕ = 1361 W/m².", source: S.equilibrium },
@@ -218,7 +218,7 @@ export const FIELD_CATALOG: Record<string, CatalogEntry> = {
 	"orbit.epoch": { label: "Epoch", short: "The instant the mean anomaly and the prime meridian hold at.", provenance: "O", source: S.orbitalElements },
 	"spin.mode": { label: "Rotation", short: "Free, tidally locked (one face to the parent), or in a p:q spin–orbit resonance like Mercury's 3:2.", provenance: "O", source: S.tides },
 	"spin.resonance": { label: "Resonance", short: "p rotations per q orbits.", provenance: "O", formula: "P_{rot} = \\frac{q}{p}\\,T_{orb}", source: S.resonance },
-	"spin.slowBranch": { label: "Spins slower than it orbits", short: "A prograde solar day longer than the year has two rotation periods; this picks the slower.", provenance: "O", formula: "\\frac{1}{P_{rot}} = \\frac{1}{T_{orb}} - \\frac{1}{T_{sol}}", source: S.solarDay },
+	"spin.slowBranch": { label: "Which rotation", short: "A prograde solar day longer than the year fits two rotation periods, one faster than the orbit and one slower.", provenance: "O", formula: "\\frac{1}{P_{rot}} = \\frac{1}{T_{orb}} - \\frac{1}{T_{sol}}", source: S.solarDay },
 	"spin.tiltDirection": { label: "Tilt direction", short: "Where on its orbit (true anomaly) the north pole leans most toward the parent: the northern solstice.", provenance: "O", source: S.tilt },
 	"spin.primeMeridian": { label: "Prime meridian", short: "The angle of longitude 0 from the equinox at the epoch.", provenance: "O" },
 	"atmosphere.gases": { label: "Gases", short: "Mole fractions of the air; they must add up to 100 %. Light gases on warm, small bodies escape.", provenance: "O", formula: "P_i = x_i P", source: S.molarMass },

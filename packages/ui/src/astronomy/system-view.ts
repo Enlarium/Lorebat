@@ -1,5 +1,5 @@
 // The System viewer: the shown system at a glance, read-only, in View and Edit mode alike
-// (docs/design/astronomy.md#display). Its name and home world are edited in the System editor.
+// (docs/astronomy/view.md). Its name and home world are edited in the System editor.
 import type { AstronomyInfo, BodyClass, Uuid } from "@lorebat/protocol";
 import { valueOf } from "@lorebat/engine/orbits";
 import { clear, h } from "../dom.js";
@@ -52,7 +52,7 @@ export class SystemViewer {
 			h(
 				"dl",
 				{ class: "as-facts" },
-				fact("At the centre", link(sys.uuid, sys.given.name)),
+				fact("At the center", link(sys.uuid, sys.given.name)),
 				fact("Age", showValue(valueOf(sys.derived, "age"), "time")),
 				fact("Bodies", counts.length === 0 ? "None" : counts.join(", ")),
 				fact("Total mass", showValue(valueOf(sys.derived, "totalMass"), "mass")),

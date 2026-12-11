@@ -1,10 +1,11 @@
-// The Calendars editor: docs/format/calendars.md and #editing-a-calendar.
+// The Calendars editor: docs/timeline/calendar-editor.md and
+// docs/format/calendars/editing.md.
 //
 // The panel lists the timeline's calendars and edits one as a local draft. Every change is
 // checked by calendar.preview, which also gives the year preview; Save sends one calendar.edit,
 // after the user chooses keep labels or keep moments. Rule-based calendars only for now.
 //
-// A calendar follows bodies (docs/format/calendars.md#astronomical-characteristics): the body
+// A calendar follows bodies (docs/format/calendars/astronomical.md): the body
 // whose orbit is its year and the satellite whose synodic period is its month. Its day is the
 // mean solar day of the world it is kept on: the year's body, or the satellite's parent for a
 // lunar calendar. Its epoch is an instant, entered in the calendar the timeline shows.

@@ -1,4 +1,4 @@
-// Reading a project folder: docs/format/specification.md#projects through #validity.
+// Reading a project folder: docs/format/project-layout.md through #validity.
 //
 // This is the pure part of opening a project. It takes every file as bytes and returns either
 // the parsed entities, or the fatal problems that stop the project from opening. It does not

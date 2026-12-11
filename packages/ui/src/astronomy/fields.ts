@@ -1,12 +1,12 @@
-// The Body editor's controls (docs/design/astronomy.md#editing). Every field is drawn from its
+// The Body editor's controls (docs/astronomy/view.md). Every field is drawn from its
 // definition in draft.ts: its name opens its help, its input shows what is stored or, greyed, what
 // the solver gives, and a solving group's fields carry a pin. Typing into a group's field pins it;
-// the pin's title names what pinning releases.
+// the pin's title names what pinning releases. A field the pins already fix is read-only.
 import type { BodyDerived, QuantityUnit, Uuid } from "@lorebat/protocol";
 import { h } from "../dom.js";
 import { field, select, textInput } from "../form.js";
 import { pinIcon } from "../icons.js";
-import { FIELDS, pinField, releasedBy, stateOf, unpinField, type Draft, type FieldDef, type FieldText } from "./draft.js";
+import { blockedBy, FIELDS, pinField, releasedBy, stateOf, unpinField, type Draft, type FieldDef, type FieldText } from "./draft.js";
 import { helpLabel } from "./field-help.js";
 import { convertFraction, convertText, fractionToText, parseDecimalField, parseFraction, parseQuantity, siToText, unitsOf, UNITS, type FractionText, type QuantityText } from "./quantity.js";
 
@@ -29,6 +29,11 @@ export class FieldKit {
 	refresh(d: BodyDerived): void {
 		this.last = d;
 		for (const r of this.refreshers) r(d);
+	}
+
+	/** Calls `f` with the solved values now and whenever they change. */
+	onRefresh(f: (d: BodyDerived) => void): void {
+		this.refreshers.push(f);
 	}
 
 	private repaint(): void {
@@ -91,18 +96,25 @@ export class FieldKit {
 			input.classList.toggle("as-default", s === "default");
 			input.classList.toggle("as-derived", def.group !== undefined && s === null);
 			if (!pinBtn) return;
-			const releases = releasedBy(d, def.path).map((p) => FIELDS[p]?.label.toLowerCase() ?? p);
+			const named = (paths: string[]) => paths.map((p) => FIELDS[p]?.label.toLowerCase() ?? p).join(" and ");
+			const blockers = blockedBy(d, def.path);
+			const fixed = blockers.length > 0 ? `Fixed by pinned ${named(blockers)}. Unpin to set this.` : "";
+			input.readOnly = fixed !== "";
+			input.classList.toggle("as-fixed", fixed !== "");
+			input.title = fixed;
+			pinBtn.disabled = fixed !== "";
+			const releases = releasedBy(d, def.path);
 			pinBtn.classList.toggle("on", s === "pinned");
 			pinBtn.setAttribute("aria-pressed", s === "pinned" ? "true" : "false");
 			pinBtn.setAttribute("aria-label", `${s === "pinned" ? "Unpin" : "Pin"} ${def.label.toLowerCase()}`);
-			pinBtn.title =
-				s === "pinned"
+			pinBtn.title = fixed ||
+				(s === "pinned"
 					? "Pinned: it holds still while other values change. Click to let it be solved."
 					: s === "default"
 						? `A default: it holds still until you pin something it conflicts with. Click to pin it.`
 						: releases.length > 0
-							? `Pin it; this releases ${releases.join(" and ")}.`
-							: "Pin it, so it holds still while other values change.";
+							? `Pin it; this releases ${named(releases)}.`
+							: "Pin it, so it holds still while other values change.");
 		};
 		this.painters.push(paint);
 		this.refreshers.push((dv) => {

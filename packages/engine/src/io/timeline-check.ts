@@ -1,4 +1,4 @@
-// The fatal timeline and calendar problems: docs/format/specification.md#validity
+// The fatal timeline and calendar problems: docs/format/validity.md
 // ("The timeline or its calendars can't be computed").
 import type { FatalProblem, Uuid } from "@lorebat/protocol";
 import { bodyRecords, solveSky } from "../model/bodies.js";

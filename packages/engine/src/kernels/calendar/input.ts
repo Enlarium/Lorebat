@@ -1,4 +1,4 @@
-// Entering a date: docs/format/calendars.md#year-numbering ("Input with named eras") and
+// Entering a date: docs/format/calendars/dates.md#year-numbering ("Input with named eras") and
 // #day-and-date-conversion. The inverse of format.ts: an era, a year number as shown, a month
 // index and a day of month give a day, or say why they don't.
 import { dateToDay, yearOf } from "./convert.js";

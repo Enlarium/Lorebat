@@ -1,4 +1,4 @@
-// Alignment of mean calendars to their cycles: docs/format/calendars.md#year-structure (Alignment).
+// Alignment of mean calendars to their cycles: docs/format/calendars/dates.md#year-structure (Alignment).
 //
 // A cycle's instants are epoch + j × length, all in billionths of a day counted from day 0.
 import { ceilDiv, floorDiv } from "./nano.js";

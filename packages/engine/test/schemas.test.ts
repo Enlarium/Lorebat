@@ -1,4 +1,4 @@
-// The calendar and time-difference schemas: docs/format/calendars.md.
+// The calendar and time-difference schemas: docs/format/calendars/README.md.
 import { describe, expect, it } from "vitest";
 import { canonicalText } from "../src/io/canonical.js";
 import { validateEntity } from "../src/io/schema.js";

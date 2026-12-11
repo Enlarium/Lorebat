@@ -1,4 +1,4 @@
-// The place hierarchy: docs/design/timeline-system.md#place-hierarchy.
+// The place hierarchy: docs/requirements/places.md.
 import type { Uuid } from "@lorebat/protocol";
 import type { Store } from "./store.js";
 

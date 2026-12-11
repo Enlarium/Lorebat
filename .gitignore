@@ -6,6 +6,7 @@
 # Root
 !/.gitignore
 !/README.md
+!/LICENSE.md
 !/package.json
 !/package-lock.json
 !/tsconfig.json

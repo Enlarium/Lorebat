@@ -1,4 +1,4 @@
-// Astronomy queries: docs/design/astronomy.md. Everything here is derived, for display only.
+// Astronomy queries: docs/app/queries.md. Everything here is derived, for display only.
 import type { AstronomyDistance, AstronomyEclipses, AstronomyInfo, AstronomyPositions, AstronomySky, BodyInfo, SkyBody, Uuid } from "@lorebat/protocol";
 import { distance, findEclipses, fromAxes, horizontal, toAxes, occultationsAt, orbitAround, placeFrame, positionOf, positions, rotationAt, skyOf, spherical, synodic, valueOf, type Frame } from "../kernels/orbits/index.js";
 import { astronomy, bodyDraftOf } from "../model/bodies.js";

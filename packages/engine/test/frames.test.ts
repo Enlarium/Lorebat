@@ -1,4 +1,4 @@
-// Frames, orientation and sky positions: docs/design/astronomy.md#frames.
+// Frames, orientation and sky positions: docs/astronomy/frames.md#frames.
 import { describe, expect, it } from "vitest";
 import type { BodyRecord } from "../src/kernels/orbits/index.js";
 import { directionIn, horizontal, placeFrame, pointIn, pointOut, positionOf, skyOf, solve, spherical } from "../src/kernels/orbits/index.js";
@@ -18,7 +18,7 @@ const earth: BodyRecord = {
 	class: "terrestrial",
 	parent: SUN,
 	bulk: { mass: { m: 1, e: 0, unit: "earthMass" }, radius: { m: 6371, e: 0, unit: "km" } },
-	orbit: { semiMajorAxis: { m: 1, e: 0, unit: "au" }, inclination: { m: 7, e: 0 }, ascendingNode: { m: 30, e: 0 } },
+	orbit: { semiMajorAxis: { m: 1, e: 0, unit: "au" }, ascendingNode: { m: 30, e: 0 } },
 	spin: { solarDay: { m: 24, e: 0, unit: "h" }, axialTilt: { m: 2344, e: -2 }, tiltDirection: { m: 90, e: 0 } },
 };
 const moon: BodyRecord = { uuid: MOON, name: "Moon", class: "terrestrial", parent: EARTH, bulk: { mass: { m: 7342, e: 19, unit: "kg" }, radius: { m: 17374, e: -1, unit: "km" } }, orbit: { period: { m: 27321661, e: -6, unit: "earthDay" } } };

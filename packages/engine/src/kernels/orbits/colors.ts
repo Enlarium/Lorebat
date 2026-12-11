@@ -1,4 +1,4 @@
-// Blackbody colours: docs/design/astronomy.md#stars.
+// Blackbody colours: docs/astronomy/physics/stars.md.
 //
 // Planck's law integrated against the CIE 1931 colour-matching functions gives XYZ, which converts
 // to linear sRGB, is normalized so its largest channel is 1, then gamma-encoded. The matching

@@ -39,7 +39,7 @@
 		},
 		"display": {
 			"type": "object",
-			"description": "The calendar each view shows dates in, or null for the counter (a duration from t = 0 in SI units).",
+			"description": "The calendar each view shows dates in, or null for the counter (a duration from t = 0 in SI units). Without wiki, the wiki shows the timeline's.",
 			"properties": {
 				"timeline": {
 					"oneOf": [
@@ -52,6 +52,16 @@
 					]
 				},
 				"astronomy": {
+					"oneOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "../common/uuid.schema.json"
+						}
+					]
+				},
+				"wiki": {
 					"oneOf": [
 						{
 							"type": "null"

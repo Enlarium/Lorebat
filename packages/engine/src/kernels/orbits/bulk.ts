@@ -1,4 +1,4 @@
-// The physical solving group of each class: docs/design/astronomy.md#solving-groups.
+// The physical solving group of each class: docs/astronomy/solving.md.
 //
 // Each solver takes the group's inputs in SI (and a spectral type as text) and gives every field
 // of the group, the values a model would give for those pinned over it, or an error naming the

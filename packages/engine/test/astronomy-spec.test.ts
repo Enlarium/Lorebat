@@ -1,6 +1,6 @@
-// The models against the anchors docs/Astronomy module spec.md gives, and real bodies.
+// The models against the anchors docs/astronomy/physics/README.md gives, and real bodies.
 import { describe, expect, it } from "vitest";
-import type { BodyRecord, BulkField, GroupSpec } from "../src/kernels/orbits/index.js";
+import type { BodyRecord, BulkField, GroupSpec, OrbitField } from "../src/kernels/orbits/index.js";
 import {
 	AU,
 	FIELD_CATALOG,
@@ -208,14 +208,28 @@ describe("solving groups", () => {
 		expect(validSets(bulkGroup("remnant", "blackHole"))).toEqual([["mass"]]);
 	});
 
-	it("releases defaults before pins, then the oldest pin", () => {
-		const r = pin(ORBIT_GROUP, { inputs: ["semiMajorAxis", "eccentricity"], pinned: ["semiMajorAxis"] }, "period");
+	it("releases defaults, never pins", () => {
+		const r = pin(ORBIT_GROUP, { inputs: ["semiMajorAxis", "eccentricity"], pinned: ["eccentricity"] }, "period");
 		expect(r.released).toEqual(["semiMajorAxis"]);
-		const r2 = pin(ORBIT_GROUP, { inputs: ["semiMajorAxis", "eccentricity"], pinned: ["eccentricity", "semiMajorAxis"] }, "apoapsis");
-		expect(r2.released).toEqual(["eccentricity"]);
-		expect(r2.pinned).toEqual(["semiMajorAxis", "apoapsis"]);
-		const back = release(ORBIT_GROUP, r2, "apoapsis");
+		expect(r.blockedBy).toEqual([]);
+		const back = release(ORBIT_GROUP, r, "period");
 		expect(back.kept).toBe(true);
+	});
+
+	it("blocks a field the pins already fix", () => {
+		// Two pins fix the orbit; either one makes way when unpinned.
+		const state = { inputs: ["semiMajorAxis", "eccentricity"] as OrbitField[], pinned: ["eccentricity", "semiMajorAxis"] as OrbitField[] };
+		const r = pin(ORBIT_GROUP, state, "apoapsis");
+		expect(r.blockedBy).toEqual(["eccentricity", "semiMajorAxis"]);
+		expect(r.inputs).toEqual(state.inputs);
+		expect(r.pinned).toEqual(state.pinned);
+		// One pin is enough to block what no valid pair holds with it.
+		expect(pin(ORBIT_GROUP, { inputs: ["semiMajorAxis", "eccentricity"], pinned: ["semiMajorAxis"] }, "period").blockedBy).toEqual(["semiMajorAxis"]);
+		const rocky = bulkGroup("terrestrial");
+		expect(pin(rocky, { inputs: ["mass", "radius"], pinned: ["mass", "radius"] }, "coreMassFraction").blockedBy).toEqual(["mass", "radius"]);
+		expect(pin(CLIMATE_GROUP, { inputs: ["opticalDepth"], pinned: ["opticalDepth"] }, "warming").blockedBy).toEqual(["opticalDepth"]);
+		// A pinned field can still be typed over.
+		expect(pin(CLIMATE_GROUP, { inputs: ["opticalDepth"], pinned: ["opticalDepth"] }, "opticalDepth").blockedBy).toEqual([]);
 	});
 
 	it("recovers Earth from any valid pin set", () => {

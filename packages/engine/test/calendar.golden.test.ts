@@ -1,4 +1,4 @@
-// The calendar kernel's golden-vector suite: docs/format/calendars.md#worked-examples.
+// The calendar kernel's golden-vector suite: docs/format/calendars/examples.md.
 // Vectors that need the time-difference kernel are listed as todo.
 import { describe, expect, it } from "vitest";
 import { cycleOf, dateToDay, dayOf, FUTURE, FUTURE_DAY, PAST, PAST_DAY, dayToDate, formatInstant, inputInstant, LUNISOLAR, monthLengthsAt, snapEpoch, SOLAR, startOf, weekday, yearStart, yearStartAt } from "../src/kernels/calendar/index.js";

@@ -1,6 +1,6 @@
 // Timeline commands: the timeline's span, calendars
-// (docs/format/calendars.md#editing-a-calendar), events (docs/design/timeline-system.md#events)
-// and the calendar each view displays. Names follow docs/design/engine-boundary.md#intent-not-patches.
+// (docs/format/calendars/editing.md), events (docs/timeline/events.md)
+// and the calendar each view displays. Names follow docs/app/commands.md#intent-not-patches.
 import type { CalendarDraft, Commands, TimePoint, Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
 import { validateEntity, validateFragment } from "../io/schema.js";
@@ -192,11 +192,11 @@ const calendarDelete: Handler<"calendar.delete"> = (ctx, args) => {
 // The calendar a view displays
 
 /**
- * Which calendar the timeline or the astronomical view shows dates in, or null for the counter.
+ * Which calendar the timeline, the astronomical view or the wiki shows dates in, or null for the counter.
  * Saved in view.json; one undo step like any other change.
  */
 const viewSetDisplay: Handler<"view.setDisplay"> = (ctx, args) => {
-	if (args.view !== "timeline" && args.view !== "astronomy") throw new ArgsError("view must be timeline or astronomy");
+	if (args.view !== "timeline" && args.view !== "astronomy" && args.view !== "wiki") throw new ArgsError("view must be timeline, astronomy or wiki");
 	const calendar = args.calendar === null ? null : calendarArg(ctx, args.calendar).uuid;
 	const project = ctx.store.get(ctx.store.roots.project);
 	const view = project ? ctx.store.get(project["view"] as Uuid) : undefined;
@@ -204,6 +204,25 @@ const viewSetDisplay: Handler<"view.setDisplay"> = (ctx, args) => {
 	const display = (view["display"] as Record<string, Uuid | null> | undefined) ?? { timeline: null, astronomy: null };
 	if (display[args.view] === calendar) return done;
 	ctx.tx.update(view.uuid, (v) => (v["display"] = { ...display, [args.view]: calendar }));
+	return done;
+};
+
+// ---------------------------------------------------------------------------
+// The cursors
+
+const viewSetCursors: Handler<"view.setCursors"> = (ctx, args) => {
+	const span = timeline(ctx)["span"] as Span;
+	const clamp = (t: number) => Math.min(span.max, Math.max(span.min, t));
+	const next = {
+		current: clamp(intArg(args.current, "current")),
+		inspection: args.inspection === null ? null : clamp(intArg(args.inspection, "inspection")),
+	};
+	const project = ctx.store.get(ctx.store.roots.project);
+	const view = project ? ctx.store.get(project["view"] as Uuid) : undefined;
+	if (!view) throw new ArgsError("the project has no view");
+	const was = view["cursors"] as typeof next;
+	if (was.current === next.current && was.inspection === next.inspection) return done;
+	ctx.tx.update(view.uuid, (v) => (v["cursors"] = next));
 	return done;
 };
 
@@ -358,6 +377,7 @@ export const timelineCommands: { [N in TimelineCommand]: Handler<N> } = {
 	"calendar.edit": calendarEdit,
 	"calendar.delete": calendarDelete,
 	"view.setDisplay": viewSetDisplay,
+	"view.setCursors": viewSetCursors,
 	"event.create": eventCreate,
 	"event.setStart": setPoint("start"),
 	"event.setEnd": setPoint("end"),

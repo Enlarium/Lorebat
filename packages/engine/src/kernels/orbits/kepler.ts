@@ -1,4 +1,4 @@
-// Two-body Keplerian orbits: docs/design/astronomy.md#derived-values.
+// Two-body Keplerian orbits: docs/astronomy/physics/orbits.md.
 //
 // Pure double-precision functions in SI units: positions on an orbit from its elements.
 

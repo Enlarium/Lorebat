@@ -1,4 +1,4 @@
-// The orbits solver against the real Solar System: docs/design/astronomy.md#solving-model.
+// The orbits solver against the real Solar System: docs/astronomy/solving.md.
 // The models' own anchors are in astronomy-spec.test.ts.
 import { describe, expect, it } from "vitest";
 import type { BodyRecord } from "../src/kernels/orbits/index.js";
@@ -273,6 +273,14 @@ describe("positions", () => {
 			zMax = Math.max(zMax, Math.abs(m[2] - e[2]));
 		}
 		near(zMax, 384_400e3, 0.02);
+	});
+
+	it("measures tilt from the normal of the body's own orbit, and none for the central body", () => {
+		const tipped: BodyRecord = { ...sun, spin: { period: q(25, 0, "earthDay"), axialTilt: { m: 40, e: 0 } } };
+		const inclined: BodyRecord = { ...earth, orbit: { semiMajorAxis: q(1, 0, "au"), eccentricity: { m: 0, e: 0 }, inclination: { m: 30, e: 0 } }, spin: { period: q(1, 0, "earthDay"), axialTilt: { m: 10, e: 0 }, tiltDirection: { m: 90, e: 0 } } };
+		const s = solve([tipped, inclined]);
+		expect(v(s, SUN, "axialTilt")).toBe(0);
+		expect(v(s, EARTH, "tropics")).toBeCloseTo(10, 9);
 	});
 
 	it("draws an orbit through the body's place, finest next to it", () => {

@@ -1,4 +1,4 @@
-// Instants, calendar clocks and the counter: docs/format/calendars.md#timeline-and-calendars and
+// Instants, calendar clocks and the counter: docs/format/calendars/timeline.md and
 // #the-counter. Every stored moment is SI seconds from t = 0; each calendar counts its own world's
 // days from its epoch.
 import { describe, expect, it } from "vitest";
@@ -229,17 +229,17 @@ describe("view.setDisplay", () => {
 		const h = twoWorlds();
 		expect(h.cmd("view.setDisplay", { view: "astronomy", calendar: THIRTIAN }).status).toBe("committed");
 		expect(h.cmd("view.setDisplay", { view: "timeline", calendar: null }).status).toBe("committed");
-		expect(h.q("timeline.info", {}).display).toEqual({ timeline: null, astronomy: THIRTIAN });
+		expect(h.q("timeline.info", {}).display).toEqual({ timeline: null, astronomy: THIRTIAN, wiki: null });
 		expect(h.batch().writes.map((w) => w.path)).toContain("view.json");
 		h.cmd("history.undo", {});
-		expect(h.q("timeline.info", {}).display).toEqual({ timeline: GREGORIAN, astronomy: THIRTIAN });
+		expect(h.q("timeline.info", {}).display).toEqual({ timeline: GREGORIAN, astronomy: THIRTIAN, wiki: GREGORIAN });
 		expect(() => h.cmd("view.setDisplay", { view: "timeline", calendar: uuid(999) })).toThrow(/not a calendar/);
-		expect(() => h.cmd("view.setDisplay", { view: "wiki" as never, calendar: null })).toThrow(/view must be/);
+		expect(() => h.cmd("view.setDisplay", { view: "maps" as never, calendar: null })).toThrow(/view must be/);
 	});
 
 	it("shows the counter for a display calendar that is gone", () => {
 		const h = new Harness();
 		h.open(editJson(readFixture("minimal"), "view.json", (v) => (v["display"] = { timeline: uuid(999), astronomy: GREGORIAN })));
-		expect(h.q("timeline.info", {}).display).toEqual({ timeline: null, astronomy: GREGORIAN });
+		expect(h.q("timeline.info", {}).display).toEqual({ timeline: null, astronomy: GREGORIAN, wiki: null });
 	});
 });

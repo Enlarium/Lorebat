@@ -1,4 +1,4 @@
-// A typed, async proxy for one project's engine: docs/design/engine-boundary.md#layers.
+// A typed, async proxy for one project's engine: docs/app/architecture.md#layers.
 // It owns request ids and subscriptions, and drops results older than one already shown.
 import type { CommandResult, Commands, EngineMessage, EnginePort, LifecycleRequests, Notice, Push, Queries, Request, Response } from "@lorebat/protocol";
 import type { EngineError } from "@lorebat/protocol";

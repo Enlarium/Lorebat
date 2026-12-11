@@ -1,4 +1,4 @@
-// The Body editor's sections, by the components of the body's class (docs/design/astronomy.md#editing):
+// The Body editor's sections, by the components of the body's class (docs/astronomy/view.md):
 // core and bulk, light, orbit, rotation, surface and atmosphere, interior, belt, notes and traits.
 import type { BeltComposition, MinorMaterial, RotationMode, TraitsDraft } from "@lorebat/protocol";
 import { CLASS_FIELDS, CLASS_TRAITS, GASES, TRAIT_LABELS } from "@lorebat/engine/orbits";
@@ -8,7 +8,7 @@ import { checkbox, field, listEditor, select, textInput } from "../form.js";
 import { gasText, groupFields, OTHER_GAS, type Draft, type GasText } from "./draft.js";
 import { helpLabel } from "./field-help.js";
 import type { FieldKit } from "./fields.js";
-import { convertFraction, parseFraction } from "./quantity.js";
+import { convertFraction, parseFraction, showValue } from "./quantity.js";
 
 const GAS_OPTIONS: [string, string][] = [...Object.entries(GASES).map(([id, g]) => [id, `${g.label} (${id})`] as [string, string]), [OTHER_GAS, "Other…"]];
 const MATERIALS: [MinorMaterial | "", string][] = [["", "By subtype"], ["comet", "Comet"], ["carbonaceous", "Carbonaceous"], ["stony", "Stony"], ["metallic", "Metallic"]];
@@ -57,7 +57,7 @@ export function classSections(d: Draft, kit: FieldKit): (HTMLElement | null)[] {
 					row("belt.inclination"),
 				]
 			: []),
-		has("bulk") ? h("p", { class: "hint" }, "Pin any of these and the rest are solved; typing pins, and the ", pinIcon(), " shows what a pin would release.") : null,
+		has("bulk") ? h("p", { class: "hint" }, "Pin any of these and the rest are solved; typing pins. Once pins fix a value it is locked until you click a ", pinIcon(), " to unpin one.") : null,
 	);
 
 	const light = section(
@@ -108,14 +108,9 @@ export function classSections(d: Draft, kit: FieldKit): (HTMLElement | null)[] {
 				)
 			: null,
 		...(d.mode === "free" ? groupFields(d, "spin").map((f) => row(f.path)) : []),
-		d.mode === "free"
-			? field(helpLabel("spin.slowBranch"), checkbox(d.slowBranch, (v) => {
-					d.slowBranch = v;
-					kit.changed();
-				}))
-			: null,
-		row("spin.axialTilt"),
-		row("spin.tiltDirection"),
+		d.mode === "free" ? slowBranchRow(d, kit) : null,
+		central ? null : row("spin.axialTilt"),
+		central ? null : row("spin.tiltDirection"),
 		row("spin.primeMeridian"),
 	);
 	const spin = has("spin")
@@ -221,4 +216,25 @@ export function classSections(d: Draft, kit: FieldKit): (HTMLElement | null)[] {
 	const traits = section("Traits", ...CLASS_TRAITS[d.class].map(traitChoice));
 
 	return [bulk, light, orbit, spin, surface, interior, notes, traits];
+}
+
+/** The choice between two rotation periods, shown only while the typed solar day allows both. */
+function slowBranchRow(d: Draft, kit: FieldKit): HTMLElement {
+	const fast = h("option", { value: "fast", selected: !d.slowBranch });
+	const slow = h("option", { value: "slow", selected: d.slowBranch });
+	const el = h("select", { "aria-label": "Rotation period that gives this solar day" }, fast, slow);
+	el.addEventListener("change", () => {
+		d.slowBranch = el.value === "slow";
+		kit.changed();
+	});
+	const row = field(helpLabel("spin.slowBranch"), el);
+	row.hidden = true;
+	kit.onRefresh((v) => {
+		const c = v.rotationChoices;
+		row.hidden = c === null;
+		if (!c) return;
+		fast.textContent = `Faster than it orbits: ${showValue(c.fast, "time")}`;
+		slow.textContent = `Slower than it orbits: ${showValue(c.slow, "time")}`;
+	});
+	return row;
 }

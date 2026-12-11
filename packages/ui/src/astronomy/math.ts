@@ -1,4 +1,4 @@
-// Formulas as MathML, rendered from the catalog's LaTeX by Temml (docs/design/astronomy.md#field-help).
+// Formulas as MathML, rendered from the catalog's LaTeX by Temml (docs/astronomy/field-help.md).
 import temml from "temml";
 
 const cache = new Map<string, string>();

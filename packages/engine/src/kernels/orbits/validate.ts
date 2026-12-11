@@ -1,6 +1,6 @@
-// Validation: docs/design/astronomy.md#validation.
+// Validation: docs/astronomy/physics/validation.md.
 //
-// Three tiers. Errors mean the single-centre model breaks; they are shown, never block saving.
+// Three tiers. Errors mean the single-center model breaks; they are shown, never block saving.
 // Warnings flag unstable or implausible setups; hints only suggest. Artificial bodies and bodies
 // with the handwave flag get no warnings or hints. Runs after every body is solved.
 import * as d from "./derived.js";
@@ -77,7 +77,7 @@ export function checkSystem(s: Solution): void {
 			const roche = v("rocheLimit");
 			if (rp !== null && roche !== null && rp < roche) add("insideRoche", "warning", `${r.name} comes inside its Roche limit around ${parent.record.name}, where tides would tear it apart. It could become a ring.`, "orbit.periapsis", [r.uuid, parent.record.uuid]);
 			const bary = v("barycenterOffset");
-			if (bary !== null && Rp !== null && bary > Rp) add("binaryLike", "warning", `The barycentre of ${r.name} and ${parent.record.name} lies outside ${parent.record.name}, so they orbit each other more like a binary; the single-centre model gets less accurate.`, "mass", [r.uuid, parent.record.uuid]);
+			if (bary !== null && Rp !== null && bary > Rp) add("binaryLike", "warning", `The barycenter of ${r.name} and ${parent.record.name} lies outside ${parent.record.name}, so they orbit each other more like a binary; the single-center model gets less accurate.`, "mass", [r.uuid, parent.record.uuid]);
 
 			// Tidal drift of satellites of bodies that rotate.
 			const sync = valueOf(P, "synchronousOrbit");

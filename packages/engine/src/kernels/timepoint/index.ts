@@ -1,4 +1,4 @@
-// Time points as numbers: docs/design/engine-boundary.md#kernel-conventions.
+// Time points as numbers: docs/app/kernels.md#kernel-conventions.
 // A point packs as (kind, lo, hi) in instants (SI seconds); indeterminate values are the sentinels.
 import { isSentinel } from "../time/instant.js";
 

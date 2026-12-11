@@ -1,4 +1,4 @@
-// The body schema: docs/format/data-model.md#body.
+// The body schema: docs/format/data-model/bodies.md.
 import { describe, expect, it } from "vitest";
 import { canonicalText } from "../src/io/canonical.js";
 import { validateEntity } from "../src/io/schema.js";

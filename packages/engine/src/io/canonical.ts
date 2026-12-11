@@ -1,4 +1,4 @@
-// Canonical form: docs/format/specification.md#canonical-form.
+// Canonical form: docs/format/encoding.md#canonical-form.
 //
 // Key order comes from the schemas themselves: the header first (it is the first `allOf`
 // member of every entity schema), then each schema's `properties` in order. Free maps

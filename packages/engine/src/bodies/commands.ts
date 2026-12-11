@@ -1,5 +1,5 @@
-// Body commands: docs/design/astronomy.md#editing. Names follow
-// docs/design/engine-boundary.md#intent-not-patches.
+// Body commands: docs/astronomy/view.md. Names follow
+// docs/app/commands.md#intent-not-patches.
 import type { BodyDraft, Commands, Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
 import { validateEntity } from "../io/schema.js";
@@ -76,7 +76,7 @@ const bodySetParent: Handler<"body.setParent"> = (ctx, args) => {
 	const mode = modeArg(args.mode);
 	const b = bodyArg(ctx, args.body);
 	const parent = bodyArg(ctx, args.parent, "parent");
-	if (b["parent"] === null && b["class"] !== "belt") return reject("unsupported", `${String(b["name"])} is the centre of its system and has no orbit; give it one by editing it.`, [b.uuid]);
+	if (b["parent"] === null && b["class"] !== "belt") return reject("unsupported", `${String(b["name"])} is the center of its system and has no orbit; give it one by editing it.`, [b.uuid]);
 	if (b["parent"] === parent.uuid) return done;
 	if (isAncestor(ctx.store, b.uuid, parent.uuid)) return reject("loop", `${String(b["name"])} can't orbit ${String(parent["name"])}, which orbits it.`, [b.uuid, parent.uuid]);
 	const before = skyBefore(ctx);

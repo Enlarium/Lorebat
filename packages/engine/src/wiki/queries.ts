@@ -1,9 +1,10 @@
-// Wiki queries: docs/design/engine-boundary.md#catalog and docs/design/wiki.md#search.
-import type { LinkTarget, Page, PageRef, PageType, Queries, SearchHit, Uuid } from "@lorebat/protocol";
+// Wiki queries: docs/app/queries.md#catalog and docs/wiki/search.md.
+import type { LinkTarget, Page, PageRef, PageType, Queries, SearchHit, Uuid, ValueTarget } from "@lorebat/protocol";
 import type { Store } from "../model/store.js";
 import { articleOf, compareTitles, isSubjectType, nameOf, PAGE_TYPES, pageRef, resolveLink, type ArticleEntity, type NamedEntity } from "../model/names.js";
-import { linkedUuids, replaceLinks } from "../links/index.js";
+import { linkedUuids, replaceLinks, valueRefs } from "../links/index.js";
 import { buildPanel } from "./panel.js";
+import { resolveValue, valueTarget } from "./values.js";
 import { ArgsError } from "./commands.js";
 
 export function wikiInfo(store: Store): Queries["wiki.info"]["result"] {
@@ -49,8 +50,11 @@ export function articlePage(store: Store, id: Uuid): Page {
 	const body = articleId === null ? null : (store.bodies.get(articleId) ?? "");
 
 	const links: Record<Uuid, LinkTarget> = {};
+	const values: Record<string, ValueTarget> = {};
 	for (const text of [body, header?.body, sidebar?.body]) {
-		if (text) for (const uuid of linkedUuids(text)) links[uuid] ??= resolveLink(store, uuid);
+		if (!text) continue;
+		for (const uuid of linkedUuids(text)) links[uuid] ??= resolveLink(store, uuid);
+		for (const ref of valueRefs(text)) values[ref] ??= valueTarget(store, ref);
 	}
 
 	return {
@@ -71,6 +75,7 @@ export function articlePage(store: Store, id: Uuid): Page {
 		header,
 		sidebar,
 		links,
+		values,
 	};
 }
 
@@ -153,8 +158,8 @@ function searchDocs(store: Store): Doc[] {
 		const e = store.get(ref.id)!;
 		const aliases = e.type === "article" ? ((e as ArticleEntity).aliases ?? []) : ((e as NamedEntity).aliases ?? []);
 		const raw = ref.article === null ? "" : (store.bodies.get(ref.article) ?? "");
-		// Links match as their display names, not as uuids.
-		const body = replaceLinks(raw, (l) => l.label ?? nameOf(store, l.uuid));
+		// Links match as their display names, not as uuids, and values as shown.
+		const body = replaceLinks(raw, (l) => (l.field !== null ? (resolveValue(store, l.uuid, l.field) ?? "") : (l.label ?? nameOf(store, l.uuid))));
 		docs.push({ ref, title: fold(ref.title), aliases: aliases.map((a) => ({ text: a, folded: fold(a) })), body: fold(body) });
 	}
 	store.cache.set("search", { revision: store.revision, value: docs });

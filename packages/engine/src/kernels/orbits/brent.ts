@@ -1,5 +1,5 @@
 // Brent's method: the numeric fallback for pin sets with no closed form
-// (docs/design/astronomy.md#solving-groups). Pure.
+// (docs/astronomy/solving.md). Pure.
 
 /**
  * A root of `f` between `lo` and `hi`, where f(lo) and f(hi) differ in sign; null when they

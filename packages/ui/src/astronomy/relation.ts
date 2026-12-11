@@ -1,5 +1,5 @@
 // How closely each orbit is related to the centred body, for drawing it fainter the farther off it
-// is (docs/design/astronomy.md#display). Shared by the orrery and the 3D view.
+// is (docs/astronomy/view.md). Shared by the orrery and the 3D view.
 //
 // An orbit is a body's path around its parent. The centred body's own orbit is 1. Every other
 // orbit is 2 plus how many steps through the tree its parent is from "home": the centred body or

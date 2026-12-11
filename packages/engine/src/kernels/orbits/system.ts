@@ -1,4 +1,4 @@
-// Solving a set of bodies: docs/design/astronomy.md#solving-model.
+// Solving a set of bodies: docs/astronomy/solving.md.
 //
 // Pure: takes bodies as stored, gives what follows from them. Times are SI seconds. No
 // store, so golden vectors can drive it directly. Each tree is walked from its central body,
@@ -79,6 +79,7 @@ const emptyDerived = (): BodyDerived => ({
 	gases: [],
 	gasTotal: 0,
 	resonances: [],
+	rotationChoices: null,
 	traits: [],
 	apsides: ["Periapsis", "Apoapsis"],
 	decay: null,
@@ -402,9 +403,11 @@ export function solve(records: readonly BodyRecord[]): Solution {
 		const set = (id: ValueId, value: number | null | undefined, state: ValueState = "derived") => {
 			if (value !== null && value !== undefined && Number.isFinite(value)) dv.values[id] = { value, state };
 		};
-		const tilt = s?.axialTilt ? decimalValue(s.axialTilt) : 0;
-		if (s?.axialTilt && !(tilt >= 0 && tilt <= 180)) warn(b, "noSolution", "error", `${r.name}'s axial tilt must be from 0° to 180°.`, "spin.axialTilt");
-		set("axialTilt", tilt, s?.axialTilt ? "pinned" : "default");
+		// The central body's equator is the system's reference plane, so it has no tilt.
+		const given = parent ? s?.axialTilt : undefined;
+		const tilt = given ? decimalValue(given) : 0;
+		if (given && !(tilt >= 0 && tilt <= 180)) warn(b, "noSolution", "error", `${r.name}'s axial tilt must be from 0° to 180°.`, "spin.axialTilt");
+		set("axialTilt", tilt, given ? "pinned" : "default");
 		const zones = ter.climateZones(tilt);
 		if (zones && (r.class === "terrestrial" || r.class === "giant")) {
 			set("tropics", zones.tropics);
@@ -436,7 +439,11 @@ export function solve(records: readonly BodyRecord[]): Solution {
 				set("rotationPeriod", P, state("period"));
 			} else if (eff.inputs[0] === "solarDay") {
 				const Ts = si(s.solarDay)!;
-				const res = d.rotationFromSolarDay(Ts, year, retrograde, s.slowBranch ?? false);
+				// Only a prograde solar day longer than the year has a slow solution; elsewhere a
+				// stored slowBranch says nothing.
+				const two = !retrograde && year !== null && Ts > year;
+				if (two) dv.rotationChoices = { fast: d.rotationFromSolarDay(Ts, year, false, false) as number, slow: d.rotationFromSolarDay(Ts, year, false, true) as number };
+				const res = d.rotationFromSolarDay(Ts, year, retrograde, two && (s.slowBranch ?? false));
 				if (typeof res === "number") P = res;
 				else warn(b, "noSolution", "error", `${r.name}: ${res.error}`, "spin.solarDay");
 				set("rotationPeriod", P);
@@ -703,7 +710,7 @@ function offsetAt(b: SolvedBody, t: number): Vec3 | null {
 
 /**
  * Where each body of a system is at an instant, in the system's frame. Bodies whose orbit can't be
- * placed are left out, with their children; belts sit at their parent's centre.
+ * placed are left out, with their children; belts sit at their parent's center.
  */
 export function positions(s: Solution, system: Uuid, t: number): Map<Uuid, Vec3> {
 	const out = new Map<Uuid, Vec3>();

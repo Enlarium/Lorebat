@@ -1,5 +1,5 @@
 // Bundles schemas/**/*.schema.json into packages/engine/src/io/schemas.gen.ts.
-// Readers bundle the schemas and never fetch them (docs/format/specification.md#schema-identifiers),
+// Readers bundle the schemas and never fetch them (docs/format/versioning.md#schema-identifiers),
 // so the engine carries them as data. The output is generated: edit the schemas, not it.
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";

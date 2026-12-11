@@ -58,7 +58,7 @@ export function timelineIndex(store: Store): TimelineIndex {
 		if (typeof e["category"] === "string") post(categories, e["category"], h);
 	});
 	// Relationships lend their participants to the events that bound them
-	// (docs/design/timeline-system.md#relationships).
+	// (docs/requirements/relationships.md).
 	for (const r of store.ofType("relationship")) {
 		for (const side of ["start", "end"] as const) {
 			const bound = r[side] as { event: Uuid } | null | undefined;

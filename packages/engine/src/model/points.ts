@@ -1,4 +1,4 @@
-// Time points as stored (docs/format/data-model.md, TimePoint), and their low and high instants (SI seconds).
+// Time points as stored (docs/format/data-model/README.md, TimePoint), and their low and high instants (SI seconds).
 import { BOUNDED, EXACT, FUTURE, INDETERMINATE, PAST, UNKNOWN } from "../kernels/timepoint/index.js";
 
 export type TimePoint =

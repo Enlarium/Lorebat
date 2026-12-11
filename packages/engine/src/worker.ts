@@ -1,5 +1,5 @@
 // The engine's message loop: one worker per open project
-// (docs/design/engine-boundary.md#multiple-projects).
+// (docs/app/architecture.md#multiple-projects).
 /// <reference lib="webworker" />
 import type { EngineMessage, Request } from "@lorebat/protocol";
 import { Engine } from "./engine.js";

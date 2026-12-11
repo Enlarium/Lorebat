@@ -1,4 +1,4 @@
-// What every command handler shares: docs/design/engine-boundary.md#commands.
+// What every command handler shares: docs/app/commands.md.
 //
 // A command reads its arguments, checks them, and either changes the project through a
 // transaction, asks for a confirmation, or refuses. It never touches the store directly.

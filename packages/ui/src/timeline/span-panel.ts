@@ -1,5 +1,5 @@
 // The Timeline editor: the timeline's span, the instants it holds exactly
-// (docs/format/calendars.md#timeline-and-calendars). Moments are entered in the calendar the
+// (docs/format/calendars/timeline.md). Moments are entered in the calendar the
 // timeline shows, or as counter values; Apply sends one timeline.setSpan, which asks before making
 // dates outside it indeterminate.
 import type { EngineClient } from "@lorebat/client";

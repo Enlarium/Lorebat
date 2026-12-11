@@ -1,4 +1,4 @@
-// calendar.ticks, calendar.compiled and calendar.preview: docs/design/engine-boundary.md#catalog.
+// calendar.ticks, calendar.compiled and calendar.preview: docs/app/queries.md#catalog.
 import type { CalendarPreview, CalendarTicks, CompiledCalendarData, Granularity, Uuid } from "@lorebat/protocol";
 import { instantTicks, rangeDays, startOf } from "../kernels/calendar/index.js";
 import { astronomy } from "../model/bodies.js";

@@ -1,4 +1,4 @@
-// The engine's message handling: docs/design/engine-boundary.md#protocol.
+// The engine's message handling: docs/app/protocol.md.
 //
 // Pure of the worker: `handle` takes a request and returns its response, and pushes and
 // notices go through `post`. worker.ts wires it to `self`; tests call it directly.
@@ -18,6 +18,7 @@ import { calendarCompiled, calendarPreview, calendarTicks } from "./queries/cale
 const COMMANDS = { ...wikiCommands, ...timelineCommands, ...bodyCommands };
 import { timelineInfo, timelineWindow } from "./queries/timeline.js";
 import { articleBacklinks, articlePage, listPages, resolveLinks, search, wikiInfo } from "./wiki/queries.js";
+import { valueCatalog, valueTarget } from "./wiki/values.js";
 
 type Post = (message: EngineMessage, transfer?: Transferable[]) => void;
 
@@ -320,6 +321,10 @@ export class Engine {
 				return astronomySky(store, args);
 			case "astronomy.eclipses":
 				return astronomyEclipses(store, args);
+			case "values.resolve":
+				return Object.fromEntries(((args["refs"] as string[] | undefined) ?? []).map((ref) => [ref, valueTarget(store, ref)]));
+			case "values.catalog":
+				return valueCatalog(store);
 			case "entity.get":
 				return ((args["ids"] as Uuid[] | undefined) ?? []).map((id) => store.get(id) ?? null);
 			default:

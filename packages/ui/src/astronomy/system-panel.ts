@@ -1,5 +1,5 @@
 // The System editor: the shown system's central body, its age, and the timeline's home world; the
-// System viewer shows the rest (docs/design/astronomy.md#tie-to-the-timeline). A system is a tree
+// System viewer shows the rest (docs/astronomy/calendars.md). A system is a tree
 // of bodies around one central body; a project may have several, picked in the toolbar.
 import type { EngineClient } from "@lorebat/client";
 import type { AstronomyInfo, Uuid } from "@lorebat/protocol";

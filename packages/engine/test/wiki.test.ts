@@ -154,7 +154,7 @@ describe("saving", () => {
 		// Both views show the Gregorian calendar, kept on an Earth of 24-hour days, from t = 0.
 		const info = fresh.q("timeline.info", {});
 		const gregorian = info.calendars[0]!;
-		expect(info.display).toEqual({ timeline: gregorian.id, astronomy: gregorian.id });
+		expect(info.display).toEqual({ timeline: gregorian.id, astronomy: gregorian.id, wiki: gregorian.id });
 		expect(gregorian.day).toBe(86_400);
 		expect(fresh.q("calendar.compiled", { calendar: gregorian.id }).view.clock).toEqual({ epoch: 0, dayNs: 86_400e9 });
 		expect(info.span).toEqual({ min: -719162 * 86_400, max: 2932897 * 86_400 - 1 });

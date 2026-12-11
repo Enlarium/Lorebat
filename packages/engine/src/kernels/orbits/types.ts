@@ -32,7 +32,7 @@ export interface Decimal {
 	e: number;
 }
 
-/** An exact decimal in a unit (docs/format/specification.md#quantities). */
+/** An exact decimal in a unit (docs/format/quantities.md). */
 export interface Quantity<U extends QuantityUnit = QuantityUnit> extends Decimal {
 	unit: U;
 }
@@ -45,7 +45,7 @@ export interface Pins<F extends string> {
 	pinned?: F[];
 }
 
-/** The class's physical solving group (docs/design/astronomy.md#solving-groups). */
+/** The class's physical solving group (docs/astronomy/solving.md). */
 export interface BulkDraft extends Pins<BulkField> {
 	mass?: Quantity<MassUnit>;
 	/** Mean radius. */
@@ -346,6 +346,8 @@ export interface BodyDerived {
 	/** Sum of the gases' mole fractions. */
 	gasTotal: number;
 	resonances: ResonanceGap[];
+	/** The two rotation periods, s, that fit a prograde solar day longer than the year; else null. */
+	rotationChoices: { fast: number; slow: number } | null;
 	traits: Trait[];
 	/** The display names of periapsis and apoapsis, which follow the parent. */
 	apsides: [string, string];
@@ -393,7 +395,7 @@ export type BodyWarningCode =
 /** Errors break the model, warnings flag implausible setups, hints suggest. */
 export type Severity = "error" | "warning" | "hint";
 
-/** Shown, never stored (docs/design/astronomy.md#validation). */
+/** Shown, never stored (docs/astronomy/physics/validation.md). */
 export interface BodyWarning {
 	code: BodyWarningCode;
 	severity: Severity;

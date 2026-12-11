@@ -89,7 +89,7 @@ describe("timeline.info", () => {
 		expect(info.calendars[1]!.year).toBeNull();
 		expect(info.calendars[1]!.month! / D).toBeCloseTo(29.530589, 9);
 		expect(info.calendars[0]!.meanYear / D).toBeCloseTo(365.2425, 3);
-		expect(info.display).toEqual({ timeline: GREGORIAN, astronomy: GREGORIAN });
+		expect(info.display).toEqual({ timeline: GREGORIAN, astronomy: GREGORIAN, wiki: GREGORIAN });
 	});
 });
 

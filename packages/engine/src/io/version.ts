@@ -1,16 +1,16 @@
-// Format versions: docs/format/specification.md#versioning.
+// Format versions: docs/format/versioning.md.
 import type { Version } from "@lorebat/protocol";
 
 /** The version this engine reads and writes. */
-export const CURRENT_VERSION: Readonly<Version> = Object.freeze({ major: 0, minor: 0, patch: 9 });
+export const CURRENT_VERSION: Readonly<Version> = Object.freeze({ major: 0, minor: 0, patch: 10 });
 
 /**
  * Versions this engine can read. Before 1.0.0 the shape changes without migrations, so only
  * versions the current one reads unchanged are listed; from 1.0.0 every older version is, through
- * migrations. 0.0.9 stores moments as instants in SI seconds instead of days of a home world, so
- * no earlier file is read.
+ * migrations. 0.0.10 adds live values in article bodies and the wiki's display calendar, so every
+ * 0.0.9 file is a 0.0.10 file.
  */
-const READABLE: readonly Version[] = [CURRENT_VERSION];
+const READABLE: readonly Version[] = [{ major: 0, minor: 0, patch: 9 }, CURRENT_VERSION];
 
 export function compareVersions(a: Version, b: Version): number {
 	return a.major - b.major || a.minor - b.minor || a.patch - b.patch;

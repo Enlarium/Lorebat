@@ -1,11 +1,11 @@
-// The timeline viewport: docs/design/timeline-system.md#timeline-display.
+// The timeline viewport: docs/timeline/view.md.
 //
 // Strands from view.json, scrolling and zooming (strands locked together), clusters that expand
 // on click, and a selected event highlighted in every strand. Cursors are drawn but can't be
 // moved yet. Editing happens in the right panel: the Timeline editor (its span), the Calendars editor and the Event editor (the selected event,
 // or a new one).
 //
-// Moments are SI seconds from t = 0 (docs/format/calendars.md#timeline-and-calendars). The
+// Moments are SI seconds from t = 0 (docs/format/calendars/timeline.md). The
 // timeline shows them in the display calendar view.json names for it, or on the counter when it
 // names none; the choice is saved with view.setDisplay. The engine lays out in seconds
 // (timeline.window); this side turns seconds into pixels. Layers are drawn relative to an anchor

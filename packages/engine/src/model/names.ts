@@ -1,4 +1,4 @@
-// Display names and pages: docs/design/wiki.md#links-in-the-rendered-body.
+// Display names and pages: docs/wiki/pages.md#links-in-the-rendered-body.
 import type { EntityTypeName, LinkTarget, PageRef, PageType, SubjectType, Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
 import type { Store } from "./store.js";

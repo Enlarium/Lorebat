@@ -4,7 +4,7 @@ import { fitScale, project, radial } from "../src/astronomy/scale.js";
 import { fitSpace, sizeAt, toScene } from "../src/astronomy/space-scale.js";
 import { showDeg, showRa } from "../src/astronomy/sky-panel.js";
 import type { BodyDraft, BodyInfo } from "@lorebat/protocol";
-import { changeClass, draftOf, draftOfGiven, FIELDS, parseDraft, pinField, releasedBy, stable, stateOf, unpinField } from "../src/astronomy/draft.js";
+import { blockedBy, changeClass, draftOf, draftOfGiven, FIELDS, parseDraft, pinField, releasedBy, stable, stateOf, unpinField } from "../src/astronomy/draft.js";
 import { texToMathML } from "../src/astronomy/math.js";
 import { FIELD_CATALOG, helpFor, template, TEMPLATES, VALUE_CATALOG } from "@lorebat/engine/orbits";
 
@@ -156,26 +156,29 @@ describe("body draft", () => {
 			const b = { name, parent: fields.orbit ? "p" : null, ...fields } as BodyDraft;
 			const r = parseDraft(draftOfGiven(b), undefined);
 			if (!r.ok) throw new Error(`${name}: ${r.message}`);
-			expect(JSON.parse(stable(r.value)), name).toEqual(JSON.parse(stable(b)));
+			// A central body has no tilt: its equator is the reference plane.
+			const expected = JSON.parse(stable(b)) as BodyDraft;
+			if (b.parent === null) delete expected.spin?.axialTilt;
+			expect(JSON.parse(stable(r.value)), name).toEqual(expected);
 		}
 	});
 
-	it("pins what is typed, releasing defaults first, then the oldest pin", () => {
+	it("pins what is typed, releasing defaults and leaving pins alone", () => {
 		const d = draftOf(info(planet));
 		expect(stateOf(d, "orbit.semiMajorAxis")).toBe("pinned");
 		expect(stateOf(d, "orbit.eccentricity")).toBe("default");
-		// a with T is no valid pair, so a gives way though the default e comes first.
-		expect(releasedBy(d, "orbit.period")).toEqual(["orbit.semiMajorAxis"]);
-		(d.text["orbit.period"] as { text: string }).text = "400";
-		expect(pinField(d, "orbit.period")).toEqual(["orbit.semiMajorAxis"]);
-		expect((d.text["orbit.semiMajorAxis"] as { text: string }).text).toBe("");
-		// e, a default, takes the pin; then the periapsis releases the oldest pin, T.
-		expect(pinField(d, "orbit.eccentricity")).toEqual([]);
+		// a with T is no valid pair, so the pinned a blocks the period.
+		expect(blockedBy(d, "orbit.period")).toEqual(["orbit.semiMajorAxis"]);
+		expect(pinField(d, "orbit.period")).toEqual([]);
+		expect(stateOf(d, "orbit.period")).toBeNull();
+		// The periapsis takes the default e's place.
+		expect(releasedBy(d, "orbit.periapsis")).toEqual(["orbit.eccentricity"]);
 		(d.text["orbit.periapsis"] as { text: string }).text = "0.9";
-		expect(pinField(d, "orbit.periapsis")).toEqual(["orbit.period"]);
-		const r = parseDraft(d, undefined);
-		if (!r.ok) throw new Error(r.message);
-		expect(r.value.orbit).toEqual({ eccentricity: { m: 2, e: -2 }, periapsis: { m: 9, e: -1, unit: "au" }, pinned: ["eccentricity", "periapsis"], epoch: 864_000 });
+		expect(pinField(d, "orbit.periapsis")).toEqual(["orbit.eccentricity"]);
+		expect(blockedBy(d, "orbit.eccentricity")).toEqual(["orbit.semiMajorAxis", "orbit.periapsis"]);
+		// Unpinning one frees the others.
+		unpinField(d, "orbit.semiMajorAxis");
+		expect(blockedBy(d, "orbit.eccentricity")).toEqual([]);
 	});
 
 	it("unpins into a solved value when the group holds without it, else keeps a default", () => {

@@ -1,10 +1,10 @@
-// Eclipses, transits and occultations: docs/design/astronomy.md#sky-and-eclipses.
+// Eclipses, transits and occultations: docs/astronomy/sky-and-eclipses.md.
 //
 // One primitive: a near body's disc over a far one's, seen from a point. A solar eclipse is a moon
 // over the light seen from a planet; a lunar eclipse is the planet over the light seen from the
 // moon, which is the moon in the planet's shadow; a transit is an inner planet over the light.
 //
-// Seen from a body's centre, the threshold is widened by the body's own angular radius as seen from
+// Seen from a body's center, the threshold is widened by the body's own angular radius as seen from
 // the near body (parallax), so an eclipse is found when it happens anywhere on the body. Its type
 // and coverage are those at the best place, approximated by taking that parallax off the separation.
 import type { Vec3 } from "./kepler.js";
@@ -18,7 +18,7 @@ type Uuid = string;
 export type OverlapType = "none" | "partial" | "annular" | "total";
 
 /**
- * How much of a far disc of angular radius `rFar` a near disc of radius `rNear` covers, its centre
+ * How much of a far disc of angular radius `rFar` a near disc of radius `rNear` covers, its center
  * `sep` away (radians, small angles): the type and the covered share of the far disc's area.
  */
 export function discOverlap(sep: number, rFar: number, rNear: number): { type: OverlapType; coverage: number } {
@@ -47,7 +47,7 @@ export interface Pairing {
 }
 
 export interface Occultation extends Pairing {
-	/** Centre to centre, as seen from the observing body's centre, radians. */
+	/** Center to center, as seen from the observing body's center, radians. */
 	separation: number;
 	type: OverlapType;
 	coverage: number;

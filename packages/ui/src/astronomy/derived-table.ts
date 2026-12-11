@@ -1,5 +1,5 @@
 // A body's sheet, read-only: everything known about it, pinned, default or solved, laid out as the
-// spec's body card (docs/design/astronomy.md#display). Each name opens its help; each value says
+// spec's body card (docs/astronomy/view.md). Each name opens its help; each value says
 // where it comes from, and a pinned value far from its model is flagged. Shown in the astronomy
 // Body viewer, in both modes.
 import type { BodyDerived, BodyDraft, BodyWarning, Severity, Value, ValueId } from "@lorebat/protocol";

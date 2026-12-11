@@ -1,4 +1,4 @@
-// Body commands and astronomy queries: docs/design/astronomy.md.
+// Body commands and astronomy queries: docs/app/commands.md.
 import { describe, expect, it } from "vitest";
 import type { BodyDraft, CommandResult, EntityData, Uuid } from "@lorebat/protocol";
 import { text, uuid } from "./helpers.js";

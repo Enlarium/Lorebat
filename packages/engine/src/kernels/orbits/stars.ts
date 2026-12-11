@@ -1,4 +1,4 @@
-// Stars: docs/design/astronomy.md#stars.
+// Stars: docs/astronomy/physics/stars.md.
 //
 // Main-sequence fits of mass, their inverses, Stefan–Boltzmann, spectral type, life stage, the
 // habitable zone and the frost line. Fits work in solar units; functions take and give SI. Null

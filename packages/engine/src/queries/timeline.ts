@@ -1,5 +1,5 @@
-// timeline.info and timeline.window: docs/design/engine-boundary.md#catalog and
-// docs/design/timeline-system.md#timeline-display.
+// timeline.info and timeline.window: docs/app/queries.md#catalog and
+// docs/timeline/view.md.
 //
 // Clustering and sub-columns are computed over a strand's whole sequence of events, not only
 // the window, so scrolling never moves an event to another column. Layouts are cached per
@@ -17,6 +17,7 @@ import { timelineIndex, type TimelineIndex } from "../model/indexes.js";
 import { high, low, type TimePoint } from "../model/points.js";
 import type { Store } from "../model/store.js";
 import { ArgsError } from "../wiki/commands.js";
+import { wikiCalendarId } from "../wiki/values.js";
 
 const MAX_STRANDS = 4;
 
@@ -80,7 +81,7 @@ export function timelineInfo(store: Store): TimelineInfo {
 	// A display calendar that is gone shows the counter.
 	const stored = (view?.["display"] as Partial<TimelineInfo["display"]> | undefined) ?? {};
 	const shown = (id: Uuid | null | undefined) => (typeof id === "string" && calendars.some((c) => c.id === id) ? id : null);
-	const display = { timeline: shown(stored.timeline), astronomy: shown(stored.astronomy) };
+	const display = { timeline: shown(stored.timeline), astronomy: shown(stored.astronomy), wiki: shown(wikiCalendarId(view)) };
 
 	const index = timelineIndex(store);
 	let min = Infinity;

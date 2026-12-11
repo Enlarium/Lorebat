@@ -1,5 +1,5 @@
 // The Body editor's draft: what the user has typed and pinned, and how it becomes a body
-// (docs/design/astronomy.md#editing). Pure, so it is tested without a DOM.
+// (docs/astronomy/view.md). Pure, so it is tested without a DOM.
 //
 // Each solving group (bulk, orbit shape, spin, greenhouse) keeps its stored inputs and, of those,
 // which the user pinned, least recently edited first. Typing into a group's field pins it and
@@ -238,13 +238,14 @@ export function stateOf(d: Draft, path: string): "pinned" | "default" | null {
 }
 
 /**
- * Pins a group's field (typed into or clicked): returns the fields it released, whose text is
- * cleared so they show the solved value again.
+ * Pins a group's field (typed into or clicked): returns the defaults it released, whose text is
+ * cleared so they show the solved value again. A field blocked by other pins is left alone.
  */
 export function pinField(d: Draft, path: string): string[] {
 	const f = FIELDS[path]!;
 	const g = f.group!;
 	const r = pin(groupSpec(d, g), { inputs: d.inputs[g], pinned: d.pinned[g] }, path.slice(g.length + 1));
+	if (r.blockedBy.length > 0) return [];
 	d.inputs[g] = r.inputs;
 	d.pinned[g] = r.pinned;
 	const gone = r.released.map((k) => `${g}.${k}`);
@@ -260,6 +261,14 @@ export function releasedBy(d: Draft, path: string): string[] {
 	const key = path.slice(g.length + 1);
 	if (d.pinned[g].includes(key)) return [];
 	return pin(groupSpec(d, g), { inputs: d.inputs[g], pinned: d.pinned[g] }, key).released.map((k) => `${g}.${k}`);
+}
+
+/** The pinned fields that keep this one from being set; empty when it can be. */
+export function blockedBy(d: Draft, path: string): string[] {
+	const f = FIELDS[path];
+	if (!f?.group) return [];
+	const g = f.group;
+	return pin(groupSpec(d, g), { inputs: d.inputs[g], pinned: d.pinned[g] }, path.slice(g.length + 1)).blockedBy.map((k) => `${g}.${k}`);
 }
 
 /** Unpins a field. It becomes derived if the group holds without it, else stays as a default. */
@@ -346,6 +355,7 @@ export function parseDraft(d: Draft, aliases: string[] | undefined): Result {
 		if (f.path === "age" ? !central : !allowed.has(top)) continue;
 		if (top === "orbit" && central) continue;
 		if (top === "spin" && !d.rotates) continue;
+		if (central && (f.path === "spin.axialTilt" || f.path === "spin.tiltDirection")) continue;
 		if (top === "atmosphere" && !d.hasAtmosphere) continue;
 		if (top === "climate" && d.class !== "terrestrial") continue;
 		if (f.group) {

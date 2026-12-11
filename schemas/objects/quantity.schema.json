@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "objects/quantity.schema.json",
 	"title": "Quantity",
-	"description": "An exact decimal m × 10^e in a unit, read back exactly as typed. The unit fixes the dimension and how the value is shown; the SI conversion of each unit is in docs/format/specification.md#quantities. Use one of the $defs, which each allow the units of one dimension.",
+	"description": "An exact decimal m × 10^e in a unit, read back exactly as typed. The unit fixes the dimension and how the value is shown; the SI conversion of each unit is in docs/format/quantities.md. Use one of the $defs, which each allow the units of one dimension.",
 	"$defs": {
 		"value": {
 			"type": "object",

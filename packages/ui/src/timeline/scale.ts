@@ -1,6 +1,6 @@
 // Instants to pixels and back, zoom, and the choices that follow from the zoom: the engine's
 // resolution and the ticks' granularity. Pure, so it can be tested without a DOM. Instants are SI
-// seconds from t = 0 (docs/format/calendars.md#timeline-and-calendars).
+// seconds from t = 0 (docs/format/calendars/timeline.md).
 import type { Granularity } from "@lorebat/protocol";
 import { counterGranularity, type CounterGranularity } from "@lorebat/engine/calendar";
 

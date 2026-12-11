@@ -1,4 +1,4 @@
-// The orbits kernel: docs/design/astronomy.md. Pure, double precision, display only.
+// The orbits kernel: docs/astronomy/solving.md. Pure, double precision, display only.
 export * from "./units.js";
 export * from "./kepler.js";
 export * from "./derived.js";

@@ -1,7 +1,7 @@
-// The Sky position and Occultations calculators: docs/design/astronomy.md#display.
+// The Sky position and Occultations calculators: docs/astronomy/view.md.
 //
 // Sky position: the other bodies of the system as seen from an observer at the shown instant, from
-// its centre or from a place on it. Occultations: eclipses and transits found by a search from the
+// its center or from a place on it. Occultations: eclipses and transits found by a search from the
 // shown instant over a span, each result a link to its peak. Moments are shown in the display
 // calendar of the astronomy view, or on the counter.
 import type { AstronomyEclipses, AstronomyInfo, AstronomySky, BodyInfo, Uuid } from "@lorebat/protocol";

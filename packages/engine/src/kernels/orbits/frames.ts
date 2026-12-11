@@ -1,4 +1,4 @@
-// Reference frames: docs/design/astronomy.md#frames.
+// Reference frames: docs/astronomy/frames.md#frames.
 //
 // Every position the kernel computes is in a system's frame: the system at the origin, z along
 // the normal of its reference plane. A frame here is an origin and three axes in that frame, so a

@@ -1,4 +1,4 @@
-// The 3D view: docs/design/astronomy.md#display.
+// The 3D view: docs/astronomy/view.md.
 //
 // Every body of the shown system where it is on the shown day, around a focus body at the origin.
 // The scene is the system's frame (z up, the reference plane flat) moved to the focus and scaled

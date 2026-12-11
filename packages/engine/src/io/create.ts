@@ -1,7 +1,7 @@
 // A new, empty project: the five root entities, one calendar, the wiki's home article
-// (docs/design/wiki.md#page-anatomy: "A new project creates it as a generic article titled Home")
+// (docs/wiki/pages.md#page-anatomy: "A new project creates it as a generic article titled Home")
 // and the Solar System, whose Earth the Gregorian calendar follows. t = 0 is 1970-01-01 00:00, so
-// instants read as Unix time; both views display the Gregorian calendar to begin with.
+// instants read as Unix time; every view displays the Gregorian calendar to begin with.
 import type { Entity } from "./load.js";
 import { CURRENT_VERSION } from "./version.js";
 import { template } from "../kernels/orbits/templates.js";
@@ -39,7 +39,7 @@ export function newProjectEntities(name: string, newUuid: () => string): Entity[
 		...solarSystem(v, sun!, earth!, moon!),
 		{ uuid: wiki!, type: "wiki", version: v(), home },
 		{ uuid: settings!, type: "settings", version: v(), defaultDeathState: "future", chainLimit: 32, snap: true, locked: true },
-		{ uuid: view!, type: "view", version: v(), cursors: { current: 0, inspection: null }, display: { timeline: calendar, astronomy: calendar }, globalFilter: null, strands: [{ filter: null }] },
+		{ uuid: view!, type: "view", version: v(), cursors: { current: 0, inspection: null }, display: { timeline: calendar, astronomy: calendar, wiki: calendar }, globalFilter: null, strands: [{ filter: null }] },
 		{
 			uuid: calendar!,
 			type: "calendar",
@@ -70,15 +70,19 @@ export function newProjectEntities(name: string, newUuid: () => string): Entity[
  * March equinox 11036.316 days after t = 0 (2000-03-20 07:35), and the mean synodic month,
  * 29.530589 days, a new moon 10962.7597 days after t = 0 (2000-01-06 18:14). Earth's solar day is
  * exactly 24 h, the Gregorian calendar's day. The orbits are chosen so the calendar cycles come
- * out exactly at those values (docs/format/calendars.md#astronomical-characteristics). The Sun is
+ * out exactly at those values (docs/format/calendars/astronomical.md). The Sun is
  * the central body and holds the system's age.
  */
 function solarSystem(v: () => Entity["version"], sun: string, earth: string, moon: string): Entity[] {
 	const body = (uuid: string, fields: Record<string, unknown>): Entity => ({ uuid, type: "body", version: v(), ...fields });
 	const earthFields = template("earth");
 	const moonFields = template("moon");
+	// The central body's equator is the reference plane, so it has no tilt.
+	const sunFields = template("sun");
+	const sunSpin = { ...sunFields.spin };
+	delete sunSpin.axialTilt;
 	return [
-		body(sun, { name: "Sun", parent: null, ...template("sun"), age: { m: 46, e: -1, unit: "gigayear" } }),
+		body(sun, { name: "Sun", parent: null, ...sunFields, spin: sunSpin, age: { m: 46, e: -1, unit: "gigayear" } }),
 		body(earth, {
 			name: "Earth",
 			parent: sun,

@@ -1,4 +1,4 @@
-// A calendar's clock: docs/format/calendars.md#timeline-and-calendars.
+// A calendar's clock: docs/format/calendars/timeline.md.
 //
 // A calendar counts days of its own world: day 0 begins at its `epoch` instant and every day lasts
 // `dayNs` nanoseconds, the mean solar day of the body it follows, rounded to a whole nanosecond so

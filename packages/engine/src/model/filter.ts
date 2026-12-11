@@ -1,4 +1,4 @@
-// Filter expressions over events: docs/design/timeline-system.md#filters.
+// Filter expressions over events: docs/format/data-model/world.md#filterexpr.
 //
 // An expression evaluates to a set of event handles (a byte per event). A place matches every
 // place inside it at any depth; a participant matches the events it is a participant or the

@@ -1,4 +1,4 @@
-// Instants: docs/format/data-model.md#timepoint. Every stored moment is a whole number of SI
+// Instants: docs/format/data-model/time.md#timepoint. Every stored moment is a whole number of SI
 // seconds since t = 0, a moment that means nothing in itself: no world's day or year is built in.
 // Calendars only name instants (clock.ts); without one they show as a duration from t = 0
 // (counter.ts).

@@ -1,4 +1,4 @@
-// Formatting days for display: docs/format/calendars.md#year-numbering and #outside-the-range-or-the-span.
+// Formatting days for display: docs/format/calendars/dates.md#year-numbering (Outside the range or the span).
 // The string half of the calendar leaf; the arithmetic it uses is in convert.ts.
 import { dayToDate, rangeDays, weekday, yearOf } from "./convert.js";
 import { FUTURE_DAY, PAST_DAY, type CompiledCalendar } from "./spec.js";

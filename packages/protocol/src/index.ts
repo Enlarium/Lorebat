@@ -1,5 +1,5 @@
 // Types shared by the engine, the client and the storage adapter.
-// Types only, no code: see docs/design/engine-boundary.md#layers.
+// Types only, no code: see docs/app/architecture.md#layers.
 
 /** A file as it crosses the boundary: a path relative to the project folder and its raw bytes. */
 export interface ProjectFile {
@@ -25,7 +25,7 @@ export interface EngineError {
 	data?: unknown;
 }
 
-/** Why a project can't be opened. See docs/format/specification.md#validity. */
+/** Why a project can't be opened. See docs/format/validity.md. */
 export type FatalCode =
 	/** Not valid UTF-8, or starts with a byte-order mark. */
 	| "encoding"
@@ -101,7 +101,7 @@ export interface EntityData {
 }
 
 // ---------------------------------------------------------------------------
-// Messages: docs/design/engine-boundary.md#messages
+// Messages: docs/app/protocol.md#messages
 
 /** Lifecycle requests sent by the storage adapter, outside project history. */
 export interface LifecycleRequests {
@@ -165,7 +165,7 @@ export interface EnginePort {
 }
 
 // ---------------------------------------------------------------------------
-// Commands: docs/design/engine-boundary.md#commands
+// Commands: docs/app/commands.md
 
 /** A time point as stored (schemas/objects/time-point.schema.json). `t` is an instant: whole SI seconds from t = 0. */
 export type TimePoint =
@@ -237,13 +237,15 @@ export interface Commands {
 	"wiki.setSidebar": { article: Uuid | null };
 	/** A new calendar, a copy of `template` (fresh month ids) or a simple default; added last to the timeline. */
 	"calendar.create": { name: string; template?: Uuid };
-	/** Replaces a calendar's fields (docs/format/calendars.md#editing-a-calendar). May ask shrinkRange. */
+	/** Replaces a calendar's fields (docs/format/calendars/editing.md). May ask shrinkRange. */
 	"calendar.edit": { calendar: Uuid; value: CalendarDraft; mode: CalendarEditMode; token?: string };
 	"calendar.delete": { calendar: Uuid; token?: string };
 	/** Sets the timeline's first and last instants, s. May ask shrinkRange. */
 	"timeline.setSpan": { min: number; max: number; token?: string };
 	/** The calendar a view shows dates in, or null for the counter. Saved in view.json. */
 	"view.setDisplay": { view: DisplayView; calendar: Uuid | null };
+	/** The current-day and inspection cursors, instants, clamped to the span. Saved in view.json. */
+	"view.setCursors": { current: number; inspection: number | null };
 	/** A general event. `name` must not be blank. */
 	"event.create": { name: string; start: TimePoint; end: TimePoint; category?: string; tags?: string[]; description?: string };
 	"event.setStart": { event: Uuid; point: TimePoint };
@@ -294,7 +296,7 @@ export type CommandResult =
 	| { status: "rejected"; reason: string; rule?: string; explanation: string; subjects: Uuid[] };
 
 // ---------------------------------------------------------------------------
-// Queries: docs/design/engine-boundary.md#catalog
+// Queries: docs/app/queries.md#catalog
 
 /** A page in a list: an article, or a subject entity with or without one. */
 export interface PageRef {
@@ -318,6 +320,29 @@ export type LinkTarget =
 export interface RenderedBody {
 	article: Uuid;
 	body: string;
+}
+
+/** Where a live value's entity comes from, the first part of its path. */
+export type ValueNamespace = "astronomy" | "calendar" | "people" | "events";
+
+/** A live value as shown. */
+export interface ValueTarget {
+	/** `<namespace>.<name>.<field>` as the entity is named now; null when it is gone. */
+	path: string | null;
+	/** Null when the entity, the field or its value isn't there. */
+	text: string | null;
+	/** The entity's page, if it has one. */
+	page: Uuid | null;
+}
+
+/** An entity articles can take values from. */
+export interface ValueEntity {
+	uuid: Uuid;
+	namespace: ValueNamespace;
+	name: string;
+	/** Tells entities of one name apart. */
+	detail: string;
+	fields: { field: string; text: string | null }[];
 }
 
 export type PanelItem = { kind: "text"; text: string } | { kind: "ref"; id: Uuid; type: EntityTypeName; name: string; page: Uuid | null };
@@ -352,6 +377,8 @@ export interface Page {
 	sidebar: RenderedBody | null;
 	/** Every entity link in the body, header and sidebar, resolved. */
 	links: Record<Uuid, LinkTarget>;
+	/** Every live value in the body, header and sidebar, by `<uuid>#<field>`. */
+	values: Record<string, ValueTarget>;
 }
 
 export interface SearchHit {
@@ -439,10 +466,10 @@ export interface CompiledCalendarData {
 }
 
 /** The views that display dates. */
-export type DisplayView = "timeline" | "astronomy";
+export type DisplayView = "timeline" | "astronomy" | "wiki";
 
 // ---------------------------------------------------------------------------
-// Timeline: docs/design/timeline-system.md#timeline-display
+// Timeline: docs/timeline/view.md
 
 /** A filter expression (schemas/objects/filter-expr.schema.json). */
 export type FilterExpr =
@@ -528,7 +555,7 @@ export interface TimelineInfo {
 	 */
 	calendars: { id: Uuid; name: string; key: string; mean: boolean; body: Uuid | null; satellite: Uuid | null; day: number; year: number | null; month: number | null; meanYear: number; meanMonth: number; week: number }[];
 	/** The calendar each view shows dates in, or null for the counter. */
-	display: { timeline: Uuid | null; astronomy: Uuid | null };
+	display: { timeline: Uuid | null; astronomy: Uuid | null; wiki: Uuid | null };
 	globalFilter: FilterExpr | null;
 	globalLabel: string | null;
 	strands: { filter: FilterExpr | null; label: string }[];
@@ -554,6 +581,10 @@ export interface Queries {
 	search: { args: { text: string; types?: PageType[]; limit?: number }; result: SearchHit[] };
 	/** Display names for link targets, for the editor's folded links. */
 	"links.resolve": { args: { ids: Uuid[] }; result: Record<Uuid, LinkTarget> };
+	/** Live values by `<uuid>#<field>`, for the editor. */
+	"values.resolve": { args: { refs: string[] }; result: Record<string, ValueTarget> };
+	/** Every entity with values, for autocomplete. */
+	"values.catalog": { args: Record<string, never>; result: ValueEntity[] };
 	"entity.get": { args: { ids: Uuid[] }; result: (EntityData | null)[] };
 	/** Every system and body, with what follows from them. */
 	"astronomy.info": { args: Record<string, never>; result: AstronomyInfo };
@@ -570,7 +601,7 @@ export interface Queries {
 export type QueryName = keyof Queries;
 
 // ---------------------------------------------------------------------------
-// Astronomy: docs/design/astronomy.md
+// Astronomy: docs/astronomy/README.md
 
 export type BodyClass = "star" | "remnant" | "giant" | "terrestrial" | "minor" | "belt";
 export type RemnantType = "whiteDwarf" | "neutronStar" | "blackHole";
@@ -602,7 +633,7 @@ export interface Decimal {
 	e: number;
 }
 
-/** An exact decimal in a unit (docs/format/specification.md#quantities). */
+/** An exact decimal in a unit (docs/format/quantities.md). */
 export interface Quantity<U extends QuantityUnit = QuantityUnit> extends Decimal {
 	unit: U;
 }
@@ -615,7 +646,7 @@ export interface Pins<F extends string> {
 	pinned?: F[];
 }
 
-/** The class's physical solving group (docs/design/astronomy.md#solving-groups). */
+/** The class's physical solving group (docs/astronomy/solving.md). */
 export interface BulkDraft extends Pins<BulkField> {
 	mass?: Quantity<MassUnit>;
 	/** Mean radius. */
@@ -916,6 +947,8 @@ export interface BodyDerived {
 	/** Sum of the gases' mole fractions. */
 	gasTotal: number;
 	resonances: ResonanceGap[];
+	/** The two rotation periods, s, that fit a prograde solar day longer than the year; else null. */
+	rotationChoices: { fast: number; slow: number } | null;
 	traits: Trait[];
 	/** The display names of periapsis and apoapsis, which follow the parent. */
 	apsides: [string, string];
@@ -963,7 +996,7 @@ export type BodyWarningCode =
 /** Errors break the model, warnings flag implausible setups, hints suggest. */
 export type Severity = "error" | "warning" | "hint";
 
-/** Shown, never stored (docs/design/astronomy.md#validation). */
+/** Shown, never stored (docs/astronomy/physics/validation.md). */
 export interface BodyWarning {
 	code: BodyWarningCode;
 	severity: Severity;
@@ -1015,7 +1048,7 @@ export interface AstronomyPosition {
 	rotation: number | null;
 }
 
-/** A body in the sky (docs/design/astronomy.md#sky-and-eclipses). Angles in degrees. */
+/** A body in the sky (docs/astronomy/sky-and-eclipses.md). Angles in degrees. */
 export interface SkyBody {
 	uuid: Uuid;
 	/** Right ascension and declination, in the observer's equatorial frame. */

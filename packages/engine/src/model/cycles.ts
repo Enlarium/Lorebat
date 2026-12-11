@@ -1,5 +1,5 @@
 // A calendar's day and astronomical cycles, from the bodies it names:
-// docs/format/calendars.md#astronomical-characteristics.
+// docs/format/calendars/astronomical.md.
 //
 // A calendar names `body`, a body orbiting a star, whose orbital period is its year, and
 // `satellite`, a body orbiting that body, whose synodic period is its month. Its day is the mean

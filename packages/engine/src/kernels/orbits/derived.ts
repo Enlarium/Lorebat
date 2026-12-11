@@ -1,4 +1,4 @@
-// Orbits and the relations every body shares: docs/design/astronomy.md#all-bodies,
+// Orbits and the relations every body shares: docs/astronomy/physics/all-bodies.md,
 // #orbiting-bodies.
 //
 // SI in, SI out, null when an input is missing or out of range.
@@ -203,7 +203,7 @@ export function rocheLimit(R: N, rho: N, rhoS: N, rigid: boolean): number | null
 	return (rigid ? 1.26 : 2.44) * R! * Math.cbrt(rho! / rhoS!);
 }
 
-/** The barycentre's distance from the parent's centre: a m / (M + m). */
+/** The barycenter's distance from the parent's center: a m / (M + m). */
 export function barycenterOffset(a: N, m: N, M: N): number | null {
 	return ok(a, m, M) && a! > 0 && m! >= 0 && M! > 0 ? (a! * m!) / (M! + m!) : null;
 }

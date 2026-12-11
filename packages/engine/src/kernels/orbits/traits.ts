@@ -1,4 +1,4 @@
-// Traits: docs/design/astronomy.md#traits.
+// Traits: docs/astronomy/physics/traits.md.
 //
 // Tags on a body's card. Most are derived so they stay consistent with the numbers; habitable,
 // volcanic and pulsar are the user's, and flare star and differentiated can be overridden.

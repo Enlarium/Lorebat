@@ -1,4 +1,4 @@
-// Eclipses and transits: docs/design/astronomy.md#sky-and-eclipses.
+// Eclipses and transits: docs/astronomy/sky-and-eclipses.md.
 import { describe, expect, it } from "vitest";
 import type { BodyRecord } from "../src/kernels/orbits/index.js";
 import { discOverlap, findEclipses, occultationsAt, solve } from "../src/kernels/orbits/index.js";

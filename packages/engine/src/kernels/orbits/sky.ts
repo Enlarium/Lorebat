@@ -1,4 +1,4 @@
-// Bodies as seen from somewhere: docs/design/astronomy.md#sky-and-eclipses.
+// Bodies as seen from somewhere: docs/astronomy/sky-and-eclipses.md.
 //
 // Light-time and aberration are ignored, bodies are spheres, and each body is lit by one light:
 // the nearest luminous body it orbits.
@@ -35,7 +35,7 @@ export interface SkyPosition {
 }
 
 /**
- * Where a body is seen from a frame's origin at an instant: the observer's body's centre for an orbital,
+ * Where a body is seen from a frame's origin at an instant: the observer's body's center for an orbital,
  * equatorial or fixed frame, a place on its surface for a topocentric one. Null when either can't
  * be placed.
  */

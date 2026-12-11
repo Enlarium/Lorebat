@@ -1,4 +1,4 @@
-// Quantities and decimals: docs/format/specification.md#quantities.
+// Quantities and decimals: docs/format/quantities.md.
 //
 // A stored value is an exact decimal m × 10^e, with a unit for a quantity. Physics runs in SI
 // doubles; the stored form is only read and, when the user types, written.

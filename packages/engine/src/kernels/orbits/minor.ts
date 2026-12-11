@@ -1,4 +1,4 @@
-// Minor bodies and belts: docs/design/astronomy.md#minor-bodies, #belts-and-rings.
+// Minor bodies and belts: docs/astronomy/physics/minor-bodies.md and docs/astronomy/physics/belts-and-rings.md.
 //
 // SI in and out; null when an input is missing or out of range.
 import type { BeltComposition, MinorMaterial } from "./types.js";

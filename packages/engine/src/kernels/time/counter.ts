@@ -1,5 +1,5 @@
 // The counter: instants shown without a calendar, as a duration from t = 0 in SI units
-// (docs/format/calendars.md#the-counter). Standard 86 400 s days and Julian years, so the counter
+// (docs/format/calendars/timeline.md#the-counter). Standard 86 400 s days and Julian years, so the counter
 // belongs to no world.
 import { FUTURE, HOUR, JULIAN_YEAR, MINUTE, PAST, STANDARD_DAY } from "./instant.js";
 

@@ -1,4 +1,4 @@
-// Giants: docs/design/astronomy.md#giants.
+// Giants: docs/astronomy/physics/giants.md.
 //
 // Radius from mass (Chen & Kipping 2017 exponents), internal heat (Burrows & Liebert 1993 scaling),
 // and the Darwin–Radau flattening, which applies to any round body. SI in and out.

@@ -1,4 +1,4 @@
-// Year structure in closed form, for any year: docs/format/calendars.md#year-structure.
+// Year structure in closed form, for any year: docs/format/calendars/dates.md#year-structure.
 //
 // compile.ts tabulates these for the years a calendar must compute. They also serve years
 // outside the table, which only calendar edits need.

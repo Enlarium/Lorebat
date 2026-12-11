@@ -1,5 +1,5 @@
 // The Body viewer: the selected body's whole sheet, given and computed, read-only, in View and Edit
-// mode alike (docs/design/astronomy.md#display). While the Body editor holds unsaved changes, it
+// mode alike (docs/astronomy/view.md). While the Body editor holds unsaved changes, it
 // shows the draft solved with the rest of the system, and says so.
 import type { AstronomyInfo, Uuid } from "@lorebat/protocol";
 import { clear, h } from "../dom.js";

@@ -1,4 +1,4 @@
-// The project folder layout: docs/format/specification.md#layout.
+// The project folder layout: docs/format/project-layout.md.
 
 export const ROOT_FILES = {
 	"project.json": "project",

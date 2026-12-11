@@ -1,16 +1,18 @@
-// Rendering bodies: GFM without raw HTML, plus entity links
-// (docs/format/specification.md#markdown-dialect, #entity-links).
+// Rendering bodies: GFM without raw HTML, plus entity links and live values
+// (docs/format/article-bodies.md#markdown-dialect and #entity-links in it).
 //
 // Entity links are recognised by the engine's own grammar (`matchLinkAt`), as an inline rule
 // that runs before links. Code spans, autolinks and escapes are earlier inline rules that
 // consume their text first, so `[[` stays literal inside them, as the format requires.
 import MarkdownIt, { type StateInline, type Token } from "markdown-it";
-import type { LinkTarget, Uuid } from "@lorebat/protocol";
-import { matchLinkAt } from "@lorebat/engine/links";
+import type { LinkTarget, Uuid, ValueTarget } from "@lorebat/protocol";
+import { matchLinkAt, valueRef } from "@lorebat/engine/links";
 
 export interface RenderEnv {
 	/** Resolved link targets. A uuid that isn't here yet is shown as pending. */
 	links: Record<Uuid, LinkTarget>;
+	/** Live values by `<uuid>#<field>`, likewise. */
+	values: Record<string, ValueTarget>;
 }
 
 const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
@@ -20,16 +22,17 @@ md.inline.ruler.before("link", "entity_link", (state: StateInline, silent: boole
 	if (!link || link.end > state.posMax) return false;
 	if (!silent) {
 		const token = state.push("entity_link", "", 0);
-		token.meta = { uuid: link.uuid, label: link.label };
+		token.meta = { uuid: link.uuid, label: link.label, field: link.field };
 	}
 	state.pos = link.end;
 	return true;
 });
 
 md.renderer.rules["entity_link"] = (tokens: Token[], idx: number, _opts, env) => {
-	const { uuid, label } = tokens[idx]!.meta as { uuid: Uuid; label: string | null };
-	const target = (env as RenderEnv | undefined)?.links?.[uuid];
+	const { uuid, label, field } = tokens[idx]!.meta as { uuid: Uuid; label: string | null; field: string | null };
 	const esc = md.utils.escapeHtml;
+	if (field !== null) return renderValue((env as RenderEnv | undefined)?.values?.[valueRef(uuid, field)]);
+	const target = (env as RenderEnv | undefined)?.links?.[uuid];
 	if (!target) return `<span class="elink pending">${esc(label ?? "…")}</span>`;
 	switch (target.kind) {
 		case "page":
@@ -40,6 +43,15 @@ md.renderer.rules["entity_link"] = (tokens: Token[], idx: number, _opts, env) =>
 			return `<span class="elink missing" title="No entity has this uuid: ${uuid}">${esc(label ?? uuid)}</span>`;
 	}
 };
+
+/** A live value as its text, linked to the page it comes from; its path is the tooltip. */
+function renderValue(v: ValueTarget | undefined): string {
+	const esc = md.utils.escapeHtml;
+	if (!v) return `<span class="elink pending">…</span>`;
+	if (v.text === null) return `<span class="elink missing" title="No value to show">${esc(v.path ?? "missing value")}</span>`;
+	const title = esc(v.path ?? "");
+	return v.page === null ? `<span class="evalue" title="${title}">${esc(v.text)}</span>` : `<a class="evalue" title="${title}" href="#/p/${v.page}">${esc(v.text)}</a>`;
+}
 
 // Images: absolute http(s) URLs only; anything else shows its alt text.
 const defaultImage = md.renderer.rules.image!;
@@ -78,6 +90,6 @@ md.core.ruler.after("inline", "task_lists", (state) => {
 	}
 });
 
-export function renderMarkdown(body: string, links: Record<Uuid, LinkTarget>): string {
-	return md.render(body, { links } satisfies RenderEnv);
+export function renderMarkdown(body: string, links: Record<Uuid, LinkTarget>, values: Record<string, ValueTarget> = {}): string {
+	return md.render(body, { links, values } satisfies RenderEnv);
 }

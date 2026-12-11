@@ -1,4 +1,4 @@
-// Between stored time points and what the time-point input shows: docs/design/timeline-system.md#time-points.
+// Between stored time points and what the time-point input shows: docs/format/time-points.md.
 // Pure, so it is tested without a DOM. Moments are entered either as shown in one calendar (era,
 // year, month, day and an optional local hh:mm), checked with the calendar leaf's inputInstant, or,
 // with no calendar shown, as a counter value (t = 12 d 06:00, 3.5 yr, …) read by parseCounter.
@@ -162,7 +162,7 @@ function bounds(p: TimePoint): [number, number] {
 }
 
 /**
- * Why an event with these points is invalid (docs/design/timeline-system.md#validity), or null.
+ * Why an event with these points is invalid (docs/timeline/events.md#validity), or null.
  * Invalid events can still be saved; they raise a warning.
  */
 export function validityProblem(start: TimePoint, end: TimePoint): string | null {

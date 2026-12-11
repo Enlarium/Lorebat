@@ -1,6 +1,6 @@
-// Typing and showing physical values (docs/format/specification.md#quantities). Pure, so it is
+// Typing and showing physical values (docs/format/quantities.md). Pure, so it is
 // tested without a DOM. Durations are SI; "days" here are Earth days of 86 400 s, never a world's
-// own day (each calendar has its own: docs/format/calendars.md#timeline-and-calendars).
+// own day (each calendar has its own: docs/format/calendars/timeline.md).
 import type { Decimal, Quantity, QuantityUnit } from "@lorebat/protocol";
 import { AU, formatDecimal, formatNumber, fromSI, parseDecimal, toDecimal, unitFactor, unitsOf, UNITS, valueToSI, type Dimension } from "@lorebat/engine/orbits";
 

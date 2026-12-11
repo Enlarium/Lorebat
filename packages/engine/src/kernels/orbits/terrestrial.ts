@@ -1,4 +1,4 @@
-// Terrestrial bodies: docs/design/astronomy.md#terrestrial-bodies.
+// Terrestrial bodies: docs/astronomy/physics/terrestrial.md.
 //
 // Radius from composition (Fortney, Marley & Barnes 2007), the atmosphere, the gray-atmosphere
 // greenhouse, liquid water and tidal heating. SI in and out unless a function says otherwise;

@@ -1,4 +1,4 @@
-// Enforces the import rules of docs/design/engine-boundary.md#module-layout.
+// Enforces the import rules of docs/app/architecture.md#module-layout.
 // TypeScript project references give each package its own build, and each
 // package's `rootDir: "src"` makes tsc reject a relative import that leaves it.
 // This file covers the rest: which package may import which.
@@ -49,7 +49,7 @@ export default tseslint.config(
 		},
 	})),
 	{
-		// Kernels are pure leaf modules (docs/design/engine-boundary.md#engine-internals): the UI
+		// Kernels are pure leaf modules (docs/app/kernels.md): the UI
 		// bundles some of them, so they may import nothing outside kernels/.
 		files: ["packages/engine/src/kernels/**/*.ts"],
 		rules: {

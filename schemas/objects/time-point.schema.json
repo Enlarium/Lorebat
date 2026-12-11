@@ -132,5 +132,5 @@
 			"$ref": "#/$defs/unknown"
 		}
 	],
-	"description": "A moment as the timeline stores it. Exact points are instants, whole SI seconds from t = 0, independent of any calendar or world. See docs/format/data-model.md#timepoint."
+	"description": "A moment as the timeline stores it. Exact points are instants, whole SI seconds from t = 0, independent of any calendar or world. See docs/format/data-model/time.md#timepoint."
 }

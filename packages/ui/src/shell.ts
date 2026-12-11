@@ -23,8 +23,11 @@ import { pageLink } from "./wiki/page.js";
 import { TimelineViewport } from "./timeline/view.js";
 import { AstronomyViewport } from "./astronomy/view.js";
 
-/** What an entry of the left column is: editors only show in Edit Mode. */
-export type EntryKind = "editor" | "viewer" | "calculator";
+/**
+ * What an entry of the left column is. Editors only show in Edit Mode; an inspector shows in both
+ * and offers editing only in Edit Mode.
+ */
+export type EntryKind = "inspector" | "editor" | "viewer" | "calculator";
 
 /** An editor, viewer or calculator a viewport offers in the left column. */
 export interface EditorEntry {
@@ -35,6 +38,7 @@ export interface EditorEntry {
 }
 
 const KIND_HEADINGS: [EntryKind, string, () => SVGSVGElement][] = [
+	["inspector", "Inspectors", viewerIcon],
 	["editor", "Editors", editorIcon],
 	["viewer", "Viewers", viewerIcon],
 	["calculator", "Calculators", calculatorIcon],
@@ -61,6 +65,8 @@ export interface Viewport {
 	readonly panel: HTMLElement;
 	/** The open entry's id, or null when none is open. */
 	readonly openEditor: string | null;
+	/** Told the app's mode, for inspectors that offer editing only in Edit Mode. */
+	setViewMode?(view: boolean): void;
 	/** Opens an entry in the right column, or closes it. */
 	open(editor: string | null): void;
 	/** Set by the shell: called when the viewport opens or closes an editor by itself. */
@@ -206,7 +212,7 @@ export class App {
 				h("span", { class: "tab", "aria-disabled": "true", title: "Not built yet" }, "Maps"),
 			),
 			this.banner,
-			h("div", { class: "workspace" }, this.sidebar, h("main", { class: "display" }, this.displayBar, this.host), this.panelSlot),
+			h("div", { class: "workspace" }, this.sidebar, this.displayBar, h("main", { class: "display" }, this.host), this.panelSlot),
 			h("footer", { class: "statusbar" }, this.saveIndicator, this.historyStatus, this.feedback.element),
 		);
 		clear(this.root, this.appEl);
@@ -313,6 +319,7 @@ export class App {
 		this.editBtn.setAttribute("aria-pressed", String(!on));
 		this.viewBtn.title = "Hide the editors to read and browse";
 		this.editBtn.title = "Show the editors";
+		this.astronomy?.setViewMode(on);
 		this.renderEditors();
 		this.updateFeedback();
 	}

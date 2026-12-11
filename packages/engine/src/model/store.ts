@@ -1,6 +1,6 @@
 // The project in memory: entities, article bodies, the link index, history and the dirty set.
 // One Store per open project; nothing here is module-level state
-// (docs/design/engine-boundary.md#multiple-projects).
+// (docs/app/architecture.md#multiple-projects).
 import type { Uuid } from "@lorebat/protocol";
 import type { Entity } from "../io/load.js";
 import { CURRENT_VERSION } from "../io/version.js";

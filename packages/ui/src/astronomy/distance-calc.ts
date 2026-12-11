@@ -1,5 +1,5 @@
 // The Distance calculator: two bodies' distance at the shown instant, its least and greatest over a
-// span, and their synodic period (docs/design/astronomy.md#display).
+// span, and their synodic period (docs/astronomy/view.md).
 import type { EngineClient } from "@lorebat/client";
 import type { AstronomyDistance, AstronomyInfo, Uuid } from "@lorebat/protocol";
 import { valueOf } from "@lorebat/engine/orbits";

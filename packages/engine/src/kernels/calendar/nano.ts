@@ -1,4 +1,4 @@
-// Exact integer helpers. Floored division and modulo throughout (docs/format/calendars.md#overview).
+// Exact integer helpers. Floored division and modulo throughout (docs/format/calendars/README.md).
 
 export function floorDiv(a: bigint, b: bigint): bigint {
 	const q = a / b;

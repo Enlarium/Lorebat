@@ -1,4 +1,4 @@
-// Templates: docs/design/astronomy.md#templates.
+// Templates: docs/astronomy/solving.md#templates.
 //
 // A new body starts with every solving group filled with defaults, so every derived value exists
 // from the start. Values are stored as defaults (not pinned): they hold still like pins, and are

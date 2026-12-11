@@ -1,5 +1,5 @@
-// The calendar kernel's inputs and compiled form: docs/format/calendars.md and
-// docs/design/engine-boundary.md#kernel-conventions.
+// The calendar kernel's inputs and compiled form: docs/format/calendars/README.md and
+// docs/app/kernels.md#kernel-conventions.
 //
 // The kernel counts the calendar's own days: local day 0 begins at its epoch instant, and a day is
 // the mean solar day of the body it follows. The host turns instants into local days through the
