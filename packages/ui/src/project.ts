@@ -10,6 +10,10 @@ export interface OpenProject {
 	client: EngineClient;
 	storage: FsaProject;
 	summary: LoadSummary;
+	/** The project is kept in the browser's private storage, not a folder the user picked. */
+	browser: boolean;
+	/** Its folder. */
+	dir: FileSystemDirectoryHandle;
 	/** Writes nothing: save first (`storage.save`). */
 	close(): Promise<void>;
 }
@@ -26,14 +30,14 @@ function startEngine(): EngineClient {
 let claims: FolderClaims | undefined;
 
 /** Reserves the folder for this tab, so that two never write it. Returns the release. */
-async function claimFolder(dir: FileSystemDirectoryHandle): Promise<() => void> {
+export async function claimFolder(dir: FileSystemDirectoryHandle): Promise<() => void> {
 	claims ??= new FolderClaims(new BroadcastChannel("lorebat:folders"), navigator.locks);
 	const release = await claims.claim(dir, () => window.confirm("Another Lorebat tab has a project open and isn't answering. If it has this folder open, the two will overwrite each other. Open anyway?"));
 	if (!release) throw new Error("This folder is already open in another tab.");
 	return release;
 }
 
-export async function openProject(dir: FileSystemDirectoryHandle, events: StorageEvents, create?: { name: string }): Promise<OpenProject> {
+export async function openProject(dir: FileSystemDirectoryHandle, events: StorageEvents, { create, browser = false }: { create?: { name: string } | undefined; browser?: boolean } = {}): Promise<OpenProject> {
 	const release = await claimFolder(dir);
 	let client: EngineClient | undefined;
 	try {
@@ -43,6 +47,8 @@ export async function openProject(dir: FileSystemDirectoryHandle, events: Storag
 			client: engine,
 			storage,
 			summary,
+			browser,
+			dir,
 			async close() {
 				storage.detach();
 				await engine.lifecycle("project.close", {}).catch(() => {});

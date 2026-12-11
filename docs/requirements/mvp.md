@@ -17,7 +17,7 @@ The MVP (1.0.0) has these viewports, all linked through the shared cursors, plus
 
 - Narrative order (chapters, flashbacks, reveals).
 - Collaboration, sync and hosted storage.
-- Browsers without the File System Access API.
+- Browsers that can neither open a folder nor write to their [private file system](../app/storage.md#projects-in-the-browser).
 - Exporting individual entities.
 
 In the wiki, for the MVP:

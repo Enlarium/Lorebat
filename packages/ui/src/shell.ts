@@ -15,6 +15,8 @@ import type { WikiInfo } from "@lorebat/protocol";
 import type { SaveState } from "@lorebat/storage-fsa";
 import type { OpenProject } from "./project.js";
 import { clear, h } from "./dom.js";
+import { downloadProject } from "./download.js";
+import { reportError } from "./errors.js";
 import { feedbackLinks } from "./feedback.js";
 import { calculatorIcon, closeIcon, editorIcon, logoIcon, nextIcon, previousIcon, viewerIcon } from "./icons.js";
 import { run } from "./commands.js";
@@ -73,7 +75,7 @@ export interface Viewport {
 	onEditorChange: (() => void) | null;
 }
 
-/** The parts of the Navigation API (Chromium, which Lorebat already needs) used for back and forward. */
+/** The parts of the Navigation API used for back and forward, where the browser has it. */
 interface NavigationLike extends EventTarget {
 	readonly canGoBack: boolean;
 	readonly canGoForward: boolean;
@@ -155,6 +157,7 @@ export class App {
 		private readonly project: OpenProject,
 		private readonly onClose: (reload: boolean) => void,
 	) {
+		if (project.browser) this.fileMenu.prepend(this.menuItem("Download as zip", "", () => void this.download()), h("hr"));
 		this.searchBox.addEventListener("input", () => void this.liveSearch());
 		this.searchBox.addEventListener("keydown", (e) => {
 			if (e.key === "Enter" && this.searchBox.value.trim() !== "") {
@@ -549,6 +552,19 @@ export class App {
 	private async save(): Promise<void> {
 		await this.active?.flush();
 		await this.project.storage.flush();
+	}
+
+	private async download(): Promise<void> {
+		this.closeFileMenu();
+		// The zip is made from what is saved.
+		const committed = (await this.active?.flush()) ?? true;
+		const saved = await this.project.storage.save();
+		if (!(committed && saved) && !window.confirm("Some changes couldn't be saved, so the zip won't have them. Download anyway?")) return;
+		try {
+			await downloadProject(this.project.dir, this.info.current.projectName);
+		} catch (e) {
+			reportError("The project couldn't be downloaded", e instanceof Error ? e.message : String(e));
+		}
 	}
 
 	private async history(name: "history.undo" | "history.redo"): Promise<void> {

@@ -5,6 +5,8 @@
 // except for the format marker in project.json, which it checks before anything else.
 import type { EnginePort, LoadSummary, ProjectFile } from "@lorebat/protocol";
 
+export * from "./browser-projects.js";
+
 export type SaveState = "saved" | "saving" | "unsaved" | "conflict" | "error";
 
 export interface StorageEvents {
@@ -302,7 +304,7 @@ async function exists(dir: FileSystemDirectoryHandle, name: string): Promise<boo
 	}
 }
 
-async function checkMarker(root: FileSystemDirectoryHandle): Promise<void> {
+export async function checkMarker(root: FileSystemDirectoryHandle): Promise<void> {
 	const handle = await fileIn(root, "project.json");
 	if (!handle) throw new NotAProjectError("Not a Lorebat project: there is no project.json.");
 	let value: unknown;
@@ -325,7 +327,7 @@ async function parentOf(root: FileSystemDirectoryHandle, path: string, create: b
 	return [dir, name];
 }
 
-async function writeFile(root: FileSystemDirectoryHandle, path: string, bytes: Uint8Array): Promise<File> {
+export async function writeFile(root: FileSystemDirectoryHandle, path: string, bytes: Uint8Array): Promise<File> {
 	const [dir, name] = await parentOf(root, path, true);
 	const isNew = !(await exists(dir, name));
 	const handle = await dir.getFileHandle(name, { create: true });

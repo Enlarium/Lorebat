@@ -11,6 +11,7 @@
 - Every reference in a project MUST resolve to an entity in the same project folder. References MUST NOT cross projects.
 - UUIDs MUST be unique within a project. They are not required to be unique across projects: a copied project folder is a separate, valid project that shares every UUID with its source.
 - A client MUST NOT store any part of a project's data outside its project folder. It MUST NOT store client or application data (recent projects, window layout, client preferences that aren't about this project) inside it.
+- A project folder need not be one the user can browse. It MAY live in storage private to the client, such as a browser's private file system, under the same rules.
 - A client that holds several projects open at once MUST keep them fully independent: no change, undo step, cache or warning in one may affect another. The [architecture](../app/architecture.md#multiple-projects) describes how Lorebat does this.
 
 ## Folders

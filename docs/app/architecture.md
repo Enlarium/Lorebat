@@ -52,7 +52,7 @@ Packages are in `packages/`:
   - `wiki/`, `timeline/`, `bodies/`: commands (and the wiki's queries); `queries/`: the other queries.
   - `links/`: the entity-link grammar, a pure leaf module the UI imports too.
 - `client`: the typed proxy for one engine.
-- `storage-fsa`: the File System Access adapter.
+- `storage-fsa`: the File System Access adapter, for picked folders and projects kept in the browser.
 - `ui`: the app shell and viewports (vanilla TypeScript, CodeMirror for the editor, markdown-it for rendering).
 
 `schemas/` is bundled into the engine by `scripts/bundle-schemas.mjs`.

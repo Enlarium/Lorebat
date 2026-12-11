@@ -2,6 +2,12 @@
 
 The app version is separate from the project format version ([decision](./docs/decisions/format.md#app-version-and-format-version)).
 
+## 0.1.1 (2026-12-11)
+
+Project format support is unchanged from 0.1.0.
+
+- Browsers that can't open a folder, such as Firefox, Safari and Brave, can keep projects in browser storage, and import and download them as zip files.
+
 ## 0.1.0 (2026-12-11)
 
 The first tagged preview of what works. It reads and writes project format 0.0.10, and reads 0.0.9.

@@ -10,6 +10,16 @@ The adapter refuses a folder that already has any of the five [root files](../fo
 
 Two engines writing one folder would overwrite each other, so a folder opens in one tab only. A tab with a project holds a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API). Before opening a folder, a tab asks the others over a `BroadcastChannel`, which carries the directory handle for `isSameEntry`, and waits for every lock holder to answer. If one doesn't within 3 s, the user decides. The check and the claim run under the lock `lorebat:open`, so two tabs can't both be told a folder is free.
 
+## Projects in the browser
+
+Firefox, Safari and Brave (by default) can't open a folder on the user's computer. There, a project folder lives in the browser's [origin private file system](https://developer.mozilla.org/docs/Web/API/File_System_API/Origin_private_file_system), as `projects/<random id>/`. It gives the same directory handles, so the adapter, autosave and the tab lock work as with a picked folder. Where folders can be opened, the start screen links to this too, since a setting or policy can block the picker without removing it.
+
+- **No registry.** The list of projects is the folders under `projects/`, each named by its own `project.json`.
+- **Download** zips every file, including the dot entries and unknown root files the format ignores, under one folder.
+- **Import** always makes a new project and never writes over one. `project.json` may be at the zip's top or in its one top folder. A zip that isn't a Lorebat project, or has an unusable path, leaves nothing behind.
+- **Durability.** The browser may evict the data. The app asks for persistent storage and tells the user to download regularly.
+- **Not supported:** a browser without a private file system (some private windows, blocked site data) or without `createWritable` (older Safari).
+
 ## Opening a project
 
 1. The storage adapter asks for the folder and reads `project.json`. If it lacks the [format marker](../format/project-layout.md#identity), the adapter reports "not a Lorebat project" and stops. Nothing is sent to an engine, and nothing is written.

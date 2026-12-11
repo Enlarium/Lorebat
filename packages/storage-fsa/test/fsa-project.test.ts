@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EnginePort, Notice, Request } from "@lorebat/protocol";
 import { Engine } from "../../engine/src/engine.js";
-import { FsaProject, type SaveState } from "../src/index.js";
+import { exportZip, FsaProject, importZip, type SaveState } from "../src/index.js";
 import { FakeDir } from "./fake-fs.js";
 
 /** The real engine behind the port the adapter takes, answering asynchronously as a worker does. */
@@ -154,5 +154,19 @@ describe("external changes", () => {
 		expect(await project.save()).toBe(true);
 		expect(await check).toBe(false);
 		expect(project.saveState).toBe("saved");
+	});
+});
+
+describe("zipping", () => {
+	it("gives a project that imports and opens again", async () => {
+		const { dir, project, edit } = await create();
+		await edit("Kept");
+		await project.flush();
+		const projects = new FakeDir();
+		const imported = await importZip(projects.handle, await exportZip(dir.handle, "Test"));
+		const again = await FsaProject.open(imported.dir, startEngine());
+		opened.push(again.project);
+		expect(again.summary.projectName).toBe("Test");
+		expect(await articles(imported.dir as unknown as FakeDir)).toBe(await articles(dir));
 	});
 });

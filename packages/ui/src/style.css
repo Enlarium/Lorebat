@@ -78,6 +78,31 @@ button.primary {
 	gap: 0.5rem;
 	flex-wrap: wrap;
 }
+.start button.link {
+	margin-top: 1rem;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	text-decoration: underline;
+}
+.browser-notice {
+	font-size: 0.875rem;
+}
+.browser-projects {
+	list-style: none;
+	padding: 0;
+}
+.browser-projects li {
+	display: flex;
+	gap: 0.5rem;
+	margin-bottom: 0.5rem;
+}
+.browser-project-name {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
 .start .feedback-links {
 	margin-top: 2rem;
 	font-size: 0.875rem;

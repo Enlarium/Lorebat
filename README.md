@@ -29,7 +29,7 @@ What's left is in [requirements](./docs/requirements/README.md), and what each v
 
 ## Platform
 
-The app runs in the browser and reads and writes project folders directly through the File System Access API, so it needs a Chromium-based browser. The engine is pure TypeScript with no dependency on the DOM or file system; it runs in a Web Worker ([architecture](./docs/app/architecture.md)).
+The app runs in the browser. In Chromium-based browsers it reads and writes project folders directly through the File System Access API. Elsewhere, such as in Firefox, Safari and Brave, it keeps projects in the browser's own storage, and you move them in and out as zip files. Those projects are lost if the site data is cleared, so download them regularly. A download doesn't reach a git folder until you unzip it there, and importing it again makes a second project rather than updating the first. The engine is pure TypeScript with no dependency on the DOM or file system; it runs in a Web Worker ([architecture](./docs/app/architecture.md)).
 
 An article can embed images from the web. They load when the article is shown, so each image's host sees your IP address; keep that in mind when opening a project someone else wrote.
 
@@ -41,7 +41,7 @@ Requires Node.js 24 or later.
 npm install
 npm run check      # type-check, lint and test
 npm test           # tests only
-npm run dev        # the app, at http://localhost:5173 (Chromium-based browsers)
+npm run dev        # the app, at http://localhost:5173
 npm run build      # a static build in packages/ui/dist
 npm run preview    # build, then serve it locally as the Cloudflare Worker would
 npm run deploy     # build, then deploy to Cloudflare (run `npx wrangler login` first)
