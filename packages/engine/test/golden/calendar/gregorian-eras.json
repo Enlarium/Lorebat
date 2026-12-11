@@ -1,0 +1,219 @@
+{
+	"calendar": {
+		"name": "Gregorian eras",
+		"kind": "solar",
+		"intercalation": "rules",
+		"body": "Earth",
+		"epoch": 0,
+		"epochYear": 1970,
+		"epochWeekday": 3,
+		"yearNumbering": {
+			"kind": "eras",
+			"boundaries": [
+				{
+					"name": "Shōwa",
+					"event": "Shōwa"
+				},
+				{
+					"name": "Heisei",
+					"event": "Heisei"
+				},
+				{
+					"name": "Reiwa",
+					"event": "Reiwa"
+				}
+			]
+		},
+		"range": {
+			"minYear": 1,
+			"maxYear": 9999
+		},
+		"months": [
+			{
+				"name": "Jan",
+				"length": 31
+			},
+			{
+				"name": "Feb",
+				"length": 28
+			},
+			{
+				"name": "Mar",
+				"length": 31
+			},
+			{
+				"name": "Apr",
+				"length": 30
+			},
+			{
+				"name": "May",
+				"length": 31
+			},
+			{
+				"name": "Jun",
+				"length": 30
+			},
+			{
+				"name": "Jul",
+				"length": 31
+			},
+			{
+				"name": "Aug",
+				"length": 31
+			},
+			{
+				"name": "Sep",
+				"length": 30
+			},
+			{
+				"name": "Oct",
+				"length": 31
+			},
+			{
+				"name": "Nov",
+				"length": 30
+			},
+			{
+				"name": "Dec",
+				"length": 31
+			}
+		],
+		"weekdays": [
+			"Monday",
+			"Tuesday",
+			"Wednesday",
+			"Thursday",
+			"Friday",
+			"Saturday",
+			"Sunday"
+		],
+		"leapRules": [
+			{
+				"every": 4,
+				"offset": 0,
+				"month": "Feb",
+				"days": 1
+			},
+			{
+				"every": 100,
+				"offset": 0,
+				"month": "Feb",
+				"days": -1
+			},
+			{
+				"every": 400,
+				"offset": 0,
+				"month": "Feb",
+				"days": 1
+			}
+		]
+	},
+	"events": {
+		"Shōwa": -15713,
+		"Heisei": 6947,
+		"Reiwa": 18017
+	},
+	"vectors": [
+		{
+			"op": "date",
+			"day": -15714,
+			"date": [
+				1926,
+				"Dec",
+				24
+			]
+		},
+		{
+			"op": "display",
+			"day": -15714,
+			"text": "1926 Dec 24"
+		},
+		{
+			"op": "display",
+			"day": -15713,
+			"text": "Shōwa 1 Dec 25"
+		},
+		{
+			"op": "display",
+			"day": 6946,
+			"text": "Shōwa 64 Jan 7"
+		},
+		{
+			"op": "display",
+			"day": 6947,
+			"text": "Heisei 1 Jan 8"
+		},
+		{
+			"op": "display",
+			"day": 18016,
+			"text": "Heisei 31 Apr 30"
+		},
+		{
+			"op": "display",
+			"day": 18017,
+			"text": "Reiwa 1 May 1"
+		},
+		{
+			"op": "input",
+			"era": "Heisei",
+			"date": [
+				31,
+				"May",
+				1
+			],
+			"error": "wrongEra",
+			"suggestion": 18017
+		},
+		{
+			"op": "input",
+			"era": "Heisei",
+			"date": [
+				31,
+				"Apr",
+				30
+			],
+			"day": 18016
+		},
+		{
+			"op": "input",
+			"era": "Shōwa",
+			"date": [
+				1,
+				"Dec",
+				25
+			],
+			"day": -15713
+		},
+		{
+			"op": "input",
+			"era": null,
+			"date": [
+				1926,
+				"Dec",
+				24
+			],
+			"day": -15714
+		},
+		{
+			"op": "input",
+			"era": null,
+			"date": [
+				1926,
+				"Dec",
+				25
+			],
+			"error": "wrongEra",
+			"suggestion": -15713
+		},
+		{
+			"op": "input",
+			"era": "Taishō",
+			"date": [
+				1,
+				"Jan",
+				1
+			],
+			"error": "unknownEra"
+		}
+	]
+}

@@ -1,0 +1,97 @@
+{
+	"calendar": {
+		"name": "Even aligned",
+		"kind": "solar",
+		"intercalation": "mean",
+		"body": "Earth",
+		"align": "cycles",
+		"leapMonth": "Epagomenal",
+		"epoch": 6825600,
+		"epochYear": 1,
+		"epochWeekday": 3,
+		"yearNumbering": {
+			"kind": "astronomical"
+		},
+		"range": {
+			"minYear": 1,
+			"maxYear": 1000
+		},
+		"months": [
+			{
+				"name": "One",
+				"length": 30
+			},
+			{
+				"name": "Two",
+				"length": 30
+			},
+			{
+				"name": "Three",
+				"length": 30
+			},
+			{
+				"name": "Four",
+				"length": 30
+			},
+			{
+				"name": "Five",
+				"length": 30
+			},
+			{
+				"name": "Six",
+				"length": 30
+			},
+			{
+				"name": "Seven",
+				"length": 30
+			},
+			{
+				"name": "Eight",
+				"length": 30
+			},
+			{
+				"name": "Nine",
+				"length": 30
+			},
+			{
+				"name": "Ten",
+				"length": 30
+			},
+			{
+				"name": "Eleven",
+				"length": 30
+			},
+			{
+				"name": "Twelve",
+				"length": 30
+			},
+			{
+				"name": "Epagomenal",
+				"length": 5,
+				"intercalary": true
+			}
+		],
+		"weekdays": [
+			"Monday",
+			"Tuesday",
+			"Wednesday",
+			"Thursday",
+			"Friday",
+			"Saturday",
+			"Sunday"
+		],
+		"leapRules": []
+	},
+	"vectors": [
+		{
+			"op": "yearLength",
+			"year": 4,
+			"days": 366
+		},
+		{
+			"op": "yearStart",
+			"year": 57,
+			"day": 20532
+		}
+	]
+}

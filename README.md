@@ -71,6 +71,10 @@ The app is a draft that implements only the wiki. See [Wiki draft status](./docs
 - `schemas/` is bundled into the engine by `scripts/bundle-schemas.mjs` before every type-check and test run.
 - Import rules between packages are enforced by `eslint.config.js` and each package's `tsconfig.json`.
 
+## Feedback
+
+The start screen and status bar link to GitHub issue forms for bug reports and feature requests (`.github/ISSUE_TEMPLATE/`). Submitting one needs a GitHub account. New issues are labelled `needs-triage`.
+
 ## Design documents
 
 All specifications live in [`docs/`](./docs/README.md), which indexes them with their status and the discussions still to have. Resolved questions are recorded in the [decision log](./docs/decisions.md).

@@ -14,6 +14,7 @@
 !/vitest.config.ts
 !/wrangler.jsonc
 !/.node-version
+!/.github/ISSUE_TEMPLATE/*.yml
 
 # Documentation, schemas and scripts
 !/docs/**/*.md
@@ -34,6 +35,7 @@
 !/packages/ui/public/_headers
 !/packages/*/test/**/*.ts
 !/packages/*/test/fixtures/**
+!/packages/*/test/golden/**
 
 # Generated, even where the rules above would allow it.
 # Listed last so they win, and so git never descends into these folders.

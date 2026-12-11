@@ -1,0 +1,88 @@
+{
+	"calendar": {
+		"name": "Crescent aligned",
+		"kind": "lunar",
+		"intercalation": "mean",
+		"satellite": "Moon",
+		"align": "cycles",
+		"epoch": 518400,
+		"epochYear": 1,
+		"epochWeekday": 3,
+		"yearNumbering": {
+			"kind": "astronomical"
+		},
+		"range": {
+			"minYear": 1,
+			"maxYear": 1000
+		},
+		"months": [
+			{
+				"name": "Wolf"
+			},
+			{
+				"name": "Snow"
+			},
+			{
+				"name": "Worm"
+			},
+			{
+				"name": "Pink"
+			},
+			{
+				"name": "Flower"
+			},
+			{
+				"name": "Strawberry"
+			},
+			{
+				"name": "Buck"
+			},
+			{
+				"name": "Sturgeon"
+			},
+			{
+				"name": "Corn"
+			},
+			{
+				"name": "Hunter"
+			},
+			{
+				"name": "Beaver"
+			},
+			{
+				"name": "Cold"
+			}
+		],
+		"weekdays": [
+			"Monday",
+			"Tuesday",
+			"Wednesday",
+			"Thursday",
+			"Friday",
+			"Saturday",
+			"Sunday"
+		],
+		"leapRules": []
+	},
+	"vectors": [
+		{
+			"op": "yearStart",
+			"year": 1,
+			"day": 6
+		},
+		{
+			"op": "yearStart",
+			"year": 2,
+			"day": 361
+		},
+		{
+			"op": "date",
+			"day": 20471,
+			"date": [
+				58,
+				"Hunter",
+				1
+			]
+		}
+	]
+}

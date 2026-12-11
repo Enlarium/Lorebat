@@ -1,0 +1,102 @@
+{
+	"calendar": {
+		"name": "Tide aligned",
+		"kind": "lunisolar",
+		"intercalation": "mean",
+		"body": "Earth",
+		"satellite": "Moon",
+		"yearStart": "onOrAfter",
+		"align": "cycles",
+		"epoch": 8208000,
+		"epochYear": 1,
+		"epochWeekday": 3,
+		"yearNumbering": {
+			"kind": "astronomical"
+		},
+		"range": {
+			"minYear": 1,
+			"maxYear": 1000
+		},
+		"months": [
+			{
+				"name": "Aster"
+			},
+			{
+				"name": "Briar"
+			},
+			{
+				"name": "Cinder"
+			},
+			{
+				"name": "Dew"
+			},
+			{
+				"name": "Elm"
+			},
+			{
+				"name": "Fern"
+			},
+			{
+				"name": "Fern II",
+				"leap": true
+			},
+			{
+				"name": "Gale"
+			},
+			{
+				"name": "Hazel"
+			},
+			{
+				"name": "Iris"
+			},
+			{
+				"name": "Juniper"
+			},
+			{
+				"name": "Kestrel"
+			},
+			{
+				"name": "Larch"
+			}
+		],
+		"weekdays": [
+			"Monday",
+			"Tuesday",
+			"Wednesday",
+			"Thursday",
+			"Friday",
+			"Saturday",
+			"Sunday"
+		],
+		"leapRules": []
+	},
+	"vectors": [
+		{
+			"op": "snap",
+			"asked": 0,
+			"epochDay": 95,
+			"phaseNano": 502948000,
+			"deltaNano": -16452948000
+		},
+		{
+			"op": "yearsWithMonths",
+			"from": 1,
+			"to": 19,
+			"months": 13,
+			"years": [
+				2,
+				5,
+				7,
+				10,
+				13,
+				16,
+				18
+			]
+		},
+		{
+			"op": "yearStart",
+			"year": 2,
+			"day": 449
+		}
+	]
+}

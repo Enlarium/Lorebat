@@ -15,6 +15,7 @@ import type { WikiInfo } from "@lorebat/protocol";
 import type { SaveState } from "@lorebat/storage-fsa";
 import type { OpenProject } from "./project.js";
 import { clear, h } from "./dom.js";
+import { feedbackLinks } from "./feedback.js";
 import { closeIcon, logoIcon, nextIcon, previousIcon } from "./icons.js";
 import { run } from "./commands.js";
 import { WikiViewport } from "./wiki/app.js";
@@ -131,6 +132,7 @@ export class App {
 	// Status bar
 	private readonly saveIndicator = h("span", { class: "save saved" }, "Saved");
 	private readonly historyStatus = h("span", { class: "status-history" });
+	private readonly feedback = feedbackLinks();
 
 	constructor(
 		private readonly root: HTMLElement,
@@ -193,7 +195,7 @@ export class App {
 			),
 			this.banner,
 			h("div", { class: "workspace" }, this.sidebar, h("main", { class: "display" }, this.displayBar, this.host), this.panelSlot),
-			h("footer", { class: "statusbar" }, this.saveIndicator, this.historyStatus),
+			h("footer", { class: "statusbar" }, this.saveIndicator, this.historyStatus, this.feedback.element),
 		);
 		clear(this.root, this.appEl);
 		this.setViewMode(this.viewMode);
@@ -287,6 +289,7 @@ export class App {
 			target.onEditorChange = () => this.renderEditors();
 			this.renderEditors();
 		}
+		this.updateFeedback();
 		await target.show(which === "wiki" ? parts : parts.slice(1));
 	}
 
@@ -299,6 +302,12 @@ export class App {
 		this.viewBtn.title = "Hide the editors to read and browse";
 		this.editBtn.title = "Show the editors";
 		this.renderEditors();
+		this.updateFeedback();
+	}
+
+	private updateFeedback(): void {
+		const view = this.active === this.timeline ? "timeline" : this.active === this.astronomy ? "astronomy" : "wiki";
+		this.feedback.update(view, this.viewMode ? "View" : "Edit");
 	}
 
 	/** The entries the left column offers now: editors only in Edit Mode. */

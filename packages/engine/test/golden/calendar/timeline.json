@@ -1,0 +1,121 @@
+{
+	"span": {
+		"min": -62135596800,
+		"max": 253402300799
+	},
+	"bodies": [
+		{
+			"name": "Sun",
+			"class": "star",
+			"parent": null,
+			"age": {
+				"m": 46,
+				"e": -1,
+				"unit": "gigayear"
+			},
+			"bulk": {
+				"mass": {
+					"m": 1,
+					"e": 0,
+					"unit": "solarMass"
+				},
+				"pinned": [
+					"mass"
+				]
+			}
+		},
+		{
+			"name": "Earth",
+			"class": "terrestrial",
+			"parent": "Sun",
+			"bulk": {
+				"mass": {
+					"m": 1,
+					"e": 0,
+					"unit": "earthMass"
+				},
+				"radius": {
+					"m": 1,
+					"e": 0,
+					"unit": "earthRadius"
+				},
+				"pinned": [
+					"mass",
+					"radius"
+				]
+			},
+			"orbit": {
+				"period": {
+					"m": 3652422,
+					"e": -4,
+					"unit": "earthDay"
+				},
+				"eccentricity": {
+					"m": 167,
+					"e": -4
+				},
+				"pinned": [
+					"period"
+				],
+				"meanAnomaly": {
+					"m": -3114645569433105,
+					"e": -16
+				},
+				"epoch": 953510400
+			},
+			"spin": {
+				"solarDay": {
+					"m": 24,
+					"e": 0,
+					"unit": "h"
+				},
+				"pinned": [
+					"solarDay"
+				],
+				"axialTilt": {
+					"m": 2344,
+					"e": -2
+				}
+			}
+		},
+		{
+			"name": "Moon",
+			"class": "terrestrial",
+			"parent": "Earth",
+			"bulk": {
+				"mass": {
+					"m": 123,
+					"e": -4,
+					"unit": "earthMass"
+				},
+				"radius": {
+					"m": 17374,
+					"e": -1,
+					"unit": "km"
+				}
+			},
+			"orbit": {
+				"period": {
+					"m": 2732158242460779,
+					"e": -14,
+					"unit": "earthDay"
+				},
+				"eccentricity": {
+					"m": 549,
+					"e": -4
+				},
+				"pinned": [
+					"period"
+				],
+				"meanAnomaly": {
+					"m": 974893208092349,
+					"e": -13
+				},
+				"epoch": 947116800
+			},
+			"spin": {
+				"mode": "locked"
+			}
+		}
+	]
+}

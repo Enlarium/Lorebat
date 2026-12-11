@@ -1,0 +1,605 @@
+{
+	"calendar": {
+		"name": "Gregorian",
+		"kind": "solar",
+		"intercalation": "rules",
+		"body": "Earth",
+		"epoch": 0,
+		"epochYear": 1970,
+		"epochWeekday": 3,
+		"yearNumbering": {
+			"kind": "era",
+			"before": "BC",
+			"after": "AD"
+		},
+		"range": {
+			"minYear": 1,
+			"maxYear": 9999
+		},
+		"months": [
+			{
+				"name": "Jan",
+				"length": 31
+			},
+			{
+				"name": "Feb",
+				"length": 28
+			},
+			{
+				"name": "Mar",
+				"length": 31
+			},
+			{
+				"name": "Apr",
+				"length": 30
+			},
+			{
+				"name": "May",
+				"length": 31
+			},
+			{
+				"name": "Jun",
+				"length": 30
+			},
+			{
+				"name": "Jul",
+				"length": 31
+			},
+			{
+				"name": "Aug",
+				"length": 31
+			},
+			{
+				"name": "Sep",
+				"length": 30
+			},
+			{
+				"name": "Oct",
+				"length": 31
+			},
+			{
+				"name": "Nov",
+				"length": 30
+			},
+			{
+				"name": "Dec",
+				"length": 31
+			}
+		],
+		"weekdays": [
+			"Monday",
+			"Tuesday",
+			"Wednesday",
+			"Thursday",
+			"Friday",
+			"Saturday",
+			"Sunday"
+		],
+		"leapRules": [
+			{
+				"every": 4,
+				"offset": 0,
+				"month": "Feb",
+				"days": 1
+			},
+			{
+				"every": 100,
+				"offset": 0,
+				"month": "Feb",
+				"days": -1
+			},
+			{
+				"every": 400,
+				"offset": 0,
+				"month": "Feb",
+				"days": 1
+			}
+		]
+	},
+	"vectors": [
+		{
+			"op": "date",
+			"day": 0,
+			"date": [
+				1970,
+				"Jan",
+				1
+			],
+			"weekday": "Thursday"
+		},
+		{
+			"op": "date",
+			"day": -719162,
+			"date": [
+				1,
+				"Jan",
+				1
+			],
+			"weekday": "Monday"
+		},
+		{
+			"op": "date",
+			"day": 11016,
+			"date": [
+				2000,
+				"Feb",
+				29
+			],
+			"weekday": "Tuesday"
+		},
+		{
+			"op": "date",
+			"day": 19388,
+			"date": [
+				2023,
+				"Jan",
+				31
+			]
+		},
+		{
+			"op": "date",
+			"day": 19416,
+			"date": [
+				2023,
+				"Feb",
+				28
+			]
+		},
+		{
+			"op": "date",
+			"day": 19753,
+			"date": [
+				2024,
+				"Jan",
+				31
+			]
+		},
+		{
+			"op": "date",
+			"day": 19782,
+			"date": [
+				2024,
+				"Feb",
+				29
+			]
+		},
+		{
+			"op": "date",
+			"day": 20147,
+			"date": [
+				2025,
+				"Feb",
+				28
+			]
+		},
+		{
+			"op": "date",
+			"day": 20042,
+			"date": [
+				2024,
+				"Nov",
+				15
+			]
+		},
+		{
+			"op": "date",
+			"day": 20091,
+			"date": [
+				2025,
+				"Jan",
+				3
+			]
+		},
+		{
+			"op": "date",
+			"day": 20614,
+			"date": [
+				2026,
+				"Jun",
+				10
+			]
+		},
+		{
+			"op": "date",
+			"day": 20815,
+			"date": [
+				2026,
+				"Dec",
+				28
+			],
+			"weekday": "Monday"
+		},
+		{
+			"op": "date",
+			"day": 20553,
+			"date": [
+				2026,
+				"Apr",
+				10
+			]
+		},
+		{
+			"op": "date",
+			"day": 20573,
+			"date": [
+				2026,
+				"Apr",
+				30
+			]
+		},
+		{
+			"op": "date",
+			"day": 20709,
+			"date": [
+				2026,
+				"Sep",
+				13
+			]
+		},
+		{
+			"op": "date",
+			"day": 20818,
+			"date": [
+				2026,
+				"Dec",
+				31
+			]
+		},
+		{
+			"op": "date",
+			"day": 20463,
+			"date": [
+				2026,
+				"Jan",
+				10
+			]
+		},
+		{
+			"op": "date",
+			"day": 20483,
+			"date": [
+				2026,
+				"Jan",
+				30
+			],
+			"weekday": "Friday"
+		},
+		{
+			"op": "date",
+			"day": 20487,
+			"date": [
+				2026,
+				"Feb",
+				3
+			]
+		},
+		{
+			"op": "date",
+			"day": 20511,
+			"date": [
+				2026,
+				"Feb",
+				27
+			],
+			"weekday": "Friday"
+		},
+		{
+			"op": "date",
+			"day": 20500,
+			"date": [
+				2026,
+				"Feb",
+				16
+			],
+			"weekday": "Monday"
+		},
+		{
+			"op": "date",
+			"day": 20507,
+			"date": [
+				2026,
+				"Feb",
+				23
+			],
+			"weekday": "Monday"
+		},
+		{
+			"op": "date",
+			"day": 20479,
+			"date": [
+				2026,
+				"Jan",
+				26
+			],
+			"weekday": "Monday"
+		},
+		{
+			"op": "date",
+			"day": 20458,
+			"date": [
+				2026,
+				"Jan",
+				5
+			],
+			"weekday": "Monday"
+		},
+		{
+			"op": "date",
+			"day": 20451,
+			"date": [
+				2025,
+				"Dec",
+				29
+			],
+			"weekday": "Monday"
+		},
+		{
+			"op": "date",
+			"day": 20808,
+			"date": [
+				2026,
+				"Dec",
+				21
+			],
+			"weekday": "Monday"
+		},
+		{
+			"op": "date",
+			"day": 20638,
+			"date": [
+				2026,
+				"Jul",
+				4
+			]
+		},
+		{
+			"op": "date",
+			"day": 20512,
+			"date": [
+				2026,
+				"Feb",
+				28
+			]
+		},
+		{
+			"op": "date",
+			"day": -718738,
+			"date": [
+				2,
+				"Mar",
+				1
+			]
+		},
+		{
+			"op": "date",
+			"day": 10000,
+			"date": [
+				1997,
+				"May",
+				19
+			]
+		},
+		{
+			"op": "date",
+			"day": 2932896,
+			"date": [
+				9999,
+				"Dec",
+				31
+			]
+		},
+		{
+			"op": "yearLength",
+			"year": 2000,
+			"days": 366
+		},
+		{
+			"op": "yearLength",
+			"year": 1900,
+			"days": 365
+		},
+		{
+			"op": "yearLength",
+			"year": -4,
+			"days": 366
+		},
+		{
+			"op": "invalidDate",
+			"date": [
+				2023,
+				"Feb",
+				29
+			]
+		},
+		{
+			"op": "invalidDate",
+			"date": [
+				0,
+				"Jan",
+				1
+			]
+		},
+		{
+			"op": "invalidDate",
+			"date": [
+				10000,
+				"Jan",
+				1
+			]
+		},
+		{
+			"op": "display",
+			"day": 0,
+			"text": "1970 AD Jan 1"
+		},
+		{
+			"op": "display",
+			"day": -718738,
+			"text": "2 AD Mar 1"
+		},
+		{
+			"op": "display",
+			"day": -2147483648,
+			"text": "Past"
+		},
+		{
+			"op": "display",
+			"day": 2147483647,
+			"text": "Future"
+		},
+		{
+			"op": "pending",
+			"what": "shift(1, month) from 2023 Jan 31 → 19416"
+		},
+		{
+			"op": "pending",
+			"what": "shift(1, month) from 2024 Jan 31 → 19782"
+		},
+		{
+			"op": "pending",
+			"what": "shift(1, year) from 2024 Feb 29 → 20147"
+		},
+		{
+			"op": "pending",
+			"what": "shift(2, month) → toStart(month) → nth(3, day) from 20042 → 20091"
+		},
+		{
+			"op": "pending",
+			"what": "toEnd(year) → weekday(Monday, −1) from 20614 → 20815"
+		},
+		{
+			"op": "pending",
+			"what": "nth(31, day) from 20553 → 20573, missed"
+		},
+		{
+			"op": "pending",
+			"what": "nth(31, day, onMiss: clamp) from 20553 → 20573"
+		},
+		{
+			"op": "pending",
+			"what": "nth(256, day, year) from 20614 → 20709"
+		},
+		{
+			"op": "pending",
+			"what": "nth(366, day, year) from 20614 → 20818, missed"
+		},
+		{
+			"op": "pending",
+			"what": "nth(5, weekday(Friday), month) from 20463 → 20483"
+		},
+		{
+			"op": "pending",
+			"what": "nth(5, weekday(Friday), month) from 20487 → 20511, missed"
+		},
+		{
+			"op": "pending",
+			"what": "nth(53, weekday(Monday), year) from 20614 → 20815, missed"
+		},
+		{
+			"op": "pending",
+			"what": "nth(−1, week, month, full) from 20487 → 20500"
+		},
+		{
+			"op": "pending",
+			"what": "nth(−1, week, month, partial) from 20487 → 20507"
+		},
+		{
+			"op": "pending",
+			"what": "nth(1, week, month, partial) from 20487 → 20479"
+		},
+		{
+			"op": "pending",
+			"what": "nth(4, week, month, full) from 20487 → 20500, missed"
+		},
+		{
+			"op": "pending",
+			"what": "nth(1, week, year, full) from 20614 → 20458"
+		},
+		{
+			"op": "pending",
+			"what": "nth(1, week, year, partial) from 20614 → 20451"
+		},
+		{
+			"op": "pending",
+			"what": "nth(52, week, year, full) from 20614 → 20808, missed"
+		},
+		{
+			"op": "pending",
+			"what": "nth(53, week, year, partial) from 20614 → 20815"
+		},
+		{
+			"op": "pending",
+			"what": "at(Feb, 31) from 20638 → 20512"
+		},
+		{
+			"op": "pending",
+			"what": "shift(−2, year) from −718738 → Past"
+		},
+		{
+			"op": "pending",
+			"what": "Age, born 11016, on 2001 Feb 27 / Feb 28 / 2004 Feb 28 / Feb 29 → 0 / 1 / 3 / 4"
+		},
+		{
+			"op": "pending",
+			"what": "Relative, 2024 Jan 31 to 2024 Mar 1 → 1m 1d"
+		},
+		{
+			"op": "pending",
+			"what": "Relative, 2020 Feb 29 to 2026 Dec 7 → 6y 9m 9d"
+		},
+		{
+			"op": "pending",
+			"what": "Age, born 0, on 10000 → 27"
+		},
+		{
+			"op": "input",
+			"era": "AD",
+			"date": [
+				2,
+				"Mar",
+				1
+			],
+			"day": -718738
+		},
+		{
+			"op": "input",
+			"era": "AD",
+			"date": [
+				1970,
+				"Jan",
+				1
+			],
+			"day": 0
+		},
+		{
+			"op": "input",
+			"era": "BC",
+			"date": [
+				0,
+				"Jan",
+				1
+			],
+			"error": "noYearZero"
+		},
+		{
+			"op": "input",
+			"era": "AD",
+			"date": [
+				1970,
+				"Feb",
+				30
+			],
+			"error": "invalidDate"
+		},
+		{
+			"op": "input",
+			"era": null,
+			"date": [
+				1970,
+				"Jan",
+				1
+			],
+			"error": "unknownEra"
+		}
+	]
+}

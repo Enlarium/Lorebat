@@ -1,0 +1,179 @@
+{
+	"calendar": {
+		"name": "Crescent",
+		"kind": "lunar",
+		"intercalation": "mean",
+		"satellite": "Moon",
+		"align": "manual",
+		"phaseNano": 0,
+		"epoch": 0,
+		"epochYear": 1,
+		"epochWeekday": 3,
+		"yearNumbering": {
+			"kind": "astronomical"
+		},
+		"range": {
+			"minYear": 1,
+			"maxYear": 1000
+		},
+		"months": [
+			{
+				"name": "Wolf"
+			},
+			{
+				"name": "Snow"
+			},
+			{
+				"name": "Worm"
+			},
+			{
+				"name": "Pink"
+			},
+			{
+				"name": "Flower"
+			},
+			{
+				"name": "Strawberry"
+			},
+			{
+				"name": "Buck"
+			},
+			{
+				"name": "Sturgeon"
+			},
+			{
+				"name": "Corn"
+			},
+			{
+				"name": "Hunter"
+			},
+			{
+				"name": "Beaver"
+			},
+			{
+				"name": "Cold"
+			}
+		],
+		"weekdays": [
+			"Monday",
+			"Tuesday",
+			"Wednesday",
+			"Thursday",
+			"Friday",
+			"Saturday",
+			"Sunday"
+		],
+		"leapRules": []
+	},
+	"vectors": [
+		{
+			"op": "date",
+			"day": 0,
+			"date": [
+				1,
+				"Wolf",
+				1
+			],
+			"weekday": "Thursday"
+		},
+		{
+			"op": "yearLength",
+			"year": 1,
+			"days": 354
+		},
+		{
+			"op": "monthLengths",
+			"year": 1,
+			"lengths": [
+				29,
+				30,
+				29,
+				30,
+				29,
+				30,
+				29,
+				30,
+				29,
+				30,
+				29,
+				30
+			]
+		},
+		{
+			"op": "date",
+			"day": 354,
+			"date": [
+				2,
+				"Wolf",
+				1
+			],
+			"weekday": "Monday"
+		},
+		{
+			"op": "yearsWithLength",
+			"from": 1,
+			"to": 30,
+			"length": 355,
+			"years": [
+				3,
+				6,
+				9,
+				11,
+				14,
+				17,
+				20,
+				22,
+				25,
+				28,
+				30
+			]
+		},
+		{
+			"op": "yearStart",
+			"year": 31,
+			"day": 10631
+		},
+		{
+			"op": "date",
+			"day": 58,
+			"date": [
+				1,
+				"Snow",
+				30
+			]
+		},
+		{
+			"op": "date",
+			"day": 87,
+			"date": [
+				1,
+				"Worm",
+				29
+			]
+		},
+		{
+			"op": "date",
+			"day": 10000,
+			"date": [
+				29,
+				"Worm",
+				20
+			]
+		},
+		{
+			"op": "snap",
+			"asked": 0,
+			"epochDay": 6,
+			"phaseNano": 911181000,
+			"deltaNano": 0
+		},
+		{
+			"op": "pending",
+			"what": "shift(1, month) from 58 → 87"
+		},
+		{
+			"op": "pending",
+			"what": "Age, born 0, on 10000 → 28"
+		}
+	]
+}

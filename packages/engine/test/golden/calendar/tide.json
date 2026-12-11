@@ -1,0 +1,196 @@
+{
+	"calendar": {
+		"name": "Tide",
+		"kind": "lunisolar",
+		"intercalation": "mean",
+		"body": "Earth",
+		"satellite": "Moon",
+		"yearStart": "onOrAfter",
+		"align": "manual",
+		"phaseNano": 0,
+		"epoch": 0,
+		"epochYear": 1,
+		"epochWeekday": 3,
+		"yearNumbering": {
+			"kind": "astronomical"
+		},
+		"range": {
+			"minYear": 1,
+			"maxYear": 1000
+		},
+		"months": [
+			{
+				"name": "Aster"
+			},
+			{
+				"name": "Briar"
+			},
+			{
+				"name": "Cinder"
+			},
+			{
+				"name": "Dew"
+			},
+			{
+				"name": "Elm"
+			},
+			{
+				"name": "Fern"
+			},
+			{
+				"name": "Fern II",
+				"leap": true
+			},
+			{
+				"name": "Gale"
+			},
+			{
+				"name": "Hazel"
+			},
+			{
+				"name": "Iris"
+			},
+			{
+				"name": "Juniper"
+			},
+			{
+				"name": "Kestrel"
+			},
+			{
+				"name": "Larch"
+			}
+		],
+		"weekdays": [
+			"Monday",
+			"Tuesday",
+			"Wednesday",
+			"Thursday",
+			"Friday",
+			"Saturday",
+			"Sunday"
+		],
+		"leapRules": []
+	},
+	"vectors": [
+		{
+			"op": "yearsWithMonths",
+			"from": 1,
+			"to": 19,
+			"months": 13,
+			"years": [
+				1,
+				3,
+				6,
+				9,
+				11,
+				14,
+				17
+			]
+		},
+		{
+			"op": "yearStart",
+			"year": 2,
+			"day": 383
+		},
+		{
+			"op": "date",
+			"day": 161,
+			"date": [
+				1,
+				"Fern",
+				15
+			]
+		},
+		{
+			"op": "date",
+			"day": 191,
+			"date": [
+				1,
+				"Fern II",
+				15
+			]
+		},
+		{
+			"op": "date",
+			"day": 516,
+			"date": [
+				2,
+				"Elm",
+				15
+			]
+		},
+		{
+			"op": "date",
+			"day": 186,
+			"date": [
+				1,
+				"Fern II",
+				10
+			]
+		},
+		{
+			"op": "date",
+			"day": 560,
+			"date": [
+				2,
+				"Fern",
+				30
+			]
+		},
+		{
+			"op": "date",
+			"day": 354,
+			"date": [
+				1,
+				"Larch",
+				1
+			]
+		},
+		{
+			"op": "date",
+			"day": 383,
+			"date": [
+				2,
+				"Aster",
+				1
+			]
+		},
+		{
+			"op": "date",
+			"day": 708,
+			"date": [
+				2,
+				"Larch",
+				1
+			]
+		},
+		{
+			"op": "invalidDate",
+			"date": [
+				2,
+				"Fern II",
+				1
+			]
+		},
+		{
+			"op": "pending",
+			"what": "shift(1, month) from 161 → 191"
+		},
+		{
+			"op": "pending",
+			"what": "shift(12, month) from 161 → 516"
+		},
+		{
+			"op": "pending",
+			"what": "shift(1, year) from 186 → 560"
+		},
+		{
+			"op": "pending",
+			"what": "nth(13, month, year) from 186 → 354"
+		},
+		{
+			"op": "pending",
+			"what": "nth(13, month, year) from 383 → 708, missed"
+		}
+	]
+}

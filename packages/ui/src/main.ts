@@ -4,6 +4,7 @@ import "./style.css";
 import { NotAProjectError } from "@lorebat/storage-fsa";
 import { EngineRequestError } from "@lorebat/client";
 import { clear, h } from "./dom.js";
+import { feedbackLinks } from "./feedback.js";
 import { lastFolder, openProject, rememberFolder } from "./project.js";
 import { App } from "./shell.js";
 
@@ -46,8 +47,10 @@ function describe(e: unknown): string {
 async function showStart(error?: string): Promise<void> {
 	location.hash = "";
 	document.title = "Lorebat";
+	const feedback = feedbackLinks();
+	feedback.update("start");
 	if (!("showDirectoryPicker" in window)) {
-		clear(root, h("div", { class: "start" }, h("h1", null, "Lorebat"), h("p", { class: "error" }, "Lorebat needs the File System Access API. Use a Chromium-based browser.")));
+		clear(root, h("div", { class: "start" }, h("h1", null, "Lorebat"), h("p", { class: "error" }, "Lorebat needs the File System Access API. Use a Chromium-based browser."), feedback.element));
 		return;
 	}
 	const last = await lastFolder();
@@ -89,6 +92,7 @@ async function showStart(error?: string): Promise<void> {
 				),
 				last && h("button", { type: "button", onclick: () => void start(last) }, `Reopen “${last.name}”`),
 			),
+			feedback.element,
 		),
 	);
 }

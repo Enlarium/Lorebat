@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest something Lorebat should do.
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please don't paste private content from your world.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Lorebat help?
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Filled in by Lorebat. Edit or remove anything you'd rather not share.

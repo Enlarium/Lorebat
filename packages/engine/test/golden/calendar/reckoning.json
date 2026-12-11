@@ -1,0 +1,325 @@
+{
+	"calendar": {
+		"name": "Reckoning",
+		"kind": "solar",
+		"intercalation": "rules",
+		"body": "Earth",
+		"epoch": 0,
+		"epochYear": 0,
+		"epochWeekday": 0,
+		"yearNumbering": {
+			"kind": "astronomical"
+		},
+		"range": {
+			"minYear": -500,
+			"maxYear": 500
+		},
+		"months": [
+			{
+				"name": "Yule",
+				"length": 2,
+				"intercalary": true,
+				"attach": "next"
+			},
+			{
+				"name": "Frostmonth",
+				"length": 30
+			},
+			{
+				"name": "Thawmonth",
+				"length": 30
+			},
+			{
+				"name": "Seedmonth",
+				"length": 30
+			},
+			{
+				"name": "Bloommonth",
+				"length": 30
+			},
+			{
+				"name": "Greenmonth",
+				"length": 30
+			},
+			{
+				"name": "Sunmonth",
+				"length": 30
+			},
+			{
+				"name": "Midsummer",
+				"length": 0,
+				"intercalary": true
+			},
+			{
+				"name": "Haymonth",
+				"length": 30
+			},
+			{
+				"name": "Harvestmonth",
+				"length": 30
+			},
+			{
+				"name": "Fallmonth",
+				"length": 30
+			},
+			{
+				"name": "Mistmonth",
+				"length": 30
+			},
+			{
+				"name": "Snowmonth",
+				"length": 30
+			},
+			{
+				"name": "Darkmonth",
+				"length": 30
+			},
+			{
+				"name": "Midwinter",
+				"length": 3,
+				"intercalary": true
+			}
+		],
+		"weekdays": [
+			"Moonday",
+			"Tirsday",
+			"Wedday",
+			"Thorday",
+			"Freyday",
+			"Sunday"
+		],
+		"leapRules": [
+			{
+				"every": 4,
+				"offset": 0,
+				"month": "Midsummer",
+				"days": 1
+			},
+			{
+				"every": 100,
+				"offset": 0,
+				"month": "Midsummer",
+				"days": -1
+			}
+		]
+	},
+	"vectors": [
+		{
+			"op": "yearLength",
+			"year": 0,
+			"days": 365
+		},
+		{
+			"op": "yearLength",
+			"year": 100,
+			"days": 365
+		},
+		{
+			"op": "yearLength",
+			"year": 4,
+			"days": 366
+		},
+		{
+			"op": "yearLength",
+			"year": -4,
+			"days": 366
+		},
+		{
+			"op": "date",
+			"day": 0,
+			"date": [
+				0,
+				"Yule",
+				1
+			],
+			"weekday": "Moonday"
+		},
+		{
+			"op": "date",
+			"day": -1,
+			"date": [
+				-1,
+				"Midwinter",
+				3
+			],
+			"weekday": "Sunday"
+		},
+		{
+			"op": "date",
+			"day": 1642,
+			"date": [
+				4,
+				"Midsummer",
+				1
+			],
+			"weekday": "Freyday"
+		},
+		{
+			"op": "date",
+			"day": 1458,
+			"date": [
+				3,
+				"Midwinter",
+				2
+			]
+		},
+		{
+			"op": "date",
+			"day": 1491,
+			"date": [
+				4,
+				"Frostmonth",
+				30
+			]
+		},
+		{
+			"op": "date",
+			"day": 1427,
+			"date": [
+				3,
+				"Darkmonth",
+				1
+			]
+		},
+		{
+			"op": "date",
+			"day": 1460,
+			"date": [
+				4,
+				"Yule",
+				1
+			]
+		},
+		{
+			"op": "date",
+			"day": 1492,
+			"date": [
+				4,
+				"Thawmonth",
+				1
+			]
+		},
+		{
+			"op": "date",
+			"day": 1462,
+			"date": [
+				4,
+				"Frostmonth",
+				1
+			]
+		},
+		{
+			"op": "date",
+			"day": 1470,
+			"date": [
+				4,
+				"Frostmonth",
+				9
+			]
+		},
+		{
+			"op": "date",
+			"day": 2007,
+			"date": [
+				5,
+				"Sunmonth",
+				30
+			]
+		},
+		{
+			"op": "date",
+			"day": 3103,
+			"date": [
+				8,
+				"Midsummer",
+				1
+			]
+		},
+		{
+			"op": "date",
+			"day": 1643,
+			"date": [
+				4,
+				"Haymonth",
+				1
+			]
+		},
+		{
+			"op": "date",
+			"day": 1456,
+			"date": [
+				3,
+				"Darkmonth",
+				30
+			]
+		},
+		{
+			"op": "date",
+			"day": 1457,
+			"date": [
+				3,
+				"Midwinter",
+				1
+			],
+			"weekday": "Sunday"
+		},
+		{
+			"op": "invalidDate",
+			"date": [
+				5,
+				"Midsummer",
+				1
+			]
+		},
+		{
+			"op": "display",
+			"day": 500000,
+			"text": "after Reckoning"
+		},
+		{
+			"op": "display",
+			"day": -500000,
+			"text": "before Reckoning"
+		},
+		{
+			"op": "pending",
+			"what": "shift(1, month) from 1458 → 1491"
+		},
+		{
+			"op": "pending",
+			"what": "toStart(month) from 1458 → 1427"
+		},
+		{
+			"op": "pending",
+			"what": "shift(1, month) from 1460 → 1492"
+		},
+		{
+			"op": "pending",
+			"what": "toStart(month) from 1460 → 1462"
+		},
+		{
+			"op": "pending",
+			"what": "nth(1, day, year) from 1470 → 1460"
+		},
+		{
+			"op": "pending",
+			"what": "shift(1, year) from 1642 → 2007"
+		},
+		{
+			"op": "pending",
+			"what": "shift(4, year) from 1642 → 3103"
+		},
+		{
+			"op": "pending",
+			"what": "nth(7, month, year) from 1470 → 1643"
+		},
+		{
+			"op": "pending",
+			"what": "weekday(Sunday, 1) from 1456 → 1457"
+		},
+		{
+			"op": "pending",
+			"what": "nth(1, week, month, partial) from 1470 → 1458"
+		}
+	]
+}
