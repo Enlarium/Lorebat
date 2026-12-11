@@ -5,6 +5,7 @@
 import type { BodyDerived, QuantityUnit, Uuid } from "@lorebat/protocol";
 import { h } from "../dom.js";
 import { field, select, textInput } from "../form.js";
+import { pinIcon } from "../icons.js";
 import { FIELDS, pinField, releasedBy, stateOf, unpinField, type Draft, type FieldDef, type FieldText } from "./draft.js";
 import { helpLabel } from "./field-help.js";
 import { convertFraction, convertText, fractionToText, parseDecimalField, parseFraction, parseQuantity, siToText, unitsOf, UNITS, type FractionText, type QuantityText } from "./quantity.js";
@@ -120,7 +121,7 @@ export class FieldKit {
 					this.repaint();
 					this.changed();
 				},
-			}, "📌");
+			}, pinIcon());
 		}
 		paint();
 		const out: Node[] = [input];

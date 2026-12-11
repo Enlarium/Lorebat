@@ -91,6 +91,10 @@ button.primary {
 	background: var(--bg);
 	border-bottom: 1px solid var(--line);
 }
+/* Icons from assets/icons, sitting on the text line */
+.icon-svg {
+	vertical-align: -0.125em;
+}
 .app-icon {
 	display: flex;
 	color: var(--fg);
@@ -594,12 +598,18 @@ button.primary {
 	min-width: 0;
 	min-height: 0;
 }
+/* Wraps onto more rows rather than running under the Open Editor when the display narrows. */
 .display-bar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.4rem;
 	padding: 0.3rem 0.75rem;
 	border-bottom: 1px solid var(--line);
+}
+.display-bar > * {
+	max-width: 100%;
+	min-width: 0;
 }
 .display-bar[hidden] {
 	display: none;
@@ -1380,8 +1390,14 @@ button.link {
 	font-weight: 600;
 }
 .as-space-label[title]:not([title=""])::after {
-	content: " ⚠";
-	color: #e3826f;
+	content: "";
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	margin-left: 0.25em;
+	vertical-align: -0.125em;
+	background: #e3826f;
+	mask: url("../../../assets/icons/warning.svg") center / contain no-repeat;
 }
 .as-space-note {
 	position: absolute;
@@ -1713,7 +1729,6 @@ button.link {
 	background: none;
 	padding: 0 0.2rem;
 	cursor: pointer;
-	filter: grayscale(1);
 	opacity: 0.35;
 }
 .as-pin:hover,
@@ -1721,7 +1736,7 @@ button.link {
 	opacity: 0.8;
 }
 .as-pin.on {
-	filter: none;
+	color: var(--accent);
 	opacity: 1;
 }
 input.as-default {
@@ -1761,6 +1776,24 @@ input.as-text {
 }
 .as-warn.as-error span {
 	font-weight: 700;
+}
+.as-top-actions {
+	margin: 0 0 0.75rem;
+	padding: 0 0 0.75rem;
+	border-top: none;
+	border-bottom: 1px solid var(--line);
+}
+.as-danger {
+	margin-top: 1.25rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid color-mix(in srgb, var(--missing) 40%, var(--line));
+}
+.as-danger h3 {
+	margin: 0 0 0.4rem;
+	font-size: 0.8rem;
+	color: var(--missing);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
 }
 .as-offers,
 .as-moved:not(:empty) {

@@ -3,6 +3,7 @@
 import type { BeltComposition, MinorMaterial, RotationMode, TraitsDraft } from "@lorebat/protocol";
 import { CLASS_FIELDS, CLASS_TRAITS, GASES, TRAIT_LABELS } from "@lorebat/engine/orbits";
 import { h } from "../dom.js";
+import { pinIcon } from "../icons.js";
 import { checkbox, field, listEditor, select, textInput } from "../form.js";
 import { gasText, groupFields, OTHER_GAS, type Draft, type GasText } from "./draft.js";
 import { helpLabel } from "./field-help.js";
@@ -56,7 +57,7 @@ export function classSections(d: Draft, kit: FieldKit): (HTMLElement | null)[] {
 					row("belt.inclination"),
 				]
 			: []),
-		has("bulk") ? h("p", { class: "hint" }, "Pin any of these and the rest are solved; typing pins, and the 📌 shows what a pin would release.") : null,
+		has("bulk") ? h("p", { class: "hint" }, "Pin any of these and the rest are solved; typing pins, and the ", pinIcon(), " shows what a pin would release.") : null,
 	);
 
 	const light = section(
@@ -165,7 +166,7 @@ export function classSections(d: Draft, kit: FieldKit): (HTMLElement | null)[] {
 			items: d.gases,
 			row: (g) => gasRow(g),
 			create: () => gasText(undefined),
-			addLabel: "+ Gas",
+			addLabel: "Gas",
 			onChange: (items) => {
 				d.gases = items;
 				kit.render();

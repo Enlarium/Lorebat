@@ -561,7 +561,7 @@ export interface Queries {
 	"astronomy.positions": { args: { system: Uuid; t: number }; result: AstronomyPositions };
 	/** The distance between two bodies at an instant, and over `span` seconds from it. */
 	"astronomy.distance": { args: { a: Uuid; b: Uuid; t: number; span?: number }; result: AstronomyDistance };
-	/** The other bodies of the observer's system as seen from it at an instant: from its centre, or from a place on it (degrees). */
+	/** The other bodies of the observer's system as seen from it at an instant: from its center, or from a place on it (degrees). */
 	"astronomy.sky": { args: { observer: Uuid; t: number; lat?: number; lon?: number }; result: AstronomySky };
 	/** Eclipses and transits seen from a body and its moons between two instants, s. */
 	"astronomy.eclipses": { args: { observer: Uuid; from: number; to: number }; result: AstronomyEclipses };
@@ -1021,7 +1021,7 @@ export interface SkyBody {
 	/** Right ascension and declination, in the observer's equatorial frame. */
 	ra: number;
 	dec: number;
-	/** Azimuth from north through east and altitude, from a place; null from the centre. */
+	/** Azimuth from north through east and altitude, from a place; null from the center. */
 	azimuth: number | null;
 	altitude: number | null;
 	/** m. */
@@ -1041,7 +1041,7 @@ export type EclipseType = "partial" | "annular" | "total";
 export interface AstronomySky {
 	observer: Uuid;
 	t: number;
-	/** Null when seen from the centre. */
+	/** Null when seen from the center. */
 	place: { lat: number; lon: number } | null;
 	/** Null when the observer can't be placed (no orbit, or no rotation for a place). */
 	bodies: SkyBody[] | null;

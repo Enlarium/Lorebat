@@ -1,22 +1,21 @@
 // The 3D view: docs/design/astronomy.md#display.
 //
 // Every body of the shown system where it is on the shown day, around a focus body at the origin.
-// The scene is the system's frame (z up, the reference plane flat) moved to the focus and mapped
+// The scene is the system's frame (z up, the reference plane flat) moved to the focus and scaled
 // by space-scale, so float32 never sees astronomical distances and every body keeps its direction
 // from the focus. Bodies are drawn at a size on screen (or their true size, when that is larger),
 // oriented by their pole and turned by their rotation. Rendering happens on demand: on a new set
-// of positions, a camera move or a resize. Loaded only when the 3D view is first chosen.
+// of positions, a camera move or a resize. Loaded only when the 3D view is first shown.
 //
-// The mapping is radial from the focus, so only shapes centred on it keep their form. Every orbit,
-// belt and ring within MAX_RELATION of the focus (relation.ts) is drawn, mapped point by point and
-// fainter the less related it is: exact around the focus, lopsided farther off. The habitable zone
-// is drawn only for the focus itself.
+// The mapping is to scale. Every orbit, belt and ring within MAX_RELATION of the focus
+// (relation.ts) is drawn, fainter the less related it is. The habitable zone is drawn only for the
+// focus itself.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import type { AstronomyInfo, AstronomyPosition, AstronomyPositions, BodyInfo, Uuid } from "@lorebat/protocol";
 import { valueOf } from "@lorebat/engine/orbits";
-import type { OrreryScale, ScaleKind } from "./scale.js";
+import type { OrreryScale } from "./scale.js";
 import { fitSpace, sizeAt, toScene, type V3 } from "./space-scale.js";
 import { fade, relations } from "./relation.js";
 
@@ -28,7 +27,6 @@ export interface SpaceContext {
 	/** The body at the origin. */
 	focus: Uuid;
 	selected: Uuid | null;
-	scale: ScaleKind;
 	sizes: SizeKind;
 	pick(id: Uuid): void;
 }
@@ -58,8 +56,6 @@ interface Shown {
 	label: CSS2DObject;
 	orbit: THREE.Line | null;
 	light: THREE.PointLight | null;
-	/** Metres from the focus, for the true size. */
-	distance: number;
 }
 
 export class SpaceView {
@@ -144,23 +140,18 @@ export class SpaceView {
 		/** The orbits fitted: the focus's own, around its parent, and its satellites'. */
 		const orbiting = new Set([ctx.focus, ...focus.children]);
 
-		// Fit every body and the drawn orbits; the inner tenth goes to what is nearest the focus.
+		// Fit every body and the drawn orbits.
 		let farthest = 0;
-		let nearest = Infinity;
 		for (const p of ctx.positions.bodies) {
-			const d = Math.hypot(...rel(p.x, p.y, p.z));
-			farthest = Math.max(farthest, d);
-			if (p.uuid !== ctx.focus && d > 0 && byId.get(p.uuid)?.given.class !== "belt") nearest = Math.min(nearest, d);
+			farthest = Math.max(farthest, Math.hypot(...rel(p.x, p.y, p.z)));
 			if (orbiting.has(p.uuid)) for (const q of p.orbit ?? []) farthest = Math.max(farthest, Math.hypot(...rel(...q)));
 		}
 		for (const c of focus.children) {
 			const child = byId.get(c);
-			const per = child ? (valueOf(child.derived, "periapsis") ?? valueOf(child.derived, "innerRadius")) : null;
-			if (per !== null && per > 0) nearest = Math.min(nearest, per);
 			const outer = child ? valueOf(child.derived, "outerRadius") : null;
 			if (outer !== null) farthest = Math.max(farthest, outer);
 		}
-		const scale = fitSpace(ctx.scale, Number.isFinite(nearest) ? nearest : farthest / 10, farthest);
+		const scale = fitSpace(farthest);
 		this.scale = scale;
 		const map = (p: V3) => new THREE.Vector3(...toScene(scale, p));
 
@@ -172,7 +163,6 @@ export class SpaceView {
 			const s = this.shown.get(p.uuid) ?? this.add(info);
 			s.info = info;
 			const r = rel(p.x, p.y, p.z);
-			s.distance = Math.hypot(...r);
 			s.group.position.copy(map(r));
 			orient(s, p);
 			this.drawOrbit(s, related.has(p.uuid) ? p : null, related.get(p.uuid) ?? 1, rel, map, ctx);
@@ -185,7 +175,7 @@ export class SpaceView {
 		for (const [id, s] of this.shown) if (!seen.has(id)) this.remove(id, s);
 		this.drawBands(ctx, byId, related, rel, map);
 
-		const key = `${ctx.focus} ${ctx.scale}`;
+		const key = ctx.focus;
 		if (key !== this.fitted) {
 			this.fitted = key;
 			this.fitCamera(focus, byId, at, rel, map);
@@ -229,7 +219,7 @@ export class SpaceView {
 			group.add(light);
 		}
 		this.scene.add(group);
-		const s: Shown = { info, group, oriented, spin, sphere, label, orbit: null, light, distance: 0 };
+		const s: Shown = { info, group, oriented, spin, sphere, label, orbit: null, light };
 		this.shown.set(info.uuid, s);
 		return s;
 	}
@@ -376,7 +366,7 @@ export class SpaceView {
 			s.group.getWorldPosition(world);
 			const wpp = world.distanceTo(this.camera.position) * perPixel;
 			const radius = valueOf(s.info.derived, "radius") ?? valueOf(s.info.derived, "eventHorizon");
-			const trueSize = scale && radius ? sizeAt(scale, s.distance, radius) : 0;
+			const trueSize = scale && radius ? sizeAt(scale, radius) : 0;
 			const px = ctx?.sizes === "true" ? Math.max(1.5, trueSize / wpp) : Math.max(DOT[s.info.given.class] ?? 3, trueSize / wpp);
 			s.oriented.scale.setScalar(px * wpp * (s.info.uuid === ctx?.selected ? 1.25 : 1));
 		}
@@ -470,13 +460,12 @@ const BAND_ACROSS = 16;
 
 /**
  * A band in the reference plane around `at`, m from the focus, between two radii, m, with every
- * vertex mapped to the scene. Radii step geometrically, as the log scale spaces them.
+ * vertex mapped to the scene.
  */
 function bandGeometry(at: V3, inner: number, outer: number, map: (p: V3) => THREE.Vector3): THREE.BufferGeometry {
 	const radii: number[] = [];
 	for (let j = 0; j <= BAND_ACROSS; j++) {
-		const t = j / BAND_ACROSS;
-		radii.push(inner > 0 ? inner * (outer / inner) ** t : inner + (outer - inner) * t);
+		radii.push(inner + (outer - inner) * (j / BAND_ACROSS));
 	}
 	const vertices: number[] = [];
 	const index: number[] = [];

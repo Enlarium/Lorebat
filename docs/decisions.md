@@ -283,7 +283,7 @@ The open questions and proposals from the design documents, with their resolutio
 
 - **Question.** How are a world's sky and its solar system stored, and what does the Astronomy tab edit?
 - **Decision.** One entity type, `body`, in `bodies/`. The format moves to 0.0.6, and still reads 0.0.4 and 0.0.5 files, which are valid 0.0.6 files.
-  - **The system is a body.** `kind: "system"` is the root of each tree: a barycentre with no mass of its own, whose mass is the total of its bodies. Dominant bodies sit at its centre (no orbit) or orbit it; small satellites need no mass. Several systems are allowed; the tab shows one at a time.
+  - **The system is a body.** `kind: "system"` is the root of each tree: a barycenter with no mass of its own, whose mass is the total of its bodies. Dominant bodies sit at its center (no orbit) or orbit it; small satellites need no mass. Several systems are allowed; the tab shows one at a time.
   - **Children are derived** from `parent`, never stored, so they can't drift.
   - **The user picks per pair.** Each pair of equivalent values stores only the one given: semi-major axis or period, eccentricity or orbital angular momentum, rotation period or spin angular momentum. The other is derived.
   - **Quantities** are `{ m, e, unit }`: an integer mantissa, a power of ten and a unit, exact and read back as typed. The unit factors are part of the format.
@@ -291,7 +291,7 @@ The open questions and proposals from the design documents, with their resolutio
   - **New rule:** `body.cycle` (undismissable). Physical warnings (Hill radius, Roche limit, crossing orbits, mismatched cycles) are shown, never stored.
   - **New commands:** `body.create`, `body.edit`, `body.setParent`, `body.delete` (asks the new `deleteSubtree`) and `timeline.setHome`; new queries `astronomy.info`, `astronomy.positions` and `astronomy.distance`.
 - **Why.** A system that is itself a body leaves room for binary stars and for several systems without another entity type. Storing only what was given, in the user's own form, keeps the files exact and diffable while letting the physics improve without migrations.
-- **Still open.** Mutual orbits around a barycentre, a shared cursor command, generated sky events, fixed skies and precession, under [Open questions](./design/astronomy.md#open-questions).
+- **Still open.** Mutual orbits around a barycenter, a shared cursor command, generated sky events, fixed skies and precession, under [Open questions](./design/astronomy.md#open-questions).
 
 ### Calendars follow bodies
 
@@ -320,7 +320,7 @@ The open questions and proposals from the design documents, with their resolutio
   - **Never block, just show.** Physical checks come in three tiers, error, warning and hint, and are shown, never stored, and never refuse a save. Handwave and artificial bodies show errors only.
   - **Field help.** Every field name opens a card with its description, provenance, formula (LaTeX rendered to MathML with Temml) and a source.
   - **New command:** `body.convert`, a star to a remnant or a body to a ring, offered by the checks that call for it.
-  - **Gaps** where the spec and the editor didn't meet are resolved in [Spec gaps](./design/astronomy.md#spec-gaps): orientation fields kept, synodic periods derived, moons measured against their planet's year and equator, circumbinary planets dropped until binary barycentres, pins in edit order, `spin.slowBranch`, L/T/Y spectral types.
+  - **Gaps** where the spec and the editor didn't meet are resolved in [Spec gaps](./design/astronomy.md#spec-gaps): orientation fields kept, synodic periods derived, moons measured against their planet's year and equator, circumbinary planets dropped until binary barycenters, pins in edit order, `spin.slowBranch`, L/T/Y spectral types.
 - **Why.** One source for the physics, shared with whoever wrote the spec, and a solving model that lets a worldbuilder start from whichever values they know.
 - **Supersedes** the system node, the "given, not derived" rule and the per-pair choice of [Bodies and systems](#bodies-and-systems).
 

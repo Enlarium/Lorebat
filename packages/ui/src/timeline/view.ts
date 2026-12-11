@@ -16,6 +16,7 @@ import { counterTicks, dayOf, formatCounter, formatInstant, FUTURE, instantIn, J
 import type { OpenProject } from "../project.js";
 import type { EditorEntry, Viewport } from "../shell.js";
 import { clear, h } from "../dom.js";
+import { zoomInIcon, zoomOutIcon } from "../icons.js";
 import { DateReadout } from "../date-readout.js";
 import { LiveQuery } from "./live.js";
 import { EventPanel } from "./event-panel.js";
@@ -77,8 +78,8 @@ export class TimelineViewport implements Viewport {
 
 	constructor(private readonly project: OpenProject) {
 		this.toolbar = [
-			h("button", { type: "button", title: "Zoom out (−)", onclick: () => this.zoomBy(1 / 1.6) }, "−"),
-			h("button", { type: "button", title: "Zoom in (+)", onclick: () => this.zoomBy(1.6) }, "+"),
+			h("button", { type: "button", title: "Zoom out (−)", onclick: () => this.zoomBy(1 / 1.6) }, zoomOutIcon()),
+			h("button", { type: "button", title: "Zoom in (+)", onclick: () => this.zoomBy(1.6) }, zoomInIcon()),
 			h("button", { type: "button", title: "Show every event (Home)", onclick: () => this.fitAll() }, "Fit"),
 			this.calendarSelect,
 		];

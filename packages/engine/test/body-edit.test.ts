@@ -33,7 +33,7 @@ const moonDraft = (earth: Uuid, inclination = 0): BodyDraft => ({
 	spin: { mode: "locked" },
 });
 
-/** Sol, a Sun-like star at the centre, with Earth and the Moon. */
+/** Sol, a Sun-like star at the center, with Earth and the Moon. */
 function solar(h: Harness) {
 	const sunDraft: BodyDraft = { name: "Sol", class: "star", parent: null, age: q(46, -1, "gigayear"), bulk: { mass: q(1, 0, "solarMass"), luminosity: q(1, 0, "solarLuminosity"), pinned: ["mass", "luminosity"] } };
 	const sun = created(h.cmd("body.create", { draft: sunDraft }));
@@ -217,7 +217,7 @@ describe("astronomy queries", () => {
 		const placed = h.q("astronomy.sky", { observer: earth, t: 10 * DAY, lat: 40, lon: -75 });
 		const ps = placed.bodies!.find((b) => b.uuid === sun)!;
 		expect(ps.altitude).not.toBeNull();
-		// The place's view of the Sun differs from the centre's only by parallax.
+		// The place's view of the Sun differs from the center's only by parallax.
 		expect(ps.ra).toBeCloseTo(sky.bodies![0]!.ra, 2);
 		expect(ps.dec).toBeCloseTo(sky.bodies![0]!.dec, 2);
 

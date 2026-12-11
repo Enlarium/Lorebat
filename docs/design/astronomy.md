@@ -15,7 +15,7 @@ The Astronomy tab is where a project's solar systems are designed. It holds the 
 - **Never block, just show.** No physical check refuses a save. Checks are shown in three tiers: errors (red), warnings and hints. Handwave and artificial bodies show errors only.
 - **Every field explains itself.** Clicking a field name opens a card with a short description, its provenance (direct, derived, estimated by a model, or optional), the formula rendered as math, and a link to a source.
 - **Calendars read bodies through exact cycles.** A calendar's year and month come from the bodies it names, rounded to billionths of a day before the calendar kernel sees them, so calendar arithmetic stays exact ([Tie to the timeline](#tie-to-the-timeline)).
-- **Scope.** Two-body Keplerian orbits around a parent (patched conics). No n-body simulation and no binary barycentres yet.
+- **Scope.** Two-body Keplerian orbits around a parent (patched conics). No n-body simulation and no binary barycenters yet.
 
 ## Bodies
 
@@ -81,7 +81,7 @@ Every position is first computed in its system's frame: the central body at the 
 
 - **Sky.** `skyOf` gives a body as seen from a frame's origin: its direction, distance and angular radius (asin(R / d)), its phase angle and lit share ((1 + cos φ) / 2) under its light, and its elongation from the observer's own light. A body's light is the nearest luminous body it orbits. Light-time and aberration are ignored and bodies are spheres.
 - **One primitive.** An eclipse is a near disc over a far one seen from a point: `discOverlap` classifies the overlap as partial, annular or total and gives the share of the far disc covered (the area of the lens between the two circles). A solar eclipse is a moon over the light seen from its planet; a lunar eclipse is the planet over the light seen from the moon, which is the moon in the planet's shadow; a transit is an inner planet over the light seen from an outer one.
-- **Anywhere on the body.** Seen from a body's centre, contact is widened by the body's angular radius as seen from the near body (parallax), so an eclipse visible from any place on it is found. Its type and coverage are those at the best place, approximated by taking the parallax off the separation and measuring the near body from the nearest point of the surface. From a given place (a topocentric frame) nothing is widened.
+- **Anywhere on the body.** Seen from a body's center, contact is widened by the body's angular radius as seen from the near body (parallax), so an eclipse visible from any place on it is found. Its type and coverage are those at the best place, approximated by taking the parallax off the separation and measuring the near body from the nearest point of the surface. From a given place (a topocentric frame) nothing is widened.
 - **Search.** `findEclipses` samples each pairing's separation 64 times per synodic period, refines each closest approach by golden-section search, and when it dips below contact, finds first and last contact by bisection. It stops after 400 000 samples or 500 results and says how far it got.
 
 ## Tie to the timeline
@@ -106,23 +106,23 @@ The cards come from `kernels/orbits/catalog.ts`: `VALUE_CATALOG` for every deriv
 
 ## Display
 
-The Display holds the orrery (or the 3D view) and, under it, the list of bodies. Everything else opens in the right column from the left column's three groups: **editors**, offered only in Edit mode, and **viewers** and **calculators**, offered in both modes.
+The Display holds the 3D view (or the orrery) and, under it, the list of bodies. Everything else opens in the right column from the left column's three groups: **editors**, offered only in Edit mode, and **viewers** and **calculators**, offered in both modes.
 
 - **Toolbar.** The system picker (with more than one root body), step back, play and step forward, the step size, the shown instant, the display calendar (saved in `view.json` as `display.astronomy`), Now and the scale. No world's day is built in. With a display calendar, the steps are its own hour (a 24th of its day), day, ten days, mean month and mean year, and the instant shows as its date and local time; clicking the date opens a date input in that calendar. With none, the steps run from 100 s to 1 Gs and the instant is typed and shown on the counter in SI seconds with metric prefixes (`t = 12.3456 Ms`).
-- **Orrery.** A top-down SVG centred on the selected body (a selected belt or ring centres its parent), at the shown instant: every orbit related closely enough to it, faded by how closely. Its own orbit is relation 1; its satellites' and its siblings' are 2; each step farther through the tree from it or its parent adds one, and orbits past 6 are not drawn. A central body has no orbit, so its satellites' are 1. The scale fits its own orbit and its satellites'; farther orbits run off the edge. The selected body's orbit is gold; a selected belt or ring is gold and its parent's orbit stays plain. Dots are sized by class and drawn for every body on a drawn orbit and what it orbits, faded as their orbits; belts and rings are bands around their parent, faded the same way; the habitable zone is drawn only around the centred body. Distances are drawn to scale or on a log scale, mapped radially from the centred body. The selected body is ringed, and a body with warnings has a dashed orbit. Each orbit line starts and ends at its body's place at the instant, with its steps halving toward it, so the line runs through the body however far it is zoomed. The 3D view centres and draws orbits, belts, rings and the habitable zone the same way, each belt and ring built in metres and mapped point by point like the orbits, so it lines up with the bodies in it (lopsided away from the centred body, as orbits are).
+- **Orrery.** A top-down SVG centred on the selected body (a selected belt or ring centers its parent), at the shown instant: every orbit related closely enough to it, faded by how closely. Its own orbit is relation 1; its satellites' and its siblings' are 2; each step farther through the tree from it or its parent adds one, and orbits past 6 are not drawn. A central body has no orbit, so its satellites' are 1. The scale fits its own orbit and its satellites'; farther orbits run off the edge. The selected body's orbit is gold; a selected belt or ring is gold and its parent's orbit stays plain. Dots are sized by class and drawn for every body on a drawn orbit and what it orbits, faded as their orbits; belts and rings are bands around their parent, faded the same way; the habitable zone is drawn only around the centred body. Distances are drawn to scale from the centred body. The selected body is ringed, and a body with warnings has a dashed orbit. Each orbit line starts and ends at its body's place at the instant, with its steps halving toward it, so the line runs through the body however far it is zoomed. The 3D view centers and draws orbits, belts, rings and the habitable zone the same way, each belt and ring built in metres and mapped point by point like the orbits, so it lines up with the bodies in it.
 - **List of bodies.** Under the orrery: the system's bodies as an indented table, nearest first under each parent: type, distance (or a belt's radii), year, eccentricity, day, mass (the total for the central body), and a warning mark, bold for errors.
 - **Editors.**
   - **System:** the central body's name and the system's age. With no system, it creates one from the Sun's template.
   - **Body:** the selected body's class and subtype, parent, origin and handwave flag, then its components as sections (Core and bulk or Belt, Light, Orbit, Rotation, Surface and climate or Atmosphere, Interior, Notes, Traits).
-    - Each value shows its state: pinned in bold with a lit 📌, default in italics, derived greyed as a placeholder.
+    - Each value shows its state: pinned in bold with a lit pin icon, default in italics, derived greyed as a placeholder.
     - Typing a value pins it; if the group is then over-determined, the value that gives way (a default first, else the oldest pin) is named on the pin button beforehand and cleared. Unpinning leaves the value derived when the group still holds without it, else restores the template's default.
     - The draft is solved with the rest of the system as the user types; the Body viewer follows, and a notice says how many other orbits the edit moves.
     - Checks that offer a fix (a star past its lifetime, a body inside its parent's Roche limit) show it as a button.
 - **Viewers.**
   - **System:** the central body, the age, the bodies counted by class, the total mass, and each body with warnings.
-  - **Body:** every value by section, in a unit fit for its size with a familiar one beside it, its state badge (solved, default or 📌 pinned, ⚠ when pinned more than 25 % from the model), its traits, and its checks sorted by tier. Value names open the field help.
+  - **Body:** every value by section, in a unit fit for its size with a familiar one beside it, its state badge (solved, default or pinned with its pin icon, ⚠ when pinned more than 25 % from the model), its traits, and its checks sorted by tier. Value names open the field help.
 - **Calculators.** Distance, Sky position and Occultations, each following the shown instant.
-- **3D.** A Top-down / 3D switch. Bodies are drawn as spheres, sized by class or at their true size; stars, white dwarfs, neutron stars and brown dwarfs glow in their blackbody colour; a black hole is a dark disc at its event horizon; belts and rings are translucent bands, picked by a click on them where no body is near.
+- **3D.** A 3D / Top-down switch; 3D is the default. Bodies are drawn as spheres, sized by class or at their true size; stars, white dwarfs, neutron stars and brown dwarfs glow in their blackbody colour; a black hole is a dark disc at its event horizon; belts and rings are translucent bands, picked by a click on them where no body is near.
 - **Wiki.** A body's page has a structured panel: type, what it orbits, what orbits it, physical values including the month, and traits.
 
 ## Engine
@@ -140,7 +140,7 @@ Where the module spec and the editor didn't meet, Lorebat does the following (De
 2. **Synodic periods.** A moon's month and the synodic period of two siblings are derived values; calendars take their months from them.
 3. **A moon's solar day** is measured against its planet's year, as the spec says. Before, it was measured against the moon's own orbit.
 4. **A moon's inclination** is measured from its parent's equator, as the spec says. Before, it was measured from the system's plane.
-5. **Circumbinary planets** are lost with the system node, until the spec's binary barycentre.
+5. **Circumbinary planets** are lost with the system node, until the spec's binary barycenter.
 6. **Pin release order.** "The least recently edited pin is released" needs an order that survives reloading: each group stores its pins in edit order, and a default always gives way before a pin.
 7. **The slow branch.** A solar day longer than the year has two solutions; `spin.slowBranch` picks the slow one.
 8. **Brown dwarfs** keep the spectral types L, T and Y below 2 400 K, where the spec's table stops at M.
@@ -151,7 +151,7 @@ Where the module spec and the editor didn't meet, Lorebat does the following (De
 
 ## Open questions
 
-- **Binary barycentres.** Binary stars orbiting their barycentre, with planets around one (S-type) or both (P-type), as the spec's future extension.
+- **Binary barycenters.** Binary stars orbiting their barycenter, with planets around one (S-type) or both (P-type), as the spec's future extension.
 - **A shared cursor.** A `timeline.setCursor` command, so moving the instant in either view moves the other.
 - **Generated events.** Eclipses, conjunctions and equinoxes as recurrences or materialized events in the timeline.
 - **Star map.** Background stars as directions in the system's frame.

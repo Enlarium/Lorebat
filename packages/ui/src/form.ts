@@ -1,6 +1,7 @@
 // Small form controls for the editor panels, built with h(). No framework: each control
 // reports through a callback and the panel decides when to commit.
 import { h } from "./dom.js";
+import { addIcon, closeIcon, moveDownIcon, moveUpIcon } from "./icons.js";
 
 /** A labelled row. */
 /**
@@ -54,7 +55,7 @@ export function checkbox(checked: boolean, onChange: (v: boolean) => void, title
 	return el;
 }
 
-export function button(label: string, onClick: () => void, attrs: Record<string, unknown> = {}): HTMLButtonElement {
+export function button(label: string | Node | (Node | string)[], onClick: () => void, attrs: Record<string, unknown> = {}): HTMLButtonElement {
 	return h("button", { type: "button", onclick: onClick, ...attrs }, label);
 }
 
@@ -84,14 +85,14 @@ export function listEditor<T>(opts: { items: T[]; row: (item: T, index: number) 
 					h(
 						"span",
 						{ class: "row-tools" },
-						button("↑", () => move(i, -1), { title: "Move up", disabled: i === 0, class: "icon" }),
-						button("↓", () => move(i, 1), { title: "Move down", disabled: i === items.length - 1, class: "icon" }),
-						button("×", () => opts.onChange(items.filter((_, k) => k !== i)), { title: "Remove", disabled: items.length <= min, class: "icon" }),
+						button(moveUpIcon(), () => move(i, -1), { title: "Move up", disabled: i === 0, class: "icon" }),
+						button(moveDownIcon(), () => move(i, 1), { title: "Move down", disabled: i === items.length - 1, class: "icon" }),
+						button(closeIcon(), () => opts.onChange(items.filter((_, k) => k !== i)), { title: "Remove", disabled: items.length <= min, class: "icon" }),
 					),
 				),
 			),
 		),
-		button(opts.addLabel, () => opts.onChange([...items, opts.create()]), { class: "link" }),
+		button([addIcon(), " ", opts.addLabel], () => opts.onChange([...items, opts.create()]), { class: "link" }),
 	);
 }
 

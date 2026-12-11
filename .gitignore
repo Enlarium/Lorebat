@@ -18,6 +18,9 @@
 !/schemas/**/*.schema.json
 !/scripts/*.mjs
 
+# Icons and images
+!/assets/**/*.svg
+
 # Packages
 !/packages/*/package.json
 !/packages/*/tsconfig.json

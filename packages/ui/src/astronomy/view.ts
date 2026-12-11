@@ -1,7 +1,7 @@
 // The astronomy viewport: docs/design/astronomy.md#display.
 //
-// One solar system at a time. The Display holds an orrery of the centred body's satellites at the
-// shown instant, or a 3D view of the whole system around it, and the system's bodies as an indented
+// One solar system at a time. The Display holds a 3D view of the whole system around the centred
+// body at the shown instant, or a top-down orrery of its satellites, and the system's bodies as an indented
 // list. Everything else opens in the right column:
 // - editors (Edit Mode only): System (name, age) and Body (the selected body's fields);
 // - viewers: System (the system at a glance) and Body (the selected body's whole sheet, given and
@@ -19,6 +19,7 @@ import { run } from "../commands.js";
 import type { OpenProject } from "../project.js";
 import type { EditorEntry, Viewport } from "../shell.js";
 import { clear, h, svg } from "../dom.js";
+import { outIcon, pauseIcon, playIcon, stepBackIcon, stepForwardIcon, warningIcon } from "../icons.js";
 import { DateReadout } from "../date-readout.js";
 import { TimePointInput } from "../timeline/time-point-input.js";
 import { LiveQuery } from "../timeline/live.js";
@@ -29,7 +30,6 @@ import { createSystem, SystemPanel } from "./system-panel.js";
 import { renderOrrery } from "./orrery.js";
 import { showShort, showValue } from "./quantity.js";
 import { SystemViewer } from "./system-view.js";
-import type { ScaleKind } from "./scale.js";
 import type { SizeKind, SpaceView } from "./space.js";
 import { OccultationCalculator, SkyCalculator } from "./sky-panel.js";
 
@@ -120,8 +120,7 @@ export class AstronomyViewport implements Viewport {
 	private stepsFor = "";
 	/** The display calendar, from view.json; null for the counter. */
 	private calendarId: Uuid | null = null;
-	private scale: ScaleKind = "log";
-	private mode: "top" | "3d" = "top";
+	private mode: "top" | "3d" = "3d";
 	private sizes: SizeKind = "enlarged";
 	private space: SpaceView | null = null;
 	private spaceLoading: Promise<void> | null = null;
@@ -140,13 +139,13 @@ export class AstronomyViewport implements Viewport {
 	/** The date in the display calendar: opens a date input to go to another. */
 	private readonly datePop = h("div", { id: `as-goto-${Math.random().toString(36).slice(2)}`, class: "as-help as-goto", popover: "auto", role: "dialog", "aria-label": "Go to a date" });
 	private readonly dateBtn = h("button", { type: "button", class: "as-date-btn", popovertarget: this.datePop.id, title: "Go to a date", hidden: true }, this.dateLabel.element);
-	private readonly playBtn = h("button", { type: "button", title: "Play (Space)" }, "▶");
+	private readonly playBtn = h("button", { type: "button", title: "Play (Space)" }, playIcon());
 	private readonly orrery = svg("svg", { class: "as-orrery", role: "img", "aria-label": "Orrery" });
 	private readonly orreryBox = h("div", { class: "as-orrery-box" }, this.orrery);
-	private readonly upBtn = h("button", { type: "button", class: "as-up", title: "Show the body this one orbits" }, "↑ Out");
+	private readonly upBtn = h("button", { type: "button", class: "as-up", title: "Show the body this one orbits" }, outIcon(), " Out");
 	private readonly spaceNote = h("div", { class: "as-space-note", hidden: true });
-	private readonly modeSelect = h("select", { title: "View" }, h("option", { value: "top" }, "Top-down"), h("option", { value: "3d" }, "3D"));
-	private readonly sizeSelect = h("select", { title: "Body sizes", hidden: true }, h("option", { value: "enlarged" }, "Enlarged bodies"), h("option", { value: "true" }, "True sizes"));
+	private readonly modeSelect = h("select", { title: "View" }, h("option", { value: "3d" }, "3D"), h("option", { value: "top" }, "Top-down"));
+	private readonly sizeSelect = h("select", { title: "Body sizes" }, h("option", { value: "enlarged" }, "Enlarged bodies"), h("option", { value: "true" }, "True sizes"));
 	private readonly table = h("div", { class: "as-tree" });
 	private readonly empty = h("div", { class: "as-empty", hidden: true });
 
@@ -173,11 +172,6 @@ export class AstronomyViewport implements Viewport {
 			this.datePop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - this.datePop.offsetWidth - 8))}px`;
 			this.datePop.style.top = `${Math.min(r.bottom + 4, window.innerHeight - this.datePop.offsetHeight - 8)}px`;
 		});
-		const scaleSelect = h("select", { title: "Scale" }, h("option", { value: "log", selected: true }, "Log scale"), h("option", { value: "linear" }, "To scale"));
-		scaleSelect.addEventListener("change", () => {
-			this.scale = scaleSelect.value as ScaleKind;
-			this.draw();
-		});
 		this.systemSelect.addEventListener("change", () => {
 			this.system = this.systemSelect.value;
 			this.selected = this.system;
@@ -201,23 +195,22 @@ export class AstronomyViewport implements Viewport {
 			const f = this.focusBody();
 			if (f?.given.parent) this.select(f.given.parent);
 		});
-		this.modeSelect.addEventListener("change", () => this.setMode(this.modeSelect.value === "3d" ? "3d" : "top"));
+		this.modeSelect.addEventListener("change", () => this.setMode(this.modeSelect.value === "top" ? "top" : "3d"));
 		this.sizeSelect.addEventListener("change", () => {
 			this.sizes = this.sizeSelect.value === "true" ? "true" : "enlarged";
 			this.draw();
 		});
 		this.toolbar = [
 			this.systemSelect,
-			h("button", { type: "button", title: "Step back", onclick: () => this.setT((this.t ?? 0) - this.step) }, "◀"),
+			h("button", { type: "button", title: "Step back", onclick: () => this.setT((this.t ?? 0) - this.step) }, stepBackIcon()),
 			this.playBtn,
-			h("button", { type: "button", title: "Step forward", onclick: () => this.setT((this.t ?? 0) + this.step) }, "▶|"),
+			h("button", { type: "button", title: "Step forward", onclick: () => this.setT((this.t ?? 0) + this.step) }, stepForwardIcon()),
 			this.stepSelect,
 			h("label", { class: "as-day-label" }, this.tInput),
 			this.displaySelect,
 			this.dateBtn,
 			this.datePop,
 			h("button", { type: "button", title: "Go to the timeline's current moment", onclick: () => this.timeline && this.setT(this.timeline.cursors.current) }, "Now"),
-			scaleSelect,
 			this.modeSelect,
 			this.sizeSelect,
 		];
@@ -229,6 +222,7 @@ export class AstronomyViewport implements Viewport {
 			this.table,
 		);
 		this.orreryBox.append(this.upBtn, this.spaceNote);
+		this.orrery.style.display = "none";
 		new ResizeObserver(() => this.draw()).observe(this.orreryBox);
 		this.element.addEventListener("keydown", (e) => {
 			if (e.key === " " && !(e.target as Element).matches("input, select, textarea, button")) {
@@ -303,7 +297,7 @@ export class AstronomyViewport implements Viewport {
 				this.draw();
 			});
 		}
-		const mode = route[1] === "3d" ? "3d" : "top";
+		const mode = route[1] === "top" ? "top" : "3d";
 		if (mode !== this.mode) this.setMode(mode);
 		const id = route[0];
 		if (id && this.astro) this.select(id);
@@ -472,7 +466,7 @@ export class AstronomyViewport implements Viewport {
 		if (this.playing) this.stopPlay();
 		else {
 			this.playing = true;
-			this.playBtn.textContent = "⏸";
+			this.playBtn.replaceChildren(pauseIcon());
 			this.lastFrame = performance.now();
 			const tick = (now: number) => {
 				if (!this.playing) return;
@@ -488,7 +482,7 @@ export class AstronomyViewport implements Viewport {
 	private stopPlay(): void {
 		this.playing = false;
 		cancelAnimationFrame(this.frame);
-		this.playBtn.textContent = "▶";
+		this.playBtn.replaceChildren(playIcon());
 		if (this.t !== null) this.setT(Math.round(this.t));
 	}
 
@@ -529,6 +523,8 @@ export class AstronomyViewport implements Viewport {
 	}
 
 	private draw(): void {
+		// The box is also observed resizing as it leaves the page: nothing to draw then.
+		if (!this.element.isConnected) return;
 		if (this.mode === "3d") {
 			this.draw3d();
 			return;
@@ -548,7 +544,6 @@ export class AstronomyViewport implements Viewport {
 			positions: p,
 			focus: focus.uuid,
 			selected: this.selected,
-			scale: this.scale,
 			width: Math.max(200, rect.width),
 			height: Math.max(200, rect.height),
 			pick: (id) => this.select(id),
@@ -574,7 +569,6 @@ export class AstronomyViewport implements Viewport {
 			positions: p,
 			focus: focus.uuid,
 			selected: this.selected,
-			scale: this.scale,
 			sizes: this.sizes,
 			pick: (id) => this.select(id),
 		});
@@ -613,7 +607,7 @@ export class AstronomyViewport implements Viewport {
 							h("td", null, b.given.orbit && valueOf(d, "eccentricity") !== null ? String(Number(valueOf(d, "eccentricity")!.toPrecision(4))) : ""),
 							h("td", null, v(valueOf(d, "solarDay"), "time")),
 							h("td", null, v(b.given.parent === null ? valueOf(d, "totalMass") : valueOf(d, "mass"), "mass")),
-							h("td", { class: `as-warn${b.warnings.some((w) => w.severity === "error") ? " as-error" : ""}` }, b.warnings.length > 0 ? h("span", { title: b.warnings.map((w) => w.message).join("\n") }, "⚠") : null),
+							h("td", { class: `as-warn${b.warnings.some((w) => w.severity === "error") ? " as-error" : ""}` }, b.warnings.length > 0 ? h("span", { role: "img", "aria-label": "Warnings", title: b.warnings.map((w) => w.message).join("\n") }, warningIcon()) : null),
 						);
 					}),
 				),
@@ -622,7 +616,7 @@ export class AstronomyViewport implements Viewport {
 	}
 
 	private writeRoute(): void {
-		const route = `#/a${this.selected ? `/${this.selected}` : ""}${this.selected && this.mode === "3d" ? "/3d" : ""}`;
+		const route = `#/a${this.selected ? `/${this.selected}` : ""}${this.selected && this.mode === "top" ? "/top" : ""}`;
 		if (location.hash.startsWith("#/a") && location.hash !== route) history.replaceState(history.state, "", route);
 	}
 }

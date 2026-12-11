@@ -73,13 +73,13 @@ export function placeFrame(s: Solution, f: Frame, t: number): Placed | null {
 }
 
 /** The place at a latitude and longitude, degrees, on a sphere of radius r: east, north, up. */
-function topocentric(centre: Vec3, fixed: Axes, r: number, latDeg: number, lonDeg: number): Placed {
+function topocentric(center: Vec3, fixed: Axes, r: number, latDeg: number, lonDeg: number): Placed {
 	const lat = latDeg * RAD, lon = lonDeg * RAD;
 	const cl = Math.cos(lat), sl = Math.sin(lat), co = Math.cos(lon), so = Math.sin(lon);
 	const up = fromAxes(fixed, [cl * co, cl * so, sl]);
 	const east = fromAxes(fixed, [-so, co, 0]);
 	const north = fromAxes(fixed, [-sl * co, -sl * so, cl]);
-	return { origin: add(centre, scale(up, r)), axes: [east, north, up] };
+	return { origin: add(center, scale(up, r)), axes: [east, north, up] };
 }
 
 /** A point of the system's frame, seen in a placed frame. */

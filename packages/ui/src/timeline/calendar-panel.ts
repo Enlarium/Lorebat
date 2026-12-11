@@ -13,6 +13,7 @@ import type { AstronomyInfo, CalendarDraft, CalendarPreview, EntityData, MonthDr
 import { valueOf } from "@lorebat/engine/orbits";
 import { dayOf, formatCounter, formatDay, formatDuration, monthLength, monthStart, startOf, weekday, yearOf, yearStart, type CalendarView } from "@lorebat/engine/calendar";
 import { clear, h } from "../dom.js";
+import { addIcon, nextIcon, previousIcon, unsavedIcon } from "../icons.js";
 import { run } from "../commands.js";
 import { button, checkbox, choose, field, intInput, listEditor, select, textInput } from "../form.js";
 import { pickPage } from "../wiki/picker.js";
@@ -94,14 +95,14 @@ export class CalendarPanel {
 					h(
 						"li",
 						null,
-						h("button", { type: "button", class: "cal-entry", "aria-pressed": String(c.id === this.selected), onclick: () => void this.select(c.id) }, c.name, c.id === this.selected && this.dirty ? " •" : ""),
+						h("button", { type: "button", class: "cal-entry", "aria-pressed": String(c.id === this.selected), onclick: () => void this.select(c.id) }, c.name, c.id === this.selected && this.dirty ? [" ", unsavedIcon()] : null),
 					),
 				),
 			),
 			h(
 				"div",
 				{ class: "cal-list-actions" },
-				button("+ New", () => void this.create(null)),
+				button([addIcon(), " New"], () => void this.create(null)),
 				current ? button("Duplicate", () => void this.create(current)) : null,
 				current ? button("Delete", () => void this.remove(current), { class: "danger", disabled: cals.length < 2 }) : null,
 			),
@@ -354,7 +355,7 @@ export class CalendarPanel {
 				listEditor({
 					items: d.weekdays,
 					min: 1,
-					addLabel: "+ Add weekday",
+					addLabel: "Add weekday",
 					create: () => `Day ${d.weekdays.length + 1}`,
 					onChange: (items) => {
 						d.weekdays = items;
@@ -423,7 +424,7 @@ export class CalendarPanel {
 				),
 				listEditor<{ name: string; event: Uuid; firstYear?: number }>({
 					items: yn.boundaries,
-					addLabel: "+ Add era",
+					addLabel: "Add era",
 					create: () => ({ name: `Era ${yn.boundaries.length + 1}`, event: "" }),
 					onChange: (items) => {
 						yn.boundaries = items;
@@ -466,7 +467,7 @@ export class CalendarPanel {
 			listEditor<MonthDraft>({
 				items: d.months,
 				min: 1,
-				addLabel: "+ Add month",
+				addLabel: "Add month",
 				create: () => ({ id: crypto.randomUUID(), name: `Month ${d.months.length + 1}`, length: 30 }),
 				onChange: (items) => {
 					d.months = items;
@@ -541,7 +542,7 @@ export class CalendarPanel {
 			h("p", { class: "hint" }, "Every rule that matches a year adds its days to its month: every 4, then −1 every 100, then +1 every 400 gives the Gregorian rule. A year matches when (year − offset) is a multiple of every."),
 			listEditor({
 				items: d.leapRules,
-				addLabel: "+ Add leap rule",
+				addLabel: "Add leap rule",
 				create: () => ({ every: 4, offset: 0, month: d.months.at(-1)!.id, days: 1 }),
 				onChange: (items) => {
 					d.leapRules = items;
@@ -640,7 +641,7 @@ export class CalendarPanel {
 		clear(
 			this.previewBox,
 			h("h3", null, "Preview"),
-			h("div", { class: "cal-year-nav" }, button("‹", () => go(-1), { disabled: y <= first, class: "icon", title: "Previous year" }), yearBox, button("›", () => go(1), { disabled: y >= last, class: "icon", title: "Next year" })),
+			h("div", { class: "cal-year-nav" }, button(previousIcon(), () => go(-1), { disabled: y <= first, class: "icon", title: "Previous year" }), yearBox, button(nextIcon(), () => go(1), { disabled: y >= last, class: "icon", title: "Next year" })),
 			h("p", { class: "hint" }, `Starts ${formatDay(v, start).text}, ${v.names.weekdays[weekday(t, start)] ?? ""}; ${length} days, from ${formatCounter(startOf(v.clock, start), false)}.`),
 			h("table", { class: "cal-months" }, h("thead", null, h("tr", null, h("th", null, "Month"), h("th", null, "Days"), h("th", null, "Starts on"))), h("tbody", null, rows)),
 		);

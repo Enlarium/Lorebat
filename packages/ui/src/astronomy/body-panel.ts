@@ -53,7 +53,7 @@ export function childDraft(parent: BodyInfo, siblings: BodyInfo[], t: number): B
 	return { name, parent: parent.uuid, ...fields, orbit } as BodyDraft;
 }
 
-/** A new system: a Sun-like star at its centre. */
+/** A new system: a Sun-like star at its center. */
 export function systemDraft(): BodyDraft {
 	return { name: "New star", parent: null, ...template("sun"), age: { m: 46, e: -1, unit: "gigayear" } } as BodyDraft;
 }
@@ -166,7 +166,7 @@ export class BodyPanel {
 					)
 				: null,
 			central
-				? field(helpLabel("parent"), h("span", { class: "hint" }, "Nothing: it is the centre of its system."))
+				? field(helpLabel("parent"), h("span", { class: "hint" }, "Nothing"))
 				: field(
 						helpLabel("parent"),
 						select(
@@ -185,26 +185,26 @@ export class BodyPanel {
 			field(helpLabel("handwave"), checkbox(d.handwave, (v) => {
 				d.handwave = v;
 				update();
-			}), h("span", { class: "hint" }, "story over physics: errors only")),
+			}), h("span", { class: "hint" }, "ignore warnings")),
 		);
 
 		clear(
 			this.element,
 			h("h2", null, `${typeLabel(b.given.class, b.given.subtype)}: ${b.given.name}`),
-			this.offers(b),
-			identity,
-			classSections(d, kit),
-			moved,
-			message,
 			h(
 				"div",
-				{ class: "editor-actions" },
-				button("Delete", () => void this.remove(b), { class: "danger" }),
+				{ class: "editor-actions as-top-actions" },
+				b.given.class === "belt" ? null : button("Add orbiting body", () => void this.addChild(b)),
 				h("span", { class: "spacer" }),
 				revertBtn,
 				saveBtn,
 			),
-			b.given.class === "belt" ? null : h("div", { class: "cal-list-actions" }, button("+ Body orbiting it", () => void this.addChild(b))),
+			moved,
+			message,
+			this.offers(b),
+			identity,
+			classSections(d, kit),
+			h("section", { class: "as-danger" }, h("h3", null, "Danger"), button("Delete", () => void this.remove(b), { class: "danger" })),
 		);
 		update();
 	}

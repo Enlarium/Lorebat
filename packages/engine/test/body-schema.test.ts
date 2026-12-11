@@ -63,7 +63,7 @@ describe("body schema", () => {
 			["central body with an orbit", { ...sun, orbit: earth.orbit }],
 			["orbiting body without an orbit", { ...earth, orbit: undefined }],
 			["age off the central body", { ...earth, age: q(1, 0, "gigayear") }],
-			["belt at the centre", { ...sun, class: "belt", subtype: "belt", belt: { innerRadius: q(1, 0, "au"), outerRadius: q(2, 0, "au"), mass: q(1, 20, "kg"), composition: "rock" } }],
+			["belt at the center", { ...sun, class: "belt", subtype: "belt", belt: { innerRadius: q(1, 0, "au"), outerRadius: q(2, 0, "au"), mass: q(1, 20, "kg"), composition: "rock" } }],
 			["unknown class", { ...earth, class: "planet" }],
 			["old kind field", { ...earth, kind: "planet" }],
 			["giant without a subtype", { ...earth, class: "giant" }],

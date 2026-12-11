@@ -1,15 +1,14 @@
 // The orrery: a top-down SVG view of one body and its neighbourhood, on the shown day
 // (docs/design/astronomy.md#display). Drawn whole on each new set of positions.
 //
-// Distances are mapped radially from the focus, so only shapes centred on it keep their form. Every
-// orbit, belt and ring within MAX_RELATION of the focus (relation.ts) is drawn, mapped point by
-// point, fainter the less related it is: around the focus they are exact, farther off lopsided.
+// Distances are drawn to scale from the focus. Every orbit, belt and ring within MAX_RELATION of
+// the focus (relation.ts) is drawn, fainter the less related it is.
 // The scale fits the focus's own orbit and its satellites'; what lies beyond runs off the edge. The
 // habitable zone is drawn only for the focus itself, as a ring around the centre.
 import type { AstronomyInfo, AstronomyPositions, BodyInfo, Uuid } from "@lorebat/protocol";
 import { valueOf } from "@lorebat/engine/orbits";
 import { svg } from "../dom.js";
-import { fitScale, project, radial, type ScaleKind } from "./scale.js";
+import { fitScale, project, radial } from "./scale.js";
 import { showShort } from "./quantity.js";
 import { fade, relations } from "./relation.js";
 
@@ -19,7 +18,6 @@ export interface OrreryContext {
 	/** The body at the centre. */
 	focus: Uuid;
 	selected: Uuid | null;
-	scale: ScaleKind;
 	width: number;
 	height: number;
 	pick(id: Uuid): void;
@@ -45,30 +43,24 @@ export function renderOrrery(root: SVGSVGElement, ctx: OrreryContext): void {
 	const satellites = focus.children.map((c) => byId.get(c)).filter((c): c is BodyInfo => !!c && at.has(c.uuid));
 	const rel = (x: number, y: number): [number, number] => [x - centre.x, y - centre.y];
 
-	// Fit the farthest point of the direct satellites' orbits and of the focus's own; with no
-	// satellites, the inner tenth goes to the parent's distance.
+	// Fit the farthest point of the direct satellites' orbits and of the focus's own.
 	let farthest = 0;
-	let nearest = Infinity;
 	for (const [x, y] of centre.orbit ?? []) farthest = Math.max(farthest, Math.hypot(...rel(x, y)));
 	if (parentAt) {
-		const d = Math.hypot(...rel(parentAt.x, parentAt.y));
-		farthest = Math.max(farthest, d);
-		if (d > 0 && satellites.length === 0) nearest = d;
+		farthest = Math.max(farthest, Math.hypot(...rel(parentAt.x, parentAt.y)));
 	}
 	for (const body of satellites) {
 		const p = at.get(body.uuid)!;
 		for (const [x, y] of p.orbit ?? [[p.x, p.y]]) farthest = Math.max(farthest, Math.hypot(...rel(x, y)));
-		const peri = valueOf(body.derived, "periapsis") ?? valueOf(body.derived, "innerRadius");
-		if (peri !== null) nearest = Math.min(nearest, peri);
 		const outer = valueOf(body.derived, "outerRadius");
 		if (outer !== null) farthest = Math.max(farthest, outer);
 	}
 	const radius = Math.min(width, height) / 2 - 24;
-	const scale = fitScale(ctx.scale, Number.isFinite(nearest) ? nearest : farthest / 10, farthest, radius);
+	const scale = fitScale(farthest, radius);
 	const toPx = (x: number, y: number) => project(scale, ...rel(x, y));
 	const fx = (n: number) => n.toFixed(1);
 
-	// The focus's habitable zone, when it gives light: centred on it, where the mapping is exact.
+	// The focus's habitable zone, when it gives light: centred on it.
 	const hzInner = valueOf(focus.derived, "habitableZoneInner"), hzOuter = valueOf(focus.derived, "habitableZoneOuter");
 	if (hzInner !== null && hzOuter !== null && hzInner <= scale.extent) {
 		const r1 = radial(scale, hzInner);
@@ -145,7 +137,7 @@ export function renderOrrery(root: SVGSVGElement, ctx: OrreryContext): void {
 		svg(
 			"text",
 			{ x: -width / 2 + 8, y: height / 2 - 8, class: "as-scale-label" },
-			`${scale.kind === "log" ? "Log scale" : "To scale"} · edge ${showShort(scale.extent, "length")}`,
+			`To scale · edge ${showShort(scale.extent, "length")}`,
 		),
 	);
 }

@@ -5,6 +5,7 @@
 import type { BodyDerived, BodyDraft, BodyWarning, Severity, Value, ValueId } from "@lorebat/protocol";
 import { COMPOSITION_LABELS, LIFE_STAGE_LABELS, PINNED_TOLERANCE, TRAIT_LABELS, typeLabel } from "@lorebat/engine/orbits";
 import { h } from "../dom.js";
+import { pinIcon, warningIcon } from "../icons.js";
 import { helpLabel } from "./field-help.js";
 import { formatCounter } from "@lorebat/engine/calendar";
 import { formatSci, showValue, type Shown } from "./quantity.js";
@@ -77,8 +78,8 @@ function badge(v: Value): Node {
 	return h(
 		"span",
 		{ class: `as-state as-state-${v.state}`, title: v.state === "pinned" ? "Pinned: holds still while other values change" : "A default: holds still until a pin needs it to give way" },
-		v.state === "pinned" ? "📌 pinned" : "default",
-		far ? h("span", { class: "as-far", title: `${Math.round(Math.abs(off) * 100)} % ${off > 0 ? "above" : "below"} what the model gives` }, " ⚠") : null,
+		v.state === "pinned" ? [pinIcon(), " pinned"] : "default",
+		far ? h("span", { class: "as-far", title: `${Math.round(Math.abs(off) * 100)} % ${off > 0 ? "above" : "below"} what the model gives` }, " ", warningIcon()) : null,
 	);
 }
 

@@ -84,20 +84,13 @@ describe("unit conversion in inputs", () => {
 
 describe("orrery scale", () => {
 	it("is linear to scale", () => {
-		const s = fitScale("linear", 1, 100, 200);
+		const s = fitScale(100, 200);
 		expect(radial(s, s.extent)).toBeCloseTo(200);
 		expect(radial(s, s.extent / 2)).toBeCloseTo(100);
 	});
 
-	it("keeps inner orbits apart on a log scale", () => {
-		const s = fitScale("log", 0.39 * AU, 30 * AU, 200);
-		expect(radial(s, s.extent)).toBeCloseTo(200);
-		expect(radial(s, 0.39 * AU)).toBeGreaterThan(30);
-		expect(radial(s, 1 * AU)).toBeLessThan(radial(s, 1.5 * AU));
-	});
-
 	it("projects with y up", () => {
-		const s = fitScale("linear", 1, 100, 100);
+		const s = fitScale(100, 100);
 		const [x, y] = project(s, 0, 50);
 		expect(x).toBeCloseTo(0);
 		expect(y).toBeLessThan(0);
@@ -105,46 +98,13 @@ describe("orrery scale", () => {
 });
 
 describe("3D scale", () => {
-	it("keeps directions and orders distances", () => {
-		for (const kind of ["log", "linear"] as const) {
-			const s = fitSpace(kind, 1e8, 1e12);
-			const p = toScene(s, [3e10, -4e10, 1e9]);
-			const r = Math.hypot(...p);
-			expect(p[0] / r).toBeCloseTo(3e10 / Math.hypot(3e10, 4e10, 1e9), 12);
-			let last = 0;
-			for (const d of [1e6, 1e8, 1e10, 1e12]) {
-				const x = toScene(s, [d, 0, 0])[0];
-				expect(x).toBeGreaterThan(last);
-				last = x;
-			}
-			expect(toScene(s, [1e12, 0, 0])[0]).toBeCloseTo(100, 9);
-			expect(toScene(s, [0, 0, 0])).toEqual([0, 0, 0]);
-		}
-	});
-
-	it("sizes a body by the local stretch", () => {
-		const log = fitSpace("log", 1e8, 1e12);
-		// A small length near r maps to about its size times the slope of the mapping there.
-		const at = 5e9, len = 1e6;
-		const slope = (toScene(log, [at + len, 0, 0])[0] - toScene(log, [at, 0, 0])[0]) / len;
-		expect(sizeAt(log, at, len) / (slope * len)).toBeCloseTo(1, 3);
-		expect(sizeAt(fitSpace("linear", 1, 1e12), 0, 1e10)).toBeCloseTo(1, 12);
-	});
-
-	it("sizes a ring around the focus as its points are mapped", () => {
-		// The habitable zone's radii: exact for a ring around the focus, on either scale.
-		for (const kind of ["log", "linear"] as const) {
-			const s = fitSpace(kind, 1e8, 1e12);
-			for (const a of [0, 1, 2.5]) {
-				const p = toScene(s, [3e10 * Math.cos(a), 3e10 * Math.sin(a), 0]);
-				expect(Math.hypot(...p)).toBeCloseTo(radial(s, 3e10), 9);
-			}
-		}
-		// On a linear scale a ring around any point keeps its radius.
-		const lin = fitSpace("linear", 1, 1e12);
-		const c = toScene(lin, [5e11, 0, 0]);
-		const q = toScene(lin, [5e11 + 1e10, 0, 0]);
-		expect(q[0] - c[0]).toBeCloseTo(radial(lin, 1e10), 9);
+	it("keeps directions and proportions", () => {
+		const s = fitSpace(1e12);
+		const p = toScene(s, [3e10, -4e10, 1e9]);
+		expect(p[0] / Math.hypot(...p)).toBeCloseTo(3e10 / Math.hypot(3e10, 4e10, 1e9), 12);
+		expect(toScene(s, [1e12, 0, 0])[0]).toBeCloseTo(100, 9);
+		expect(toScene(s, [0, 0, 0])).toEqual([0, 0, 0]);
+		expect(sizeAt(s, 1e10)).toBeCloseTo(1, 12);
 	});
 });
 

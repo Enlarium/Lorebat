@@ -15,6 +15,7 @@ import type { WikiInfo } from "@lorebat/protocol";
 import type { SaveState } from "@lorebat/storage-fsa";
 import type { OpenProject } from "./project.js";
 import { clear, h } from "./dom.js";
+import { closeIcon, logoIcon, nextIcon, previousIcon } from "./icons.js";
 import { run } from "./commands.js";
 import { WikiViewport } from "./wiki/app.js";
 import { pageLink } from "./wiki/page.js";
@@ -87,8 +88,8 @@ export class App {
 
 	// Top bar
 	private readonly title = h("a", { href: "#/", class: "project-name" });
-	private readonly backBtn = h("button", { type: "button", title: "Back (Alt+←)", "aria-label": "Back", onclick: () => history.back() }, "‹");
-	private readonly forwardBtn = h("button", { type: "button", title: "Forward (Alt+→)", "aria-label": "Forward", onclick: () => history.forward() }, "›");
+	private readonly backBtn = h("button", { type: "button", title: "Back (Alt+←)", "aria-label": "Back", onclick: () => history.back() }, previousIcon());
+	private readonly forwardBtn = h("button", { type: "button", title: "Forward (Alt+→)", "aria-label": "Forward", onclick: () => history.forward() }, nextIcon());
 	private readonly searchBox = h("input", { type: "search", placeholder: "Search…", class: "search", "aria-label": "Search the project" });
 	private readonly searchResults = h("ul", { class: "search-dropdown", hidden: true });
 	private readonly viewBtn = h("button", { type: "button", onclick: () => this.setViewMode(true) }, "View");
@@ -122,7 +123,7 @@ export class App {
 		"aside",
 		{ class: "editor-panel", "aria-label": "Open editor", hidden: true },
 		this.panelResizer,
-		h("button", { type: "button", class: "panel-close", title: "Close the editor", "aria-label": "Close the editor", onclick: () => this.closeEditor() }, "×"),
+		h("button", { type: "button", class: "panel-close", title: "Close the editor", "aria-label": "Close the editor", onclick: () => this.closeEditor() }, closeIcon()),
 		this.panelBody,
 	);
 	private readonly banner = h("div", { class: "banner", hidden: true });
@@ -174,7 +175,7 @@ export class App {
 			h(
 				"header",
 				{ class: "topbar" },
-				h("a", { href: "#/", class: "app-icon", title: "Lorebat", "aria-label": "Home" }, logo()),
+				h("a", { href: "#/", class: "app-icon", title: "Lorebat", "aria-label": "Home" }, logoIcon()),
 				this.title,
 				h("div", { class: "history-nav" }, this.backBtn, this.forwardBtn),
 				h("div", { class: "search-wrap" }, this.searchBox, this.searchResults),
@@ -508,17 +509,4 @@ export class App {
 			void this.history("history.redo");
 		}
 	};
-}
-
-/** The app icon: a small bat over an open book. */
-function logo(): SVGSVGElement {
-	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-	svg.setAttribute("viewBox", "0 0 24 24");
-	svg.setAttribute("width", "22");
-	svg.setAttribute("height", "22");
-	svg.setAttribute("aria-hidden", "true");
-	svg.innerHTML =
-		'<path fill="currentColor" d="M12 4.2c.5.9 1.1 1.4 1.7 1.4.3-.7.8-1.2 1.4-1.6-.1.9.1 1.6.6 2.1 1.9-.7 4-.6 6.3.5-1.4.4-2.3 1.2-2.6 2.4-1-.6-2-.6-2.8 0-.3-.8-.9-1.3-1.7-1.4-.6.8-1.6 1.4-2.9 1.6-1.3-.2-2.3-.8-2.9-1.6-.8.1-1.4.6-1.7 1.4-.8-.6-1.8-.6-2.8 0C4.3 7.8 3.4 7 2 6.6c2.3-1.1 4.4-1.2 6.3-.5.5-.5.7-1.2.6-2.1.6.4 1.1.9 1.4 1.6.6 0 1.2-.5 1.7-1.4z"/>' +
-		'<path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M3 12.5c3-.9 6-.6 9 1.2 3-1.8 6-2.1 9-1.2v7c-3-.9-6-.6-9 1.2-3-1.8-6-2.1-9-1.2z M12 13.7v7"/>';
-	return svg;
 }

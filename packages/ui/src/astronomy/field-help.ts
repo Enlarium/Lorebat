@@ -2,6 +2,7 @@
 // (docs/design/astronomy.md#field-help). The text is the kernel's catalog.
 import { helpFor, type CatalogEntry, type Provenance } from "@lorebat/engine/orbits";
 import { h } from "../dom.js";
+import { externalLinkIcon } from "../icons.js";
 import { renderTex } from "./math.js";
 
 const PROVENANCE: Record<Provenance, string> = {
@@ -22,7 +23,7 @@ export function helpCard(entry: CatalogEntry): HTMLElement {
 		h("p", { class: "as-help-provenance hint" }, PROVENANCE[entry.provenance]),
 		entry.formula ? renderTex(entry.formula) : null,
 		entry.legend ? h("p", { class: "as-help-legend hint" }, entry.legend) : null,
-		entry.source ? h("a", { class: "as-help-source", href: entry.source.url, target: "_blank", rel: "noopener noreferrer" }, `${entry.source.label} ↗`) : null,
+		entry.source ? h("a", { class: "as-help-source", href: entry.source.url, target: "_blank", rel: "noopener noreferrer" }, `${entry.source.label} `, externalLinkIcon()) : null,
 	);
 }
 
