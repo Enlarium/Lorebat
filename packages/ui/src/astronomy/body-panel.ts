@@ -9,11 +9,15 @@ import type { AstronomyInfo, BodyClass, BodyDerived, BodyDraft, BodyInfo, BodySu
 import { CLASS_LABELS, CLASS_SUBTYPES, SUBTYPE_LABELS, solve, template, typeLabel, valueOf, type BodyRecord } from "@lorebat/engine/orbits";
 import { clear, h } from "../dom.js";
 import { run } from "../commands.js";
-import { button, checkbox, field, select, textInput } from "../form.js";
+import { button, checkbox, field, select, textInput } from "../ui/form.js";
+import { loading, empty } from "../ui/message.js";
+import { bodyIcon } from "../icons.js";
+import type { Utility, UtilityAction, UtilityMode, UtilityPart, UtilityRemove, UtilityState } from "../utility/utility.js";
 import { classSections } from "./class-fields.js";
 import { changeClass, draftOf, parseDraft, stable, type Draft } from "./draft.js";
 import { helpLabel } from "./field-help.js";
 import { FieldKit } from "./fields.js";
+import { StaleGuard } from "../utility/stale.js";
 
 export { parseDraft, stable };
 
@@ -64,27 +68,67 @@ export function systemDraft(): BodyDraft {
 
 const ORIGINS: [FormationOrigin | "", string][] = [["", "Native"], ["captured", "Captured"], ["impact", "Impact"], ["accreted", "Accreted"], ["artificial", "Artificial"]];
 
-export class BodyPanel {
-	readonly element = h("div", { class: "editor as-body-panel" });
+/** The Body inspector: the viewer is its View part, this editor its Edit part. */
+export class BodyPanel implements Utility {
+	readonly id = "body";
+	readonly label = "Body";
+	readonly kind = "inspector" as const;
+	readonly commit = "draft" as const;
+	readonly defaultTab = "view" as const;
+	readonly icon = bodyIcon;
+	readonly element = h("div", { class: "as-body-panel" });
+	readonly edit: UtilityPart = this;
 	private draft: Draft | null = null;
 	private draftOf: Uuid | null = null;
-	private stale = false;
+	private readonly guard: StaleGuard;
+	private notify: () => void = () => undefined;
+	private current: UtilityState = { dirty: false, valid: true };
 
-	constructor(private readonly host: BodyPanelHost) {
-		this.element.addEventListener("focusout", (e) => {
-			if (this.stale && !this.element.contains(e.relatedTarget as Node | null)) {
-				this.stale = false;
-				this.render();
-			}
-		});
+	constructor(
+		private readonly host: BodyPanelHost,
+		readonly view: UtilityPart,
+	) {
+		this.guard = new StaleGuard(this.element, () => this.render());
+	}
+
+	bind(update: () => void): void {
+		this.notify = update;
 	}
 
 	refresh(): void {
-		if (this.element.contains(document.activeElement) && document.activeElement?.matches("input, select, textarea")) {
-			this.stale = true;
-			return;
-		}
+		this.guard.request();
+	}
+
+	state(): UtilityState {
+		return this.current;
+	}
+
+	subject(mode: UtilityMode): string | null {
+		const b = this.body();
+		// The View part's sheet has its own heading.
+		return mode === "edit" && b ? `${typeLabel(b.given.class, b.given.subtype)}: ${b.given.name}` : null;
+	}
+
+	actions(mode: UtilityMode): UtilityAction[] {
+		const b = this.body();
+		if (mode !== "edit" || !b || b.given.class === "belt") return [];
+		return [{ label: "Add orbiting body", run: () => this.addChild(b) }];
+	}
+
+	remove(): UtilityRemove | null {
+		const b = this.body();
+		if (!b) return null;
+		return { label: "Delete", confirm: b.children.length === 0 ? `Delete ${b.given.name}?` : null, run: () => this.deleteBody(b) };
+	}
+
+	revert(): void {
+		this.draft = null;
 		this.render();
+	}
+
+	async save(): Promise<boolean> {
+		const b = this.body();
+		return b ? this.saveBody(b) : false;
 	}
 
 	private body(): BodyInfo | null {
@@ -97,11 +141,11 @@ export class BodyPanel {
 		const b = this.body();
 		if (!astro || !b) this.host.preview(null, null);
 		if (!astro) {
-			clear(this.element, h("h2", null, "Body"), h("p", { class: "hint" }, "Loading…"));
+			clear(this.element, loading());
 			return;
 		}
 		if (!b) {
-			clear(this.element, h("h2", null, "Body"), h("p", { class: "hint" }, "Select a body in the list or the orrery to edit it."));
+			clear(this.element, empty("Select a body in the list or the orrery to edit it."));
 			return;
 		}
 		if (this.draftOf !== b.uuid || !this.draft) {
@@ -111,20 +155,14 @@ export class BodyPanel {
 		const d = this.draft;
 		const message = h("p", { class: "hint validity" });
 		const moved = h("p", { class: "hint as-moved" });
-		const saveBtn = button("Save", () => void this.save(b), { class: "primary" });
-		const revertBtn = button("Revert", () => {
-			this.draft = null;
-			this.render();
-		});
 		// The draft solved with the rest of the system, or the stored body while it doesn't parse.
 		let preview: BodyPreview = { given: b.given, derived: b.derived, warnings: b.warnings, moved: [] };
 		const update = () => {
 			const r = parseDraft(d, b.given.aliases);
 			message.textContent = r.ok ? "" : r.message;
 			const changed = r.ok ? stable(r.value) !== stable(b.given) : true;
-			saveBtn.disabled = !r.ok || !changed;
 			const pending = JSON.stringify(d) !== JSON.stringify(draftOf(b));
-			revertBtn.disabled = !pending;
+			this.current = { dirty: pending || (r.ok && changed), valid: r.ok, message: r.ok ? "" : r.message };
 			if (r.ok) {
 				const solved = previewOf(astro, b.uuid, r.value);
 				if (solved) preview = { given: r.value, ...solved };
@@ -132,6 +170,7 @@ export class BodyPanel {
 			moved.textContent = pending && preview.moved.length > 0 ? `This moves ${preview.moved.length === 1 ? "the orbit" : `${preview.moved.length} orbits`} of ${namesOf(astro, preview.moved)}.` : "";
 			kit.refresh(preview.derived);
 			this.host.preview(b.uuid, pending ? preview : null);
+			this.notify();
 		};
 		const render = () => this.render();
 		const kit = new FieldKit(b.uuid, d, update, render);
@@ -194,21 +233,11 @@ export class BodyPanel {
 
 		clear(
 			this.element,
-			h("h2", null, `${typeLabel(b.given.class, b.given.subtype)}: ${b.given.name}`),
-			h(
-				"div",
-				{ class: "editor-actions as-top-actions" },
-				b.given.class === "belt" ? null : button("Add orbiting body", () => void this.addChild(b)),
-				h("span", { class: "spacer" }),
-				revertBtn,
-				saveBtn,
-			),
 			moved,
 			message,
 			this.offers(b),
 			identity,
 			classSections(d, kit),
-			h("section", { class: "as-danger" }, h("h3", null, "Danger"), button("Delete", () => void this.remove(b), { class: "danger" })),
 		);
 		update();
 	}
@@ -225,19 +254,19 @@ export class BodyPanel {
 		return out.length > 0 ? h("div", { class: "as-offers" }, out) : null;
 	}
 
-	private async save(b: BodyInfo): Promise<void> {
-		if (!this.draft) return;
+	private async saveBody(b: BodyInfo): Promise<boolean> {
+		if (!this.draft) return false;
 		const r = parseDraft(this.draft, b.given.aliases);
-		if (!r.ok) return;
+		if (!r.ok) return false;
 		const res = await run(this.host.client, "body.edit", { body: b.uuid, draft: r.value });
 		if (res.status === "committed") {
 			this.draft = null;
 			this.render();
 		}
+		return res.status === "committed";
 	}
 
-	private async remove(b: BodyInfo): Promise<void> {
-		if (b.children.length === 0 && !window.confirm(`Delete ${b.given.name}?`)) return;
+	private async deleteBody(b: BodyInfo): Promise<void> {
 		const r = await run(this.host.client, "body.delete", { body: b.uuid });
 		if (r.status === "committed") this.host.select(b.given.parent);
 	}

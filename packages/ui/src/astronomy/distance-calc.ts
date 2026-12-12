@@ -4,6 +4,9 @@ import type { EngineClient } from "@lorebat/client";
 import type { AstronomyDistance, AstronomyInfo, Uuid } from "@lorebat/protocol";
 import { valueOf } from "@lorebat/engine/orbits";
 import { clear, h } from "../dom.js";
+import { distanceIcon } from "../icons.js";
+import { empty, loading } from "../ui/message.js";
+import type { Utility, UtilityPart } from "../utility/utility.js";
 import { showValue } from "./quantity.js";
 
 export interface DistanceHost {
@@ -14,8 +17,13 @@ export interface DistanceHost {
 	t(): number | null;
 }
 
-export class DistanceCalculator {
-	readonly element = h("div", { class: "editor as-distance" });
+export class DistanceCalculator implements Utility {
+	readonly id = "distance";
+	readonly label = "Distance";
+	readonly kind = "calculator" as const;
+	readonly icon = distanceIcon;
+	readonly element = h("div", { class: "as-distance" });
+	readonly view: UtilityPart = this;
 	private a: Uuid | null = null;
 	private b: Uuid | null = null;
 	/** Bumped per request, so a slow answer never overwrites a newer one. */
@@ -37,7 +45,7 @@ export class DistanceCalculator {
 		const astro = this.host.astronomy();
 		const system = this.host.system();
 		if (!astro || system === null) {
-			clear(this.element, h("h2", null, "Distance"), h("p", { class: "hint" }, astro ? "No solar system yet." : "Loading…"));
+			clear(this.element, astro ? empty("No solar system yet.") : loading());
 			return;
 		}
 		const bodies = astro.bodies.filter((b) => b.system === system && b.given.class !== "belt");
@@ -59,7 +67,6 @@ export class DistanceCalculator {
 		else
 			clear(
 				this.element,
-				h("h2", null, "Distance"),
 				h("div", null, pick(this.a, (v) => (this.a = v), "First body"), " to ", pick(this.b, (v) => (this.b = v), "Second body")),
 				result,
 			);

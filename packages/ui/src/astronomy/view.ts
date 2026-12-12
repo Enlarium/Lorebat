@@ -17,33 +17,21 @@ import { typeLabel, valueOf } from "@lorebat/engine/orbits";
 import type { CalendarView } from "@lorebat/engine/calendar";
 import { run } from "../commands.js";
 import type { OpenProject } from "../project.js";
-import type { EditorEntry, Viewport } from "../shell.js";
+import type { Viewport } from "../shell.js";
+import { UtilityHost } from "../utility/host.js";
 import { clear, h, svg } from "../dom.js";
-import { bodyIcon, distanceIcon, occultationIcon, outIcon, pauseIcon, playIcon, skyPositionIcon, stepBackIcon, stepForwardIcon, systemIcon, warningIcon } from "../icons.js";
+import { outIcon, pauseIcon, playIcon, stepBackIcon, stepForwardIcon, warningIcon } from "../icons.js";
 import { DateButton } from "../date-button.js";
 import { LiveQuery } from "../timeline/live.js";
 import { BodyPanel, type BodyPreview } from "./body-panel.js";
 import { BodyViewer } from "./body-view.js";
 import { DistanceCalculator } from "./distance-calc.js";
-import { Inspector, type InspectorTab } from "./inspector.js";
 import { createSystem, SystemPanel } from "./system-panel.js";
 import { renderOrrery } from "./orrery.js";
 import { showShort, showValue } from "./quantity.js";
 import { SystemViewer } from "./system-view.js";
 import type { SizeKind, SpaceView } from "./space.js";
 import { OccultationCalculator, SkyCalculator } from "./sky-panel.js";
-
-/** What opens in the right column. */
-interface Panel {
-	readonly element: HTMLElement;
-	/** After the bodies, the system or the selection changed. */
-	refresh(): void;
-	/** After the shown instant changed, for those that follow it. */
-	timeChanged?(): void;
-	/** Shown and hidden, for those that keep a live query. */
-	open?(): void;
-	close?(): void;
-}
 
 /** A step of the shown instant: a key that keeps its meaning while the calendar loads or changes, a label and its length, s. */
 interface Step {
@@ -88,16 +76,7 @@ export function calendarSteps(v: CalendarView): Step[] {
 export class AstronomyViewport implements Viewport {
 	readonly element: HTMLElement;
 	readonly toolbar: Node[];
-	readonly editors: EditorEntry[] = [
-		{ id: "system", label: "System", kind: "inspector", icon: systemIcon },
-		{ id: "body", label: "Body", kind: "inspector", icon: bodyIcon },
-		{ id: "distance", label: "Distance", kind: "calculator", icon: distanceIcon },
-		{ id: "sky", label: "Sky position", kind: "calculator", icon: skyPositionIcon },
-		{ id: "occultations", label: "Occultations", kind: "calculator", icon: occultationIcon },
-	];
-	readonly panel = h("div", { class: "as-panel" });
-	openEditor: string | null = "body";
-	onEditorChange: (() => void) | null = null;
+	readonly utilities: UtilityHost;
 
 	private timeline: TimelineInfo | null = null;
 	private astro: AstronomyInfo | null = null;
@@ -143,12 +122,6 @@ export class AstronomyViewport implements Viewport {
 	private readonly table = h("div", { class: "as-tree" });
 	private readonly empty = h("div", { class: "as-empty", hidden: true });
 
-	private readonly bodyInspector: Inspector;
-	private tab: InspectorTab = "view";
-	private viewMode = false;
-	private readonly panels: Record<string, Panel>;
-	/** The panel open in the right column. */
-	private current: Panel | null = null;
 
 	constructor(private readonly project: OpenProject) {
 		this.stepSelect.addEventListener("change", () => {
@@ -209,27 +182,28 @@ export class AstronomyViewport implements Viewport {
 		});
 
 		const client = project.client;
-		const bodyPanel = new BodyPanel({
+		const bodyHost = {
 			client,
 			astronomy: () => this.astro,
 			selected: () => this.selected,
-			select: (id) => this.select(id),
+			select: (id: Uuid | null) => this.select(id),
 			t: () => this.t ?? 0,
-			preview: (id, value) => {
+			preview: (id: Uuid | null, value: BodyPreview | null) => {
 				this.preview = id !== null && value !== null ? { id, value } : null;
 				// Only the sheet follows: refreshing the editor would render it again.
-				if (this.current === this.bodyInspector && this.bodyInspector.showing === "view") this.current.refresh();
+				const open = this.utilities.open;
+				if (open?.id === "body" && this.utilities.mode(open) === "view") this.utilities.refresh();
 			},
-		});
-		const systemPanel = new SystemPanel({
+		};
+		const systemHost = {
 			client,
 			astronomy: () => this.astro,
 			system: () => this.system,
-			select: (id) => {
+			select: (id: Uuid | null) => {
 				this.system = id;
 				this.select(id);
 			},
-		});
+		};
 		const skyHost = {
 			client,
 			astronomy: () => this.astro,
@@ -238,40 +212,22 @@ export class AstronomyViewport implements Viewport {
 			setT: (t: number) => this.setT(t),
 			calendar: () => this.calendarView(),
 		};
-		const inspectorHost = {
-			tab: () => this.tab,
-			setTab: (tab: InspectorTab) => (this.tab = tab),
-			editable: () => !this.viewMode,
-		};
 		const systemViewer = new SystemViewer({ astronomy: () => this.astro, system: () => this.system, select: (id) => this.select(id) });
 		const bodyViewer = new BodyViewer({ astronomy: () => this.astro, selected: () => this.selected, preview: () => this.preview });
-		this.bodyInspector = new Inspector(inspectorHost, bodyViewer, bodyPanel);
-		this.panels = {
-			system: new Inspector(inspectorHost, systemViewer, systemPanel),
-			body: this.bodyInspector,
-			distance: new DistanceCalculator({ client, astronomy: () => this.astro, system: () => this.system, t: () => this.t }),
-			sky: new SkyCalculator(skyHost),
-			occultations: new OccultationCalculator(skyHost),
-		};
+		this.utilities = new UtilityHost(
+			[
+				new SystemPanel(systemHost, systemViewer),
+				new BodyPanel(bodyHost, bodyViewer),
+				new DistanceCalculator({ client, astronomy: () => this.astro, system: () => this.system, t: () => this.t }),
+				new SkyCalculator(skyHost),
+				new OccultationCalculator(skyHost),
+			],
+			"body",
+		);
 	}
 
 	// -----------------------------------------------------------------------
 	// Viewport
-
-	setViewMode(view: boolean): void {
-		this.viewMode = view;
-		if (this.current instanceof Inspector) this.current.refresh();
-	}
-
-	open(editor: string | null): void {
-		this.openEditor = editor;
-		const panel = (editor !== null ? this.panels[editor] : undefined) ?? null;
-		if (panel !== this.current) this.current?.close?.();
-		this.current = panel;
-		this.panel.replaceChildren(...(panel ? [panel.element] : []));
-		if (panel?.open) panel.open();
-		else panel?.refresh();
-	}
 
 	async show(route: string[]): Promise<void> {
 		const client = this.project.client;
@@ -291,7 +247,7 @@ export class AstronomyViewport implements Viewport {
 		const id = route[0];
 		if (id && this.astro) this.select(id);
 		else if (id) this.selected = id;
-		this.open(this.openEditor);
+		this.utilities.show(this.utilities.openId, false);
 		this.draw();
 	}
 
@@ -300,8 +256,7 @@ export class AstronomyViewport implements Viewport {
 		for (const l of [this.infoLive, this.astroLive, this.posLive]) l?.close();
 		this.infoLive = this.astroLive = this.posLive = null;
 		this.positions = null;
-		this.current?.close?.();
-		this.current = null;
+		this.utilities.suspend();
 		this.disposeSpace();
 	}
 
@@ -344,7 +299,7 @@ export class AstronomyViewport implements Viewport {
 		this.compiled = compiled;
 		this.renderSteps();
 		this.renderDate();
-		this.current?.timeChanged?.();
+		this.utilities.timeChanged();
 	}
 
 	/** The display calendar, once compiled; null for the counter or while it loads. */
@@ -373,7 +328,7 @@ export class AstronomyViewport implements Viewport {
 		this.renderTable();
 		this.requestPositions();
 		this.writeRoute();
-		this.current?.refresh();
+		this.utilities.refresh();
 	}
 
 	private select(id: Uuid | null): void {
@@ -407,7 +362,7 @@ export class AstronomyViewport implements Viewport {
 		this.t = span ? Math.min(span.max, Math.max(span.min, t)) : t;
 		this.renderDate();
 		this.requestPositions();
-		this.current?.timeChanged?.();
+		this.utilities.timeChanged();
 	}
 
 	/** The steps offered: the display calendar's units, or SI seconds without one. */

@@ -780,30 +780,6 @@ button.primary {
 	border-left: 1px solid var(--line);
 	font-size: 0.875rem;
 }
-.editor-panel-body {
-	height: 100%;
-	overflow: auto;
-	padding: 0.75rem 2.25rem 2rem 1rem;
-}
-.panel-close {
-	position: absolute;
-	z-index: 2;
-	top: 0.5rem;
-	right: 0.5rem;
-	width: 1.6rem;
-	height: 1.6rem;
-	padding: 0;
-	font-size: 1.1rem;
-	line-height: 1;
-	border-color: transparent;
-	background: none;
-	color: var(--muted);
-}
-.panel-close:hover {
-	border-color: var(--line);
-	background: var(--panel);
-	color: var(--fg);
-}
 .panel-resizer,
 .sidebar-resizer {
 	position: absolute;
@@ -919,44 +895,109 @@ button.primary {
 	}
 }
 
-/* Editors */
-.as-tabs {
+/* Utilities: the frame in the right column (utility/frame.ts) and what every utility shares. */
+.utility {
 	display: flex;
-	margin-bottom: 0.75rem;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
 }
-.as-tabs[hidden] {
+.utility-head {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.5rem 0.5rem 0.5rem 1rem;
+	border-bottom: 1px solid var(--line);
+}
+.utility .utility-title {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin: 0;
+	font-size: 0.95rem;
+	min-width: 0;
+}
+.utility-toggle {
+	display: flex;
+}
+.utility-toggle[hidden] {
 	display: none;
 }
-.editor h2 {
+.utility-close {
+	width: 1.6rem;
+	height: 1.6rem;
+	padding: 0;
+	font-size: 1.1rem;
+	line-height: 1;
+	border-color: transparent;
+	background: none;
+	color: var(--muted);
+}
+.utility-close:hover {
+	border-color: var(--line);
+	background: var(--panel);
+	color: var(--fg);
+}
+.utility-body {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 0.75rem 1rem 1.5rem;
+}
+.utility .utility-subject {
+	margin: 0 0 0.75rem;
+	font-size: 1.1rem;
+	text-transform: none;
+	letter-spacing: 0;
+	color: var(--fg);
+}
+.utility-foot {
+	padding: 0.6rem 1rem;
+	border-top: 1px solid var(--line);
+}
+.utility-foot .validity {
+	margin: 0 0 0.4rem;
+}
+.utility-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+.utility-foot[hidden],
+.utility .utility-subject[hidden] {
+	display: none;
+}
+.utility h2 {
 	margin: 0 0 0.75rem;
 	font-size: 1.1rem;
 }
-.event-facts dt {
+.facts dt {
 	font-weight: 600;
 }
 
-.event-facts dd {
+.facts dd {
 	margin: 0 0 0.5em;
 	white-space: pre-wrap;
 }
 
-.editor h3 {
+.utility h3 {
 	margin: 0 0 0.35rem;
 	font-size: 0.8rem;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	color: var(--muted);
 }
-.editor section {
+.utility section {
 	padding: 0.6rem 0;
 	border-top: 1px solid var(--line);
 }
-.editor .hint {
+.utility .hint {
 	font-size: 0.8rem;
 	margin: 0 0 0.4rem;
 }
-.editor input[type="text"],
-.editor textarea {
+.utility input[type="text"],
+.utility textarea {
 	font: inherit;
 	padding: 0.25rem 0.45rem;
 	border: 1px solid var(--line);
@@ -965,15 +1006,15 @@ button.primary {
 	color: var(--fg);
 	min-width: 0;
 }
-.editor textarea {
+.utility textarea {
 	width: 100%;
 	resize: vertical;
 }
-.editor input.invalid,
+.utility input.invalid,
 .tp-input.invalid input {
 	border-color: var(--missing);
 }
-.editor select {
+.utility select {
 	padding: 0.25rem 0.4rem;
 	max-width: 100%;
 }
@@ -1172,7 +1213,7 @@ button.danger {
 .editor-actions .spacer {
 	flex: 1;
 }
-.editor .validity:empty {
+.utility .validity:empty {
 	display: none;
 }
 
@@ -1947,24 +1988,6 @@ input.as-text {
 }
 .as-warn.as-error span {
 	font-weight: 700;
-}
-.as-top-actions {
-	margin: 0 0 0.75rem;
-	padding: 0 0 0.75rem;
-	border-top: none;
-	border-bottom: 1px solid var(--line);
-}
-.as-danger {
-	margin-top: 1.25rem;
-	padding-top: 0.75rem;
-	border-top: 1px solid color-mix(in srgb, var(--missing) 40%, var(--line));
-}
-.as-danger h3 {
-	margin: 0 0 0.4rem;
-	font-size: 0.8rem;
-	color: var(--missing);
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 }
 .as-offers,
 .as-moved:not(:empty) {

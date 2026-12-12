@@ -1,12 +1,19 @@
 // The Event editor: the selected event's fields, or a new-event form when none is selected.
 // Each field of an existing event commits on its own (event.setName, event.setStart, …), as the
 // wiki commits a body per pause; a new event is created in one event.create.
-// In View Mode the selected event is only read.
+// Its View part reads the selected event; its Edit part edits it. The frame draws the heading,
+// the View/Edit toggle, Delete and the links (docs/app/utilities.md).
 import type { EngineClient, Subscription } from "@lorebat/client";
 import type { EntityData, TimePoint, Uuid } from "@lorebat/protocol";
 import { clear, h } from "../dom.js";
 import { run } from "../commands.js";
-import { button, field, textInput } from "../form.js";
+import { field, textInput } from "../ui/form.js";
+import { empty, loading, note, setValidity, validity } from "../ui/message.js";
+import { facts, type FactRow } from "../ui/table.js";
+import { wikiAction } from "../ui/link.js";
+import { eventIcon } from "../icons.js";
+import { StaleGuard } from "../utility/stale.js";
+import type { Utility, UtilityAction, UtilityMode, UtilityPart, UtilityRemove } from "../utility/utility.js";
 import { TimePointInput } from "./time-point-input.js";
 import { describePoint, validityProblem, type Reckoning } from "./time-point-form.js";
 
@@ -18,6 +25,8 @@ export interface EventPanelHost {
 	defaultInstant(): number;
 	/** Selects an event on the timeline (null: none), which shows it here. */
 	select(event: Uuid | null): void;
+	/** The event selected on the timeline. */
+	selected(): Uuid | null;
 }
 
 interface NewEvent {
@@ -32,25 +41,62 @@ interface NewEvent {
 
 const KIND_LABEL: Record<string, string> = { birth: "Birth", death: "Death" };
 
-export class EventPanel {
-	readonly element = h("div", { class: "editor event-panel" });
+export class EventPanel implements Utility {
+	readonly id = "event";
+	readonly label = "Event";
+	readonly kind = "inspector" as const;
+	readonly commit = "live" as const;
+	readonly icon = eventIcon;
+	private readonly viewEl = h("div", { class: "event-panel" });
+	private readonly editEl = h("div", { class: "event-panel" });
+	readonly view: UtilityPart = { element: this.viewEl, refresh: () => this.render() };
+	readonly edit: UtilityPart = { element: this.editEl, refresh: () => this.render() };
 	private event: Uuid | null = null;
-	private viewMode = false;
 	private sub: Subscription<(EntityData | null)[]> | null = null;
 	private entity: EntityData | null = null;
 	private draft: NewEvent | null = null;
-	/** A push arrived while the user was typing here: redraw when focus leaves. */
-	private stale = false;
 	/** The new-event form's date inputs: they hold what is typed even before it is committed. */
 	private newInputs: { start: TimePointInput; end: TimePointInput } | null = null;
+	private readonly guard: StaleGuard;
+	private update: () => void = () => undefined;
+	/** Whether the new-event form holds enough to create an event. */
+	private canCreate = false;
 
 	constructor(private readonly host: EventPanelHost) {
-		this.element.addEventListener("focusout", (e) => {
-			if (this.stale && !this.element.contains(e.relatedTarget as Node | null)) {
-				this.stale = false;
-				this.render();
-			}
-		});
+		this.guard = new StaleGuard(this.editEl, () => this.render());
+	}
+
+	bind(update: () => void): void {
+		this.update = update;
+	}
+
+	open(): void {
+		void this.show(this.host.selected());
+	}
+
+	subject(mode: UtilityMode): string | null {
+		if (this.event === null) return mode === "edit" ? "New event" : null;
+		return this.entity ? String(this.entity["name"] ?? "Event") : null;
+	}
+
+	actions(mode: UtilityMode): UtilityAction[] {
+		if (this.event === null) return mode === "edit" ? [{ label: "Create event", style: "primary", disabled: !this.canCreate, run: () => this.create() }] : [];
+		return [wikiAction(this.event), { label: "Clear selection", run: () => this.host.select(null) }];
+	}
+
+	remove(): UtilityRemove | null {
+		const e = this.entity;
+		if (this.event === null || !e) return null;
+		const birthOrDeath = KIND_LABEL[String(e["kind"])] !== undefined;
+		const id = this.event;
+		return {
+			label: birthOrDeath ? "Clear dates" : "Delete",
+			confirm: birthOrDeath ? null : "Delete this event?",
+			run: async () => {
+				const r = await run(this.host.client, "event.delete", { event: id });
+				if (r.status === "committed" && !birthOrDeath) this.host.select(null);
+			},
+		};
 	}
 
 	/** Shows an event, or the new-event form. */
@@ -80,18 +126,9 @@ export class EventPanel {
 		this.event = null;
 	}
 
-	/** View Mode reads the event; Edit Mode edits it. */
-	setViewMode(view: boolean): void {
-		if (view === this.viewMode) return;
-		this.viewMode = view;
-		this.stale = false;
-		this.render();
-	}
-
 	/** The calendar shown changed: dates are entered in the new one. */
 	calendarChanged(): void {
-		if (!this.element.contains(document.activeElement)) this.render();
-		else this.stale = true;
+		this.guard.request();
 	}
 
 	/** The event's data arrived. A push while the user types here waits for focus to leave, unless `force`. */
@@ -104,28 +141,28 @@ export class EventPanel {
 			return;
 		}
 		this.entity = e;
-		if (!force && this.element.contains(document.activeElement)) {
-			// Keep the fields as they are while typing, but the heading can follow at once.
-			this.stale = true;
-			const heading = this.element.querySelector("h2");
-			if (heading) heading.textContent = String(e["name"] ?? "Event");
-		} else this.render();
+		if (!this.guard.request(force)) this.update();
 	}
 
+	/** Draws both parts; the frame shows the one for the mode. */
 	private render(): void {
 		const view = this.host.calendar();
 		if (view === undefined) {
-			clear(this.element, h("p", { class: "hint" }, "Loading the calendar…"));
+			clear(this.viewEl, loading("the calendar"));
+			clear(this.editEl, loading("the calendar"));
 			return;
 		}
 		if (this.event === null) {
-			if (this.viewMode) clear(this.element, h("p", { class: "hint" }, "Click an event on the timeline to see it."));
-			else this.renderNew(view);
+			clear(this.viewEl, empty("Click an event on the timeline to see it."));
+			this.renderNew(view);
 		} else if (this.entity) {
-			if (this.viewMode) this.renderReadOnly(view, this.entity);
-			else this.renderEvent(view, this.entity);
+			this.renderReadOnly(view, this.entity);
+			this.renderEvent(view, this.entity);
+		} else {
+			clear(this.viewEl, loading());
+			clear(this.editEl, loading());
 		}
-		else clear(this.element, h("p", { class: "hint" }, "Loading…"));
+		this.update();
 	}
 
 	// -----------------------------------------------------------------------
@@ -134,12 +171,14 @@ export class EventPanel {
 	private renderNew(view: Reckoning): void {
 		const t = this.host.defaultInstant();
 		const d = (this.draft ??= { name: "", start: { state: "exact", t }, end: { state: "exact", t }, sameEnd: true, category: "", tags: "", description: "" });
-		const create = button("Create event", () => void this.create(), { class: "primary" });
-		const hint = h("p", { class: "hint validity" });
+		const create = { disabled: true };
+		const hint = validity();
 		const update = () => {
 			const problem = d.sameEnd ? null : validityProblem(d.start, d.end);
-			hint.textContent = problem ?? "";
+			setValidity(hint, problem ?? "");
 			create.disabled = d.name.trim() === "" || startInput.value() === null || (!d.sameEnd && endInput.value() === null);
+			this.canCreate = !create.disabled;
+			this.update();
 		};
 		const startInput = new TimePointInput(view, d.start, t, (p) => {
 			d.start = p;
@@ -167,16 +206,14 @@ export class EventPanel {
 			if (e.key === "Enter" && !create.disabled) void this.create();
 		});
 		clear(
-			this.element,
-			h("h2", null, "New event"),
+			this.editEl,
 			field("Name", name),
 			field("Start", startInput.element),
 			h("label", { class: "field-check" }, same, " Ends when it starts"),
 			endBox,
 			hint,
 			...this.detailFields(d, () => undefined),
-			h("div", { class: "editor-actions" }, create),
-			h("p", { class: "hint" }, "Click an event on the timeline to edit it."),
+			note("Click an event on the timeline to edit it."),
 		);
 		update();
 	}
@@ -206,28 +243,13 @@ export class EventPanel {
 		const start = describePoint(view, e["start"] as TimePoint);
 		const end = describePoint(view, e["end"] as TimePoint);
 		const kind = KIND_LABEL[String(e["kind"])];
-		const rows: [string, string][] = [
-			...(start === end ? ([["When", start]] as [string, string][]) : ([["Start", start], ["End", end]] as [string, string][])),
+		const rows: FactRow[] = [
+			...(start === end ? ([["When", start]] as FactRow[]) : ([["Start", start], ["End", end]] as FactRow[])),
 			["Category", String(e["category"] ?? "")],
 			["Tags", ((e["tags"] as string[] | undefined) ?? []).join(", ")],
 			["Description", String(e["description"] ?? "")],
 		];
-		clear(
-			this.element,
-			h("h2", null, String(e["name"] ?? "Event")),
-			kind ? h("p", { class: "hint" }, `${kind} event.`) : null,
-			h(
-				"dl",
-				{ class: "event-facts" },
-				rows.filter(([, text]) => text !== "").map(([label, text]) => [h("dt", null, label), h("dd", null, text)]),
-			),
-			h(
-				"div",
-				{ class: "editor-actions" },
-				h("a", { href: `#/p/${e.uuid}`, class: "button" }, "Open in the wiki"),
-				button("Clear selection", () => this.host.select(null)),
-			),
-		);
+		clear(this.viewEl, kind ? note(`${kind} event.`) : null, facts(rows));
 	}
 
 	// -----------------------------------------------------------------------
@@ -271,29 +293,15 @@ export class EventPanel {
 		};
 		const kind = KIND_LABEL[String(e["kind"])];
 		clear(
-			this.element,
-			h("h2", null, String(e["name"] ?? "Event")),
-			kind ? h("p", { class: "hint" }, `${kind} event. Deleting it sets its dates to unknown.`) : null,
+			this.editEl,
+			kind ? note(`${kind} event. Deleting it sets its dates to unknown.`) : null,
 			field("Name", name),
 			field("Start", startInput.element),
 			h("label", { class: "field-check" }, same, " Ends when it starts"),
 			endBox,
 			problem ? h("p", { class: "hint validity" }, problem, " It is saved anyway.") : null,
 			...this.detailFields(details, (k) => void run(client, "event.setDetails", { event: id, [k]: k === "tags" ? splitTags(details.tags) : details[k] })),
-			h(
-				"div",
-				{ class: "editor-actions" },
-				h("a", { href: `#/p/${id}`, class: "button" }, "Open in the wiki"),
-				button("Clear selection", () => this.host.select(null)),
-				button(kind ? "Clear dates" : "Delete", () => void this.remove(id, kind !== undefined), { class: "danger" }),
-			),
 		);
-	}
-
-	private async remove(id: Uuid, birthOrDeath: boolean): Promise<void> {
-		if (!birthOrDeath && !window.confirm("Delete this event?")) return;
-		const r = await run(this.host.client, "event.delete", { event: id });
-		if (r.status === "committed" && !birthOrDeath) this.host.select(null);
 	}
 
 	/** Category, tags and description. `commit` is called with a field's name when it changes. */

@@ -3,6 +3,7 @@
 import type { AstronomyInfo, BodyClass, Uuid } from "@lorebat/protocol";
 import { valueOf } from "@lorebat/engine/orbits";
 import { clear, h } from "../dom.js";
+import { empty, loading } from "../ui/message.js";
 import { showValue } from "./quantity.js";
 
 export interface SystemViewHost {
@@ -25,19 +26,19 @@ function fact(term: string, value: Node | string | (Node | string)[]): Node[] {
 }
 
 export class SystemViewer {
-	readonly element = h("div", { class: "editor as-system-view" });
+	readonly element = h("div", { class: "as-system-view" });
 
 	constructor(private readonly host: SystemViewHost) {}
 
 	refresh(): void {
 		const astro = this.host.astronomy();
 		if (!astro) {
-			clear(this.element, h("h2", null, "System"), h("p", { class: "hint" }, "Loading…"));
+			clear(this.element, loading());
 			return;
 		}
 		const sys = astro.bodies.find((b) => b.uuid === this.host.system());
 		if (!sys) {
-			clear(this.element, h("h2", null, "System"), h("p", { class: "hint" }, "The project has no solar system yet. Create one in the System editor."));
+			clear(this.element, empty("The project has no solar system yet. Create one in the System editor."));
 			return;
 		}
 		const inSystem = astro.bodies.filter((b) => b.system === sys.uuid && b.uuid !== sys.uuid);
@@ -48,7 +49,6 @@ export class SystemViewer {
 		const warned = [sys, ...inSystem].filter((b) => b.warnings.length > 0);
 		clear(
 			this.element,
-			h("h2", null, sys.given.name),
 			h(
 				"dl",
 				{ class: "as-facts" },

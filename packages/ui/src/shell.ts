@@ -2,14 +2,15 @@
 //
 //   [icon] [project]  [< >]  [ search ]                    [View | Edit]
 //   File | Wiki | Astronomy | Timeline
-//   Editors, Viewers, Calculators | Display (the active viewport) | Open Editor/Viewer/Calculator
+//   Utilities (inspectors, editors, viewers, calculators) | Display (the active viewport) | Open utility
 //   status bar: save state, history
 //
-// The left column lists the active viewport's editors, viewers and calculators, by kind. Its right
-// edge is dragged to switch between icons with names and icons alone. The one chosen opens in the right column, which is hidden while none is open. Its left edge is
-// dragged to share the width with the Display; its × closes it. Editors are only offered in Edit
-// Mode: View Mode leaves them out and closes an open one, and hides the left column when nothing
-// else is listed. Routes: `#/t…` is the timeline, `#/a…` the astronomy view, `#/f…` the family tree, anything else the wiki.
+// The left column lists the active viewport's utilities, by kind (docs/app/utilities.md). Its right
+// edge is dragged to switch between icons with names and icons alone. The one chosen opens in the
+// right column, which is hidden while none is open; the frame there (utility/frame.ts) draws its
+// header, View/Edit toggle, × and footer. Its left edge is dragged to share the width with the
+// Display. Editors are only offered in Edit Mode: View Mode leaves them out and closes an open one,
+// and hides the left column when nothing else is listed. Routes: `#/t…` is the timeline, `#/a…` the astronomy view, `#/f…` the family tree, anything else the wiki.
 import type { Subscription } from "@lorebat/client";
 import type { WikiInfo } from "@lorebat/protocol";
 import type { SaveState } from "@lorebat/storage-fsa";
@@ -18,7 +19,10 @@ import { clear, h } from "./dom.js";
 import { downloadProject } from "./download.js";
 import { reportError } from "./errors.js";
 import { feedbackLinks } from "./feedback.js";
-import { calculatorIcon, closeIcon, editorIcon, logoIcon, nextIcon, previousIcon, viewerIcon } from "./icons.js";
+import { calculatorIcon, editorIcon, logoIcon, nextIcon, previousIcon, viewerIcon } from "./icons.js";
+import type { UtilityHost } from "./utility/host.js";
+import { UtilityFrame } from "./utility/frame.js";
+import type { UtilityKind } from "./utility/utility.js";
 import { run } from "./commands.js";
 import { WikiViewport } from "./wiki/app.js";
 import { pageLink } from "./wiki/page.js";
@@ -26,21 +30,7 @@ import { TimelineViewport } from "./timeline/view.js";
 import { AstronomyViewport } from "./astronomy/view.js";
 import { FamilyTreeViewport } from "./family-tree/view.js";
 
-/**
- * What an entry of the left column is. Editors only show in Edit Mode; an inspector shows in both
- * and offers editing only in Edit Mode.
- */
-export type EntryKind = "inspector" | "editor" | "viewer" | "calculator";
-
-/** An editor, viewer or calculator a viewport offers in the left column. */
-export interface EditorEntry {
-	id: string;
-	label: string;
-	kind: EntryKind;
-	icon(): SVGSVGElement;
-}
-
-const KIND_HEADINGS: [EntryKind, string, () => SVGSVGElement][] = [
+const KIND_HEADINGS: [UtilityKind, string, () => SVGSVGElement][] = [
 	["inspector", "Inspectors", viewerIcon],
 	["editor", "Editors", editorIcon],
 	["viewer", "Viewers", viewerIcon],
@@ -62,18 +52,10 @@ export interface Viewport {
 	leave(): Promise<void>;
 	/** Commits pending edits, as before undo or a save. False if one couldn't be. */
 	flush(): Promise<boolean>;
-	/** The editors, viewers and calculators listed in the left column while the viewport is active. */
-	readonly editors: EditorEntry[];
-	/** The right column's content. */
-	readonly panel: HTMLElement;
-	/** The open entry's id, or null when none is open. */
-	readonly openEditor: string | null;
-	/** Told the app's mode, for inspectors that offer editing only in Edit Mode. */
+	/** The utilities listed in the left column while the viewport is active, and which is open. */
+	readonly utilities: UtilityHost;
+	/** Told the app's mode, for viewports with parts of their own that depend on it. */
 	setViewMode?(view: boolean): void;
-	/** Opens an entry in the right column, or closes it. */
-	open(editor: string | null): void;
-	/** Set by the shell: called when the viewport opens or closes an editor by itself. */
-	onEditorChange: (() => void) | null;
 }
 
 /** The parts of the Navigation API used for back and forward, where the browser has it. */
@@ -139,15 +121,9 @@ export class App {
 	private readonly sidebar = h("aside", { class: "editor-sidebar", "aria-label": "Editors" }, this.sidebarBody, this.sidebarResizer);
 	private readonly displayBar = h("div", { class: "display-bar" });
 	private readonly host = h("div", { class: "viewport" });
-	private readonly panelBody = h("div", { class: "editor-panel-body" });
 	private readonly panelResizer = h("div", { class: "panel-resizer", role: "separator", "aria-orientation": "vertical", "aria-label": "Resize the editor", tabindex: 0 });
-	private readonly panelSlot = h(
-		"aside",
-		{ class: "editor-panel", "aria-label": "Open editor", hidden: true },
-		this.panelResizer,
-		h("button", { type: "button", class: "panel-close", title: "Close the editor", "aria-label": "Close the editor", onclick: () => this.closeEditor() }, closeIcon()),
-		this.panelBody,
-	);
+	private readonly frame = new UtilityFrame(() => this.closeEditor());
+	private readonly panelSlot = h("aside", { class: "editor-panel", "aria-label": "Open utility", hidden: true }, this.panelResizer, this.frame.element);
 	private readonly banner = h("div", { class: "banner", hidden: true });
 
 	// Status bar
@@ -307,7 +283,7 @@ export class App {
 		const target: Viewport = which === "timeline" ? this.timeline : which === "astronomy" ? this.astronomy : which === "family" ? this.familyTree : this.wiki;
 		if (this.active !== target) {
 			await this.active?.leave();
-			if (this.active) this.active.onEditorChange = null;
+			if (this.active) this.active.utilities.onChange = this.active.utilities.onUpdate = null;
 			this.active = target;
 			this.host.replaceChildren(target.element);
 			this.displayBar.replaceChildren(...target.toolbar);
@@ -317,8 +293,9 @@ export class App {
 			this.timelineTab.toggleAttribute("aria-current", which === "timeline");
 			this.astronomyTab.toggleAttribute("aria-current", which === "astronomy");
 			this.familyTab.toggleAttribute("aria-current", which === "family");
-			target.onEditorChange = () => this.renderEditors();
-			this.renderEditors();
+			target.utilities.onChange = () => this.renderUtilities();
+			target.utilities.onUpdate = () => this.frame.update();
+			this.renderUtilities();
 		}
 		this.updateFeedback();
 		await target.show(which === "wiki" ? parts : parts.slice(1));
@@ -333,10 +310,8 @@ export class App {
 		this.viewBtn.title = "Hide the editors to read and browse";
 		this.editBtn.title = "Show the editors";
 		this.wiki?.setViewMode(on);
-		this.timeline?.setViewMode(on);
-		this.astronomy?.setViewMode(on);
-		this.familyTree?.setViewMode(on);
-		this.renderEditors();
+		for (const v of [this.wiki, this.timeline, this.astronomy, this.familyTree]) v?.utilities.setViewMode(on);
+		this.renderUtilities();
 		this.updateFeedback();
 	}
 
@@ -345,18 +320,12 @@ export class App {
 		this.feedback.update(view, this.viewMode ? "View" : "Edit");
 	}
 
-	/** The entries the left column offers now: editors only in Edit Mode. */
-	private visibleEntries(v: Viewport): EditorEntry[] {
-		return v.editors.filter((e) => !this.viewMode || e.kind !== "editor");
-	}
-
-	/** Draws the left and right columns from the active viewport. */
-	private renderEditors(): void {
+	/** Draws the left column and the open utility from the active viewport. */
+	private renderUtilities(): void {
 		const v = this.active;
 		if (!v) return;
-		const entries = this.visibleEntries(v);
-		// An editor left open when switching to View Mode closes.
-		if (v.openEditor !== null && !entries.some((e) => e.id === v.openEditor) && v.editors.some((e) => e.id === v.openEditor)) v.open(null);
+		const host = v.utilities;
+		const entries = host.listed();
 		this.sidebar.hidden = this.viewMode && entries.length === 0;
 		this.appEl?.classList.toggle("no-sidebar", this.sidebar.hidden);
 		clear(
@@ -383,11 +352,8 @@ export class App {
 												type: "button",
 												class: "editor-entry",
 												title: e.label,
-												"aria-pressed": String(v.openEditor === e.id),
-												onclick: () => {
-													v.open(v.openEditor === e.id ? null : e.id);
-													this.renderEditors();
-												},
+												"aria-pressed": String(host.openId === e.id),
+												onclick: () => host.show(host.openId === e.id ? null : e.id),
 											},
 											e.icon(),
 											h("span", { class: "sidebar-label" }, e.label),
@@ -398,17 +364,20 @@ export class App {
 						);
 					}),
 		);
-		this.panelSlot.hidden = v.openEditor === null;
-		if (this.panelBody.firstChild !== v.panel) this.panelBody.replaceChildren(v.panel);
-		// A newly opened entry starts at its top, not where the last one was scrolled to.
-		const shown = v.openEditor === null ? null : `${v === this.wiki ? "w" : v === this.timeline ? "t" : "a"}/${v.openEditor}`;
-		if (shown !== this.shownEntry) this.panelBody.scrollTop = 0;
+		this.panelSlot.hidden = host.open === null;
+		this.frame.render(host);
+		// A newly opened utility starts at its top, not where the last one was scrolled to.
+		const shown = host.open === null ? null : `${this.viewportKey(v)}/${this.frame.showing()}`;
+		if (shown !== this.shownEntry) this.frame.scroller.scrollTop = 0;
 		this.shownEntry = shown;
 	}
 
+	private viewportKey(v: Viewport): string {
+		return v === this.wiki ? "w" : v === this.timeline ? "t" : v === this.astronomy ? "a" : "f";
+	}
+
 	private closeEditor(): void {
-		this.active?.open(null);
-		this.renderEditors();
+		this.active?.utilities.show(null);
 	}
 
 	// -----------------------------------------------------------------------

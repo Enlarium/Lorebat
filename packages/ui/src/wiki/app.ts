@@ -4,6 +4,7 @@ import type { Subscription } from "@lorebat/client";
 import type { Page, PageRef, PageType, WikiInfo } from "@lorebat/protocol";
 import type { OpenProject } from "../project.js";
 import type { Viewport } from "../shell.js";
+import { UtilityHost } from "../utility/host.js";
 import { clear, h } from "../dom.js";
 import { renderMarkdown } from "./markdown.js";
 import { PageView, pageLink } from "./page.js";
@@ -15,11 +16,8 @@ const TYPES: PageType[] = ["article", "person", "place", "event", "organization"
 export class WikiViewport implements Viewport {
 	readonly element: HTMLElement;
 	readonly toolbar: Node[];
-	// The wiki's own actions are still on its pages; it lists no editors yet.
-	readonly editors = [];
-	readonly panel = h("div");
-	readonly openEditor = null;
-	onEditorChange: (() => void) | null = null;
+	// The wiki's own actions are still on its pages; it lists no utilities yet.
+	readonly utilities = new UtilityHost([]);
 	private chrome: { header: Subscription<Page> | null; sidebar: Subscription<Page> | null } = { header: null, sidebar: null };
 	private readonly pageView: PageView;
 	private readonly date: ReferenceDate;

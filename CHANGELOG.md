@@ -5,6 +5,7 @@ The app version is separate from the project format version ([decision](./docs/d
 ## Unreleased
 
 - A draft family tree: the `familyTree.at` query and a Family tree tab, with adding people and relationships.
+- Inspectors, editors, viewers and calculators are one type, the [utility](./docs/app/utilities.md), with the same header, View/Edit toggle, ×, and Save, Revert and Delete footer in every viewport. Every inspector with an edit part now has a View/Edit toggle in Edit Mode.
 
 ## 0.1.1 (2026-12-11)
 

@@ -1,7 +1,7 @@
 // Small form controls for the editor panels, built with h(). No framework: each control
 // reports through a callback and the panel decides when to commit.
-import { h } from "./dom.js";
-import { addIcon, closeIcon, moveDownIcon, moveUpIcon } from "./icons.js";
+import { h } from "../dom.js";
+import { addIcon, closeIcon, moveDownIcon, moveUpIcon } from "../icons.js";
 
 /** A labelled row. */
 /**
