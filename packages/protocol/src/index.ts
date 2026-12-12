@@ -596,6 +596,54 @@ export interface Queries {
 	"astronomy.sky": { args: { observer: Uuid; t: number; lat?: number; lon?: number }; result: AstronomySky };
 	/** Eclipses and transits seen from a body and its moons between two instants, s. */
 	"astronomy.eclipses": { args: { observer: Uuid; from: number; to: number }; result: AstronomyEclipses };
+	/** The family tree rooted at one person, as it stands on a day: docs/requirements/family-tree.md. */
+	"familyTree.at": { args: FamilyTreeArgs; result: FamilyTree };
+}
+
+// ---------------------------------------------------------------------------
+// Family tree: docs/requirements/family-tree.md#query
+
+export interface FamilyTreeArgs {
+	/** An instant, s: the active cursor's day. */
+	day: number;
+	root: Uuid;
+	/** Generations above and below the root. Default 3 and 2. */
+	up?: number;
+	down?: number;
+	/** People whose relatives beyond the depth are shown. */
+	expanded?: Uuid[];
+	showEnded?: boolean;
+}
+
+export type FamilyHolds = "yes" | "maybe" | "ended";
+export interface FamilyEnd {
+	by: "event" | "death";
+	event?: Uuid;
+}
+
+export interface FamilyTree {
+	root: Uuid;
+	/** In order: by generation, then left to right. */
+	people: {
+		id: Uuid;
+		name: string;
+		life: "alive" | "unborn" | "dead" | "maybe";
+		/** 0 for the root, negative above, positive below. */
+		generation: number;
+		/** Relatives left out by the depth. */
+		hidden: { up: number; down: number };
+	}[];
+	unions: { id: Uuid; relationship: Uuid; spouses: Uuid[]; holds: FamilyHolds; ended?: FamilyEnd }[];
+	parentLinks: {
+		id: Uuid;
+		relationship: Uuid;
+		parent: Uuid;
+		child: Uuid;
+		nature: "biological" | "adoptive" | "other";
+		holds: FamilyHolds;
+		union?: Uuid;
+		ended?: FamilyEnd;
+	}[];
 }
 
 export type QueryName = keyof Queries;

@@ -2,6 +2,10 @@
 
 The app version is separate from the project format version ([decision](./docs/decisions/format.md#app-version-and-format-version)).
 
+## Unreleased
+
+- A draft family tree: the `familyTree.at` query and a Family tree tab.
+
 ## 0.1.1 (2026-12-11)
 
 Project format support is unchanged from 0.1.0.

@@ -9,7 +9,7 @@
 // edge is dragged to switch between icons with names and icons alone. The one chosen opens in the right column, which is hidden while none is open. Its left edge is
 // dragged to share the width with the Display; its × closes it. Editors are only offered in Edit
 // Mode: View Mode leaves them out and closes an open one, and hides the left column when nothing
-// else is listed. Routes: `#/t…` is the timeline, `#/a…` the astronomy view, anything else the wiki.
+// else is listed. Routes: `#/t…` is the timeline, `#/a…` the astronomy view, `#/f…` the family tree, anything else the wiki.
 import type { Subscription } from "@lorebat/client";
 import type { WikiInfo } from "@lorebat/protocol";
 import type { SaveState } from "@lorebat/storage-fsa";
@@ -24,6 +24,7 @@ import { WikiViewport } from "./wiki/app.js";
 import { pageLink } from "./wiki/page.js";
 import { TimelineViewport } from "./timeline/view.js";
 import { AstronomyViewport } from "./astronomy/view.js";
+import { FamilyTreeViewport } from "./family-tree/view.js";
 
 /**
  * What an entry of the left column is. Editors only show in Edit Mode; an inspector shows in both
@@ -95,6 +96,7 @@ export class App {
 	private wiki!: WikiViewport;
 	private timeline!: TimelineViewport;
 	private astronomy!: AstronomyViewport;
+	private familyTree!: FamilyTreeViewport;
 	private active: Viewport | null = null;
 	private routing = Promise.resolve();
 	private viewMode = localStorage.getItem(VIEW_MODE_KEY) === "1";
@@ -129,6 +131,7 @@ export class App {
 	private readonly wikiTab = h("a", { href: "#/", class: "tab" }, "Wiki");
 	private readonly timelineTab = h("a", { href: "#/t", class: "tab" }, "Timeline");
 	private readonly astronomyTab = h("a", { href: "#/a", class: "tab" }, "Astronomy");
+	private readonly familyTab = h("a", { href: "#/f", class: "tab" }, "Family tree");
 
 	// Workspace
 	private readonly sidebarBody = h("div", { class: "editor-sidebar-body" });
@@ -192,6 +195,7 @@ export class App {
 		this.wiki = new WikiViewport(this.project, () => this.info.current);
 		this.timeline = new TimelineViewport(this.project);
 		this.astronomy = new AstronomyViewport(this.project);
+		this.familyTree = new FamilyTreeViewport(this.project);
 		this.appEl = h(
 			"div",
 			{ class: "app" },
@@ -209,6 +213,7 @@ export class App {
 				{ class: "menubar" },
 				h("div", { class: "menu-wrap" }, this.fileBtn, this.fileMenu),
 				this.wikiTab,
+				this.familyTab,
 				this.astronomyTab,
 				this.timelineTab,
 			),
@@ -297,9 +302,9 @@ export class App {
 	private async routeNow(): Promise<void> {
 		this.updateNav();
 		const parts = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
-		const which = parts[0] === "t" ? "timeline" : parts[0] === "a" ? "astronomy" : "wiki";
+		const which = parts[0] === "t" ? "timeline" : parts[0] === "a" ? "astronomy" : parts[0] === "f" ? "family" : "wiki";
 		if (parts[0] === "search") this.searchBox.value = parts.slice(1).join("/");
-		const target: Viewport = which === "timeline" ? this.timeline : which === "astronomy" ? this.astronomy : this.wiki;
+		const target: Viewport = which === "timeline" ? this.timeline : which === "astronomy" ? this.astronomy : which === "family" ? this.familyTree : this.wiki;
 		if (this.active !== target) {
 			await this.active?.leave();
 			if (this.active) this.active.onEditorChange = null;
@@ -311,6 +316,7 @@ export class App {
 			this.wikiTab.toggleAttribute("aria-current", which === "wiki");
 			this.timelineTab.toggleAttribute("aria-current", which === "timeline");
 			this.astronomyTab.toggleAttribute("aria-current", which === "astronomy");
+			this.familyTab.toggleAttribute("aria-current", which === "family");
 			target.onEditorChange = () => this.renderEditors();
 			this.renderEditors();
 		}
@@ -334,7 +340,7 @@ export class App {
 	}
 
 	private updateFeedback(): void {
-		const view = this.active === this.timeline ? "timeline" : this.active === this.astronomy ? "astronomy" : "wiki";
+		const view = this.active === this.timeline ? "timeline" : this.active === this.astronomy ? "astronomy" : this.active === this.familyTree ? "familyTree" : "wiki";
 		this.feedback.update(view, this.viewMode ? "View" : "Edit");
 	}
 

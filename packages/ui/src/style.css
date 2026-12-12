@@ -1991,3 +1991,72 @@ input.as-text {
 	stroke: var(--muted);
 	stroke-width: 0.75;
 }
+
+/* Family tree (docs/requirements/family-tree.md) */
+.family-tree {
+	padding: 0.75rem;
+	min-height: 100%;
+	overflow: auto;
+}
+.ft-ended {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+}
+.ft-svg {
+	display: block;
+	margin: 0 auto;
+}
+.ft-edge {
+	fill: none;
+	stroke: var(--fg);
+	stroke-width: 1.5;
+}
+.ft-edge.ft-maybe {
+	stroke-dasharray: 5 4;
+	opacity: 0.5;
+}
+.ft-edge.ft-ended {
+	stroke-width: 0.75;
+	opacity: 0.6;
+}
+.ft-edge.ft-adoptive {
+	stroke-dasharray: 2 3;
+}
+.ft-person {
+	cursor: pointer;
+}
+.ft-person rect {
+	fill: var(--bg);
+	stroke: var(--fg);
+	stroke-width: 1;
+}
+.ft-person.ft-root rect {
+	stroke: var(--accent);
+	stroke-width: 2.5;
+}
+.ft-person text {
+	fill: var(--fg);
+	font-size: 13px;
+}
+.ft-person .ft-sub {
+	fill: var(--muted);
+	font-size: 10px;
+}
+.ft-life-unborn,
+.ft-life-dead {
+	opacity: 0.55;
+}
+.ft-life-maybe rect {
+	stroke-dasharray: 4 3;
+}
+.ft-chip {
+	cursor: pointer;
+}
+.ft-chip rect {
+	fill: var(--accent);
+}
+.ft-chip text {
+	fill: var(--bg);
+	font-size: 11px;
+}

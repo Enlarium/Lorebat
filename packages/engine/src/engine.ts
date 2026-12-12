@@ -16,6 +16,7 @@ import { astronomyDistance, astronomyEclipses, astronomyInfo, astronomyPositions
 import { calendarCompiled, calendarPreview, calendarTicks } from "./queries/calendar.js";
 
 const COMMANDS = { ...wikiCommands, ...timelineCommands, ...bodyCommands };
+import { familyTreeAt } from "./queries/family-tree.js";
 import { timelineInfo, timelineWindow } from "./queries/timeline.js";
 import { articleBacklinks, articlePage, listPages, resolveLinks, search, wikiInfo } from "./wiki/queries.js";
 import { valueCatalog, valueTarget } from "./wiki/values.js";
@@ -321,6 +322,8 @@ export class Engine {
 				return astronomySky(store, args);
 			case "astronomy.eclipses":
 				return astronomyEclipses(store, args);
+			case "familyTree.at":
+				return familyTreeAt(store, args);
 			case "values.resolve":
 				return Object.fromEntries(((args["refs"] as string[] | undefined) ?? []).map((ref) => [ref, valueTarget(store, ref)]));
 			case "values.catalog":

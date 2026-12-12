@@ -1,6 +1,6 @@
 # Family tree
 
-A viewport showing [relationships](./relationships.md) as they stand at the active cursor's date, rooted at one person, and linking to the timeline and wiki viewports. Designed, not built ([decision](../decisions/family-tree.md#family-tree-design)).
+A viewport showing [relationships](./relationships.md) as they stand at the active cursor's date, rooted at one person, and linking to the timeline and wiki viewports. A draft is built ([decision](../decisions/family-tree.md#family-tree-design)).
 
 ## What it shows
 
@@ -80,3 +80,12 @@ result: {
 - Drawing dating, betrothed and general relationships (a "show other kinds" toggle may follow 1.0.0).
 - Printing and export.
 - The layout algorithm, left to the build (layered, minimizing crossings).
+
+## Draft status
+
+What the first build does and leaves out:
+
+- **Built:** `familyTree.at` (engine, `queries/family-tree.ts`), the shared evaluator (`model/relationships.ts`), and a `#/f/<person>` viewport that draws generations as rows, unions as brackets, maybe and ended edges, life states, "+N" expansion, "Show ended" and re-rooting.
+- **Structure ignores the day.** Everyone reachable stays in the result whatever the day, so the tree holds still; only the holds states change. A person reached only through an edge that doesn't hold stays, unconnected.
+- **Unknown times.** A relationship whose start bound is missing, or whose start event has an unknown time, never holds. An end event with an unknown time is ignored.
+- **Not yet:** ages, "Show on timeline", the wiki's link to the tree, and the "unknowns" list. Ordering is by birth within a generation, not by parents' position, so edges can cross.
