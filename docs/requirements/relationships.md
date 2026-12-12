@@ -29,7 +29,7 @@ A relationship is a **state** that holds between two or more participants over a
 
 ## At a date
 
-Whether a relationship holds on a given day is **yes**, **no** or **maybe**, using the ordering of time points: no before the start, no from the effective end onward, maybe where either bound's span overlaps the day. The family tree shows relationships as they stand at the active cursor; how maybe relationships are drawn is left to the family tree discussion.
+Whether a relationship holds on a given day is **yes**, **no** or **maybe**, using the ordering of time points: no before the start, no from the effective end onward, maybe where either bound's span overlaps the day. The family tree shows relationships as they stand at the active cursor; [how it draws maybe relationships](./family-tree.md#how-an-edge-draws) is in its spec.
 
 ## Commands and queries
 

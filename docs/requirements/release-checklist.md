@@ -15,7 +15,7 @@ Drafted on December 11, 2026 from the working tree, including uncommitted change
 | Timeline | Partial: view, zoom, general events |
 | People, places, relationships, bindings, recurrences, filters | Schemas and loading only; the app can't create them |
 | Checks and warnings | Missing |
-| Family tree | No code or design |
+| Family tree | Designed; no code |
 | Release basics (CI, version, notices) | Missing |
 
 ## 0.1.0: tag what works, safely
@@ -64,7 +64,7 @@ Drafted on December 11, 2026 from the working tree, including uncommitted change
 ## 1.0.0: MVP plus Astronomy
 
 ### Decisions (before building the related feature)
-- [ ] **Family tree design spec:** layout, how "maybe" relationships draw, `familyTree.at` shape.
+- [x] **Family tree design spec:** layout, how "maybe" relationships draw, `familyTree.at` shape ([decision](../decisions/family-tree.md#family-tree-design)).
 - [ ] **Editing discussion** for people, places, relationships, bindings, recurrences, filters (listed as not yet held).
 - [ ] **Timeline display:** finish strands, filters, quick strands, snapping.
 - [ ] **Bodies as article subjects:** the data model allows it; wiki spec and README don't.

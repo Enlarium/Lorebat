@@ -28,7 +28,7 @@ What Lorebat is meant to do and doesn't yet. When something here is built, move 
 | [Timeline display](./timeline-display.md) | Strands, filters, snapping, dragging | Partly built |
 | [Calendar editing](./calendar-editing.md) | Mean calendars, sky-placed leap months | Not built |
 | [Wiki](./wiki.md) | Panels, viewport links, search | Partly built |
-| [Family tree](./family-tree.md) | The relationship viewport | Not designed |
+| [Family tree](./family-tree.md) | The relationship viewport | Designed, not built |
 | [Projects](./projects.md) | Several open projects, folder safety, migrations | Partly built |
 | [Performance](./performance.md) | Benchmark, subscription tracking, WASM | Not built |
 | [Astronomy](./astronomy.md) | Binaries, precession, sky events and more | Not built |

@@ -1,0 +1,52 @@
+name: Preview
+
+# Uploads each pull request as a Worker version that is not deployed,
+# and comments its preview URL on the pull request.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    # Pull requests from forks get no secrets.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Upload version
+        id: upload
+        run: npx wrangler versions upload --preview-alias "pr-${{ github.event.pull_request.number }}" --message "PR ${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_DIRECTORY: ${{ runner.temp }}/wrangler
+      - name: Comment preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          OUTPUT_DIR: ${{ runner.temp }}/wrangler
+        run: |
+          alias_url=$(jq -rs '[.[] | select(.type == "version-upload") | .preview_alias_url][0] // empty' "$OUTPUT_DIR"/*.ndjson)
+          version_url=$(jq -rs '[.[] | select(.type == "version-upload") | .preview_url][0] // empty' "$OUTPUT_DIR"/*.ndjson)
+          {
+            echo "<!-- lorebat-preview -->"
+            echo "**Preview** for ${SHA::7}"
+            echo
+            echo "- Latest on this PR: ${alias_url:-unavailable}"
+            echo "- This commit: ${version_url:-unavailable}"
+          } > comment.md
+          gh pr comment "$PR" --edit-last --create-if-none --body-file comment.md

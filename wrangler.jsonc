@@ -1,11 +1,21 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "lorebat",
-	"compatibility_date": "2026-12-11",
-	"assets": {
-		"directory": "./packages/ui/dist"
-	},
-	"routes": [{ "pattern": "lorebat.enlarium.com", "custom_domain": true }],
-	"workers_dev": false,
-	"preview_urls": false
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lorebat",
+  "compatibility_date": "2026-12-11",
+  "assets": {
+    "directory": "./packages/ui/dist"
+  },
+  "routes": [
+    {
+      "pattern": "lorebat.enlarium.com",
+      "custom_domain": true
+    }
+  ],
+  "workers_dev": false,
+  "preview_urls": true,
+  "previews": {
+    "vars": {
+      "ENVIRONMENT": "preview"
+    }
+  }
 }
