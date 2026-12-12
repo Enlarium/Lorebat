@@ -335,6 +335,7 @@ export class App {
 		this.wiki?.setViewMode(on);
 		this.timeline?.setViewMode(on);
 		this.astronomy?.setViewMode(on);
+		this.familyTree?.setViewMode(on);
 		this.renderEditors();
 		this.updateFeedback();
 	}

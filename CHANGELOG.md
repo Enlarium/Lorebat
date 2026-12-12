@@ -4,7 +4,7 @@ The app version is separate from the project format version ([decision](./docs/d
 
 ## Unreleased
 
-- A draft family tree: the `familyTree.at` query and a Family tree tab.
+- A draft family tree: the `familyTree.at` query and a Family tree tab, with adding people and relationships.
 
 ## 0.1.1 (2026-12-11)
 

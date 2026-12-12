@@ -276,9 +276,19 @@ export interface Commands {
 	"body.delete": { body: Uuid; mode?: CalendarEditMode; token?: string };
 	/** A person with an unknown birth and a death by the project's default, both new events. Created: the person. */
 	"person.create": { name: string };
+	/**
+	 * A dating, betrothed or married relationship between people, or a parent relationship. Its start
+	 * is a new event of unknown time ("Wedding", "Began dating", "Betrothal", "Adoption"), except a
+	 * biological parent's, which is the child's birth. Created: the relationship.
+	 */
+	"relationship.create": RelationshipCreate;
 	"history.undo": Record<string, never>;
 	"history.redo": Record<string, never>;
 }
+
+export type RelationshipCreate =
+	| { kind: "dating" | "betrothed" | "married"; people: Uuid[] }
+	| { kind: "parent"; parent: Uuid; child: Uuid; nature?: "biological" | "adoptive" | "other" };
 
 export type CommandName = keyof Commands;
 

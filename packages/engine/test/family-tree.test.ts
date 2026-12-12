@@ -124,4 +124,25 @@ describe("familyTree.at", () => {
 	it("refuses a blank name", () => {
 		expect(h.send({ kind: "command", name: "person.create", args: { name: "  " } }).ok).toBe(false);
 	});
+
+	it("creates relationships that shape the tree", () => {
+		const made = (name: string) => (h.cmd("person.create", { name }) as { created: string[] }).created[0]!;
+		const eve = made("Eve");
+		const flynn = made("Flynn");
+		expect(h.cmd("relationship.create", { kind: "married", people: [eve, flynn] }).status).toBe("committed");
+		const kid = made("Kit");
+		expect(h.cmd("relationship.create", { kind: "parent", parent: eve, child: kid }).status).toBe("committed");
+		expect(h.cmd("relationship.create", { kind: "parent", parent: flynn, child: kid, nature: "adoptive" }).status).toBe("committed");
+		// Their times are unknown, so nothing holds yet, but the structure is there.
+		const t = h.q("familyTree.at", { root: kid, day: 0, showEnded: true });
+		expect(t.people.map((p) => [p.name, p.generation]).sort()).toEqual([["Eve", -1], ["Flynn", -1], ["Kit", 0]]);
+	});
+
+	it("rejects a relationship with oneself or a non-person", () => {
+		const bad = (args: unknown) => h.send({ kind: "command", name: "relationship.create", args }).ok;
+		expect(bad({ kind: "married", people: [ADA, ADA] })).toBe(false);
+		expect(bad({ kind: "parent", parent: ADA, child: ADA })).toBe(false);
+		expect(bad({ kind: "married", people: [ADA, uuid(80)] })).toBe(false);
+		expect(bad({ kind: "general", people: [ADA, BRAN] })).toBe(false);
+	});
 });

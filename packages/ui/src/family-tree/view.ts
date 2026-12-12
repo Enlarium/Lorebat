@@ -9,8 +9,8 @@ import type { OpenProject } from "../project.js";
 import type { EditorEntry, Viewport } from "../shell.js";
 import { clear, h, svg } from "../dom.js";
 import { run } from "../commands.js";
-import { field, textInput, button } from "../form.js";
-import { addIcon, viewerIcon } from "../icons.js";
+import { button, field, select, textInput } from "../form.js";
+import { viewerIcon } from "../icons.js";
 import { LiveQuery } from "../timeline/live.js";
 
 const NODE_W = 132;
@@ -45,10 +45,7 @@ export function placePeople(people: FamilyTree["people"]): { at: Map<Uuid, Place
 export class FamilyTreeViewport implements Viewport {
 	readonly element: HTMLElement;
 	readonly toolbar: Node[];
-	readonly editors: EditorEntry[] = [
-		{ id: "person", label: "Person", kind: "inspector", icon: viewerIcon },
-		{ id: "create", label: "Create person", kind: "editor", icon: addIcon },
-	];
+	readonly editors: EditorEntry[] = [{ id: "person", label: "Person", kind: "inspector", icon: viewerIcon }];
 	readonly panel = h("div", { class: "ft-panel" });
 	openEditor: string | null = "person";
 	onEditorChange: (() => void) | null = null;
@@ -57,6 +54,10 @@ export class FamilyTreeViewport implements Viewport {
 	private rootFromRoute: Uuid | null = null;
 	private expanded = new Set<Uuid>();
 	private showEnded = false;
+	private viewMode = false;
+	private adding = false;
+	/** The root the open relationship form is for. */
+	private formRoot: Uuid | null = null;
 	private info: TimelineInfo | null = null;
 	private tree: FamilyTree | null = null;
 	private people: PageRef[] = [];
@@ -83,29 +84,6 @@ export class FamilyTreeViewport implements Viewport {
 	open(editor: string | null): void {
 		this.openEditor = editor;
 		this.drawPanel();
-	}
-
-	/** The Create person editor: a name, then the new person roots the tree. */
-	private createForm(): HTMLElement {
-		let name = "";
-		const input = textInput("", (v) => (name = v), { placeholder: "Name", "aria-label": "Name of the new person" });
-		const create = async () => {
-			if (name.trim() === "") return input.focus();
-			const r = await run(this.project.client, "person.create", { name });
-			if (r.status === "committed" && r.created[0]) {
-				delete this.panel.dataset["form"];
-				location.hash = `#/f/${r.created[0]}`;
-			}
-		};
-		input.addEventListener("keydown", (e) => e.key === "Enter" && void create());
-		return h(
-			"div",
-			null,
-			h("h2", null, "Create person"),
-			field("Name", input),
-			h("p", { class: "hint" }, "The new person has an unknown birth and a death set by the project's default. Both are events on the timeline."),
-			button("Create", () => void create()),
-		);
 	}
 
 	async show(route: string[]): Promise<void> {
@@ -212,7 +190,8 @@ export class FamilyTreeViewport implements Viewport {
 			}
 		}
 		clear(this.canvas, svg("svg", { class: "ft-svg", width, height: height + 24, viewBox: `0 0 ${width} ${height + 24}`, role: "img", "aria-label": "Family tree" }, els));
-		this.drawPanel();
+		// The open form keeps what was typed while the tree updates under it.
+		if (!(this.adding && this.formRoot === t.root)) this.drawPanel();
 	}
 
 	private expand(id: Uuid): void {
@@ -220,24 +199,96 @@ export class FamilyTreeViewport implements Viewport {
 		this.request();
 	}
 
+	setViewMode(view: boolean): void {
+		this.viewMode = view;
+		this.adding = false;
+		this.drawPanel();
+	}
+
+	/** The Person inspector: who the tree is rooted at, and in Edit Mode ways to add people and relationships. */
 	private drawPanel(): void {
-		if (this.openEditor === "create") {
-			// Kept while the tree redraws, so typing isn't lost.
-			if (this.panel.dataset["form"] !== "create") clear(this.panel, this.createForm());
-			this.panel.dataset["form"] = "create";
-			return;
-		}
-		delete this.panel.dataset["form"];
 		const p = this.tree?.people.find((x) => x.id === this.tree?.root);
+		if (!p) return clear(this.panel, h("p", { class: "hint" }, "No one is selected."));
 		clear(
 			this.panel,
-			p
-				? [
-						h("h2", null, p.name),
-						h("p", null, LIFE_LABEL[p.life] || "Alive"),
-						h("p", null, h("a", { href: `#/p/${p.id}` }, "Open in wiki")),
-					]
-				: h("p", { class: "hint" }, "No one is selected."),
+			h("h2", null, p.name),
+			h("p", null, LIFE_LABEL[p.life] || "Alive"),
+			h("p", null, h("a", { href: `#/p/${p.id}` }, "Open in wiki")),
+			this.viewMode
+				? null
+				: h("div", { class: "editor-actions" }, button("Add person", () => void this.addPerson()), button("Add relationship", () => this.toggleAdding(), { "aria-pressed": String(this.adding) })),
+			this.adding && !this.viewMode ? this.relationshipForm(p.id, p.name) : null,
+		);
+	}
+
+	private toggleAdding(): void {
+		this.adding = !this.adding;
+		this.drawPanel();
+	}
+
+	/** A new person, not yet related to anyone, who becomes the root. */
+	private async addPerson(): Promise<void> {
+		const name = window.prompt("Name of the new person:")?.trim();
+		if (!name) return;
+		const r = await run(this.project.client, "person.create", { name });
+		if (r.status === "committed" && r.created[0]) location.hash = `#/f/${r.created[0]}`;
+	}
+
+	/** Relates the root to someone chosen from a list, or to a new person made on the spot. */
+	private relationshipForm(root: Uuid, rootName: string): HTMLElement {
+		const NEW = "new";
+		this.formRoot = root;
+		let how: "married" | "dating" | "betrothed" | "parentOf" | "childOf" = "married";
+		let other: string = this.people.find((x) => x.id !== root)?.id ?? NEW;
+		let name = "";
+		let nature: "biological" | "adoptive" | "other" = "biological";
+		const nameField = field("Name", textInput("", (v) => (name = v), { placeholder: "Name of the new person", "aria-label": "Name of the new person" }));
+		const natureField = field("Nature", select([["biological", "Biological"], ["adoptive", "Adoptive"], ["other", "Other"]] as const, nature, (v) => (nature = v)));
+		const sync = () => {
+			nameField.hidden = other !== NEW;
+			natureField.hidden = how !== "parentOf" && how !== "childOf";
+		};
+		const otherSelect = select([...this.people.filter((x) => x.id !== root).map((x) => [x.id, x.title] as const), [NEW, "New person…"] as const], other, (v) => {
+			other = v;
+			sync();
+		});
+		const howSelect = select(
+			[["married", `Married to`], ["dating", "Dating"], ["betrothed", "Betrothed to"], ["parentOf", `${rootName} is a parent of`], ["childOf", `${rootName} is a child of`]] as const,
+			how,
+			(v) => {
+				how = v;
+				sync();
+			},
+		);
+		const add = async () => {
+			let who = other;
+			if (who === NEW) {
+				if (name.trim() === "") return;
+				const made = await run(this.project.client, "person.create", { name });
+				if (made.status !== "committed" || !made.created[0]) return;
+				who = made.created[0];
+			}
+			const r = await run(
+				this.project.client,
+				"relationship.create",
+				how === "parentOf" ? { kind: "parent", parent: root, child: who, nature } : how === "childOf" ? { kind: "parent", parent: who, child: root, nature } : { kind: how, people: [root, who] },
+			);
+			if (r.status === "committed") {
+				this.adding = false;
+				this.drawPanel();
+			}
+		};
+		sync();
+		return h(
+			"div",
+			{ class: "ft-add" },
+			h("h3", null, "Add relationship"),
+			field("Relationship", howSelect),
+			field("With", otherSelect),
+			nameField,
+			natureField,
+			h("p", { class: "hint" }, "Its start is a new event with an unknown time. Set it on the timeline."),
+			h("div", { class: "editor-actions" }, button("Add", () => void add()), button("Cancel", () => this.toggleAdding())),
 		);
 	}
 }
