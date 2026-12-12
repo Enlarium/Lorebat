@@ -8,7 +8,9 @@ import type { FamilyHolds, FamilyTree, PageRef, TimelineInfo, Uuid } from "@lore
 import type { OpenProject } from "../project.js";
 import type { EditorEntry, Viewport } from "../shell.js";
 import { clear, h, svg } from "../dom.js";
-import { viewerIcon } from "../icons.js";
+import { run } from "../commands.js";
+import { field, textInput, button } from "../form.js";
+import { addIcon, viewerIcon } from "../icons.js";
 import { LiveQuery } from "../timeline/live.js";
 
 const NODE_W = 132;
@@ -43,7 +45,10 @@ export function placePeople(people: FamilyTree["people"]): { at: Map<Uuid, Place
 export class FamilyTreeViewport implements Viewport {
 	readonly element: HTMLElement;
 	readonly toolbar: Node[];
-	readonly editors: EditorEntry[] = [{ id: "person", label: "Person", kind: "inspector", icon: viewerIcon }];
+	readonly editors: EditorEntry[] = [
+		{ id: "person", label: "Person", kind: "inspector", icon: viewerIcon },
+		{ id: "create", label: "Create person", kind: "editor", icon: addIcon },
+	];
 	readonly panel = h("div", { class: "ft-panel" });
 	openEditor: string | null = "person";
 	onEditorChange: (() => void) | null = null;
@@ -78,6 +83,29 @@ export class FamilyTreeViewport implements Viewport {
 	open(editor: string | null): void {
 		this.openEditor = editor;
 		this.drawPanel();
+	}
+
+	/** The Create person editor: a name, then the new person roots the tree. */
+	private createForm(): HTMLElement {
+		let name = "";
+		const input = textInput("", (v) => (name = v), { placeholder: "Name", "aria-label": "Name of the new person" });
+		const create = async () => {
+			if (name.trim() === "") return input.focus();
+			const r = await run(this.project.client, "person.create", { name });
+			if (r.status === "committed" && r.created[0]) {
+				delete this.panel.dataset["form"];
+				location.hash = `#/f/${r.created[0]}`;
+			}
+		};
+		input.addEventListener("keydown", (e) => e.key === "Enter" && void create());
+		return h(
+			"div",
+			null,
+			h("h2", null, "Create person"),
+			field("Name", input),
+			h("p", { class: "hint" }, "The new person has an unknown birth and a death set by the project's default. Both are events on the timeline."),
+			button("Create", () => void create()),
+		);
 	}
 
 	async show(route: string[]): Promise<void> {
@@ -193,6 +221,13 @@ export class FamilyTreeViewport implements Viewport {
 	}
 
 	private drawPanel(): void {
+		if (this.openEditor === "create") {
+			// Kept while the tree redraws, so typing isn't lost.
+			if (this.panel.dataset["form"] !== "create") clear(this.panel, this.createForm());
+			this.panel.dataset["form"] = "create";
+			return;
+		}
+		delete this.panel.dataset["form"];
 		const p = this.tree?.people.find((x) => x.id === this.tree?.root);
 		clear(
 			this.panel,

@@ -274,6 +274,8 @@ export interface Commands {
 	"body.convert": { body: Uuid; to: RemnantType | "ring"; mode?: CalendarEditMode; token?: string };
 	/** Deletes a body; refuses one a calendar follows. With bodies orbiting it asks deleteSubtree. */
 	"body.delete": { body: Uuid; mode?: CalendarEditMode; token?: string };
+	/** A person with an unknown birth and a death by the project's default, both new events. Created: the person. */
+	"person.create": { name: string };
 	"history.undo": Record<string, never>;
 	"history.redo": Record<string, never>;
 }

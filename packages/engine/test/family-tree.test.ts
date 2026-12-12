@@ -106,4 +106,22 @@ describe("familyTree.at", () => {
 	it("rejects a root that is not a person", () => {
 		expect(h.send({ kind: "query", name: "familyTree.at", args: { day: 0, root: uuid(80) } }).ok).toBe(false);
 	});
+
+	it("creates a person with a birth and a death, who can root a tree", () => {
+		const r = h.cmd("person.create", { name: "  Edda " });
+		expect(r.status).toBe("committed");
+		const id = (r as { created: string[] }).created[0]!;
+		const [person] = h.q("entity.get", { ids: [id] });
+		expect(person).toMatchObject({ type: "person", name: "Edda" });
+		const events = h.q("entity.get", { ids: [person!["birth"] as string, person!["death"] as string] });
+		expect(events.map((e) => [e!["kind"], (e!["start"] as { state: string }).state])).toEqual([["birth", "unknown"], ["death", "indeterminate"]]);
+		expect(tree({ day: 0 }).people.length).toBeGreaterThan(0);
+		expect(h.q("familyTree.at", { root: id, day: 0 }).people.map((p) => p.name)).toEqual(["Edda"]);
+		expect(h.cmd("history.undo", {}).status).toBe("committed");
+		expect(h.q("entity.get", { ids: [id] })).toEqual([null]);
+	});
+
+	it("refuses a blank name", () => {
+		expect(h.send({ kind: "command", name: "person.create", args: { name: "  " } }).ok).toBe(false);
+	});
 });
