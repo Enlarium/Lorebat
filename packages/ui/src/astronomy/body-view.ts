@@ -3,6 +3,7 @@
 // shows the draft solved with the rest of the system, and says so.
 import type { AstronomyInfo, Uuid } from "@lorebat/protocol";
 import { clear, h } from "../dom.js";
+import { empty, loading } from "../ui/message.js";
 import type { BodyPreview } from "./body-panel.js";
 import { bodySheet } from "./derived-table.js";
 
@@ -14,7 +15,7 @@ export interface BodyViewHost {
 }
 
 export class BodyViewer {
-	readonly element = h("div", { class: "editor as-body-view" });
+	readonly element = h("div", { class: "as-body-view" });
 
 	constructor(private readonly host: BodyViewHost) {}
 
@@ -22,7 +23,7 @@ export class BodyViewer {
 		const a = this.host.astronomy();
 		const b = a?.bodies.find((x) => x.uuid === this.host.selected()) ?? null;
 		if (!a || !b) {
-			clear(this.element, h("h2", null, "Body"), h("p", { class: "hint" }, a ? "Select a body in the list or the orrery." : "Loading…"));
+			clear(this.element, a ? empty("Select a body in the list or the orrery.") : loading());
 			return;
 		}
 		const preview = this.host.preview();

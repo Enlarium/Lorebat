@@ -10,7 +10,7 @@ declare const __BUILD__: string;
 const NEW_ISSUE = "https://github.com/Enlarium/Lorebat/issues/new";
 
 export type IssueKind = "bug" | "feature";
-export type FeedbackView = "start" | "wiki" | "timeline" | "astronomy";
+export type FeedbackView = "start" | "wiki" | "timeline" | "astronomy" | "familyTree";
 
 export interface FeedbackContext {
 	build: string;

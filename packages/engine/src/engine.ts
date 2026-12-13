@@ -11,11 +11,13 @@ import { newProjectEntities } from "./io/create.js";
 import { Store, InvalidChange, type CommitSummary } from "./model/store.js";
 import { ArgsError, wikiCommands, type Outcome } from "./wiki/commands.js";
 import { timelineCommands } from "./timeline/commands.js";
+import { peopleCommands } from "./people/commands.js";
 import { bodyCommands } from "./bodies/commands.js";
 import { astronomyDistance, astronomyEclipses, astronomyInfo, astronomyPositions, astronomySky } from "./queries/astronomy.js";
 import { calendarCompiled, calendarPreview, calendarTicks } from "./queries/calendar.js";
 
-const COMMANDS = { ...wikiCommands, ...timelineCommands, ...bodyCommands };
+const COMMANDS = { ...wikiCommands, ...timelineCommands, ...bodyCommands, ...peopleCommands };
+import { familyTreeAt } from "./queries/family-tree.js";
 import { timelineInfo, timelineWindow } from "./queries/timeline.js";
 import { articleBacklinks, articlePage, listPages, resolveLinks, search, wikiInfo } from "./wiki/queries.js";
 import { valueCatalog, valueTarget } from "./wiki/values.js";
@@ -321,6 +323,8 @@ export class Engine {
 				return astronomySky(store, args);
 			case "astronomy.eclipses":
 				return astronomyEclipses(store, args);
+			case "familyTree.at":
+				return familyTreeAt(store, args);
 			case "values.resolve":
 				return Object.fromEntries(((args["refs"] as string[] | undefined) ?? []).map((ref) => [ref, valueTarget(store, ref)]));
 			case "values.catalog":

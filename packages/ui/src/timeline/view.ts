@@ -14,9 +14,10 @@
 import type { CalendarTicks, CompiledCalendarData, Granularity, Tick, TimelineInfo, TimelineWindow, TimelineWindowArgs, Uuid, WindowItem } from "@lorebat/protocol";
 import { counterTicks, dayOf, formatCounter, formatInstant, FUTURE, instantIn, JULIAN_YEAR, PAST, timeText, type CalendarView } from "@lorebat/engine/calendar";
 import type { OpenProject } from "../project.js";
-import type { EditorEntry, Viewport } from "../shell.js";
+import type { Viewport } from "../shell.js";
+import { UtilityHost } from "../utility/host.js";
 import { clear, h } from "../dom.js";
-import { calendarIcon, eventIcon, timelineIcon, zoomInIcon, zoomOutIcon } from "../icons.js";
+import { zoomInIcon, zoomOutIcon } from "../icons.js";
 import { DateReadout } from "../date-readout.js";
 import { LiveQuery } from "./live.js";
 import { EventPanel } from "./event-panel.js";
@@ -30,14 +31,7 @@ import type { Reckoning } from "./time-point-form.js";
 export class TimelineViewport implements Viewport {
 	readonly element: HTMLElement;
 	readonly toolbar: Node[];
-	readonly editors: EditorEntry[] = [
-		{ id: "timeline", label: "Timeline", kind: "editor", icon: timelineIcon },
-		{ id: "calendars", label: "Calendars", kind: "editor", icon: calendarIcon },
-		{ id: "event", label: "Event", kind: "inspector", icon: eventIcon },
-	];
-	readonly panel = h("div", { class: "tl-panel" });
-	openEditor: string | null = "event";
-	onEditorChange: (() => void) | null = null;
+	readonly utilities: UtilityHost;
 	private readonly eventPanel: EventPanel;
 	private readonly calendarPanel: CalendarPanel;
 	private readonly spanPanel: SpanPanel;
@@ -106,6 +100,7 @@ export class TimelineViewport implements Viewport {
 			// The view can scroll past the span; new events can't start there.
 			defaultInstant: () => Math.min(this.info?.span.max ?? Infinity, Math.max(this.info?.span.min ?? -Infinity, this.centerT())),
 			select: (id) => this.selectEvent(id),
+			selected: () => this.selected,
 		});
 		this.spanPanel = new SpanPanel({ client, info: () => this.info, calendar: () => this.reckoning() });
 		this.calendarPanel = new CalendarPanel({
@@ -115,29 +110,7 @@ export class TimelineViewport implements Viewport {
 			centerInstant: () => this.centerT(),
 			reckoning: () => this.reckoning(),
 		});
-	}
-
-	// -----------------------------------------------------------------------
-	// Editors
-
-	open(editor: string | null): void {
-		this.openEditor = editor;
-		if (editor === "event") {
-			this.panel.replaceChildren(this.eventPanel.element);
-			if (this.active) void this.eventPanel.show(this.selected);
-		} else if (editor === "timeline") {
-			this.panel.replaceChildren(this.spanPanel.element);
-			this.spanPanel.refresh();
-		} else if (editor === "calendars") {
-			this.panel.replaceChildren(this.calendarPanel.element);
-			if (this.info) this.calendarPanel.refresh();
-		} else {
-			this.panel.replaceChildren();
-		}
-	}
-
-	setViewMode(view: boolean): void {
-		this.eventPanel.setViewMode(view);
+		this.utilities = new UtilityHost([this.spanPanel, this.calendarPanel, this.eventPanel], "event");
 	}
 
 	// -----------------------------------------------------------------------
@@ -165,7 +138,7 @@ export class TimelineViewport implements Viewport {
 			this.positioned = true;
 		}
 		this.lastRoute = routeKey;
-		this.open(this.openEditor);
+		this.utilities.show(this.utilities.openId, false);
 		this.schedule(true);
 		this.body.focus({ preventScroll: true });
 	}
@@ -229,8 +202,8 @@ export class TimelineViewport implements Viewport {
 
 	/** The open editor, when it draws from timeline.info or the shown calendar. */
 	private refreshPanels(): void {
-		if (this.openEditor === "calendars") this.calendarPanel.refresh();
-		if (this.openEditor === "timeline") this.spanPanel.refresh();
+		const open = this.utilities.openId;
+		if (open === "calendars" || open === "timeline") this.utilities.refresh();
 	}
 
 	private calendarView(): CalendarView | null {
@@ -466,10 +439,8 @@ export class TimelineViewport implements Viewport {
 	/** Selects an event (null: none) and shows it in the Event editor. */
 	private selectEvent(id: Uuid | null): void {
 		this.selected = id;
-		if (id !== null && this.openEditor !== "event") {
-			this.open("event");
-			this.onEditorChange?.();
-		} else if (this.openEditor === "event") void this.eventPanel.show(id);
+		if (id !== null && this.utilities.openId !== "event") this.utilities.show("event");
+		else if (this.utilities.openId === "event") void this.eventPanel.show(id);
 		this.schedule(true);
 	}
 

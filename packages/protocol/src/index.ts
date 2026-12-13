@@ -274,9 +274,21 @@ export interface Commands {
 	"body.convert": { body: Uuid; to: RemnantType | "ring"; mode?: CalendarEditMode; token?: string };
 	/** Deletes a body; refuses one a calendar follows. With bodies orbiting it asks deleteSubtree. */
 	"body.delete": { body: Uuid; mode?: CalendarEditMode; token?: string };
+	/** A person with an unknown birth and a death by the project's default, both new events. Created: the person. */
+	"person.create": { name: string };
+	/**
+	 * A dating, betrothed or married relationship between people, or a parent relationship. Its start
+	 * is a new event of unknown time ("Wedding", "Began dating", "Betrothal", "Adoption"), except a
+	 * biological parent's, which is the child's birth. Created: the relationship.
+	 */
+	"relationship.create": RelationshipCreate;
 	"history.undo": Record<string, never>;
 	"history.redo": Record<string, never>;
 }
+
+export type RelationshipCreate =
+	| { kind: "dating" | "betrothed" | "married"; people: Uuid[] }
+	| { kind: "parent"; parent: Uuid; child: Uuid; nature?: "biological" | "adoptive" | "other" };
 
 export type CommandName = keyof Commands;
 
@@ -596,6 +608,54 @@ export interface Queries {
 	"astronomy.sky": { args: { observer: Uuid; t: number; lat?: number; lon?: number }; result: AstronomySky };
 	/** Eclipses and transits seen from a body and its moons between two instants, s. */
 	"astronomy.eclipses": { args: { observer: Uuid; from: number; to: number }; result: AstronomyEclipses };
+	/** The family tree rooted at one person, as it stands on a day: docs/requirements/family-tree.md. */
+	"familyTree.at": { args: FamilyTreeArgs; result: FamilyTree };
+}
+
+// ---------------------------------------------------------------------------
+// Family tree: docs/requirements/family-tree.md#query
+
+export interface FamilyTreeArgs {
+	/** An instant, s: the active cursor's day. */
+	day: number;
+	root: Uuid;
+	/** Generations above and below the root. Default 3 and 2. */
+	up?: number;
+	down?: number;
+	/** People whose relatives beyond the depth are shown. */
+	expanded?: Uuid[];
+	showEnded?: boolean;
+}
+
+export type FamilyHolds = "yes" | "maybe" | "ended";
+export interface FamilyEnd {
+	by: "event" | "death";
+	event?: Uuid;
+}
+
+export interface FamilyTree {
+	root: Uuid;
+	/** In order: by generation, then left to right. */
+	people: {
+		id: Uuid;
+		name: string;
+		life: "alive" | "unborn" | "dead" | "maybe";
+		/** 0 for the root, negative above, positive below. */
+		generation: number;
+		/** Relatives left out by the depth. */
+		hidden: { up: number; down: number };
+	}[];
+	unions: { id: Uuid; relationship: Uuid; spouses: Uuid[]; holds: FamilyHolds; ended?: FamilyEnd }[];
+	parentLinks: {
+		id: Uuid;
+		relationship: Uuid;
+		parent: Uuid;
+		child: Uuid;
+		nature: "biological" | "adoptive" | "other";
+		holds: FamilyHolds;
+		union?: Uuid;
+		ended?: FamilyEnd;
+	}[];
 }
 
 export type QueryName = keyof Queries;

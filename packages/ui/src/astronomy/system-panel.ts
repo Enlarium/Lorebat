@@ -5,7 +5,12 @@ import type { EngineClient } from "@lorebat/client";
 import type { AstronomyInfo, Uuid } from "@lorebat/protocol";
 import { clear, h } from "../dom.js";
 import { run } from "../commands.js";
-import { button, field, textInput } from "../form.js";
+import { button, field, textInput } from "../ui/form.js";
+import { promptDialog } from "../ui/dialog.js";
+import { loading, note } from "../ui/message.js";
+import { systemIcon } from "../icons.js";
+import { StaleGuard } from "../utility/stale.js";
+import type { Utility, UtilityPart } from "../utility/utility.js";
 import { systemDraft } from "./body-panel.js";
 import { helpLabel } from "./field-help.js";
 import { formatDecimal, parseQuantity } from "./quantity.js";
@@ -17,28 +22,44 @@ export interface SystemPanelHost {
 	select(id: Uuid | null): void;
 }
 
-export class SystemPanel {
-	readonly element = h("div", { class: "editor as-system-panel" });
+/** The System inspector: the viewer is its View part, this editor its Edit part. Each field commits as it changes. */
+export class SystemPanel implements Utility {
+	readonly id = "system";
+	readonly label = "System";
+	readonly kind = "inspector" as const;
+	readonly commit = "live" as const;
+	readonly defaultTab = "view" as const;
+	readonly icon = systemIcon;
+	readonly element = h("div", { class: "as-system-panel" });
+	readonly edit: UtilityPart = this;
+	private readonly guard: StaleGuard;
 
-	constructor(private readonly host: SystemPanelHost) {}
+	constructor(
+		private readonly host: SystemPanelHost,
+		readonly view: UtilityPart,
+	) {
+		this.guard = new StaleGuard(this.element, () => this.render());
+	}
+
+	subject(): string | null {
+		return this.host.astronomy()?.bodies.find((b) => b.uuid === this.host.system())?.given.name ?? null;
+	}
 
 	refresh(): void {
-		if (this.element.contains(document.activeElement) && document.activeElement?.matches("input, select, textarea")) return;
-		this.render();
+		this.guard.request();
 	}
 
 	private render(): void {
 		const astro = this.host.astronomy();
 		if (!astro) {
-			clear(this.element, h("h2", null, "System"), h("p", { class: "hint" }, "Loading…"));
+			clear(this.element, loading());
 			return;
 		}
 		const sys = astro.bodies.find((b) => b.uuid === this.host.system());
 		if (!sys) {
 			clear(
 				this.element,
-				h("h2", null, "System"),
-				h("p", { class: "hint" }, "The project has no solar system yet. A system is a central body, usually a star, and everything that orbits it."),
+				note("The project has no solar system yet. A system is a central body, usually a star, and everything that orbits it."),
 				button("Create a system", () => void createSystem(this.host.client, this.host.select), { class: "primary" }),
 			);
 			return;
@@ -66,7 +87,6 @@ export class SystemPanel {
 		age.addEventListener("change", () => void commitAge());
 		clear(
 			this.element,
-			h("h2", null, "System"),
 			field("Central body", name),
 			field(helpLabel("age"), age, h("span", { class: "hint" }, "billion years")),
 			h(
@@ -80,8 +100,8 @@ export class SystemPanel {
 }
 
 export async function createSystem(client: EngineClient, select: (id: Uuid | null) => void): Promise<void> {
-	const name = window.prompt("Name of the system's star", "Sun");
-	if (!name?.trim()) return;
-	const r = await run(client, "body.create", { draft: { ...systemDraft(), name: name.trim() } });
+	const name = await promptDialog("Name of the system's star", "Sun");
+	if (!name) return;
+	const r = await run(client, "body.create", { draft: { ...systemDraft(), name } });
 	if (r.status === "committed") select(r.created[0] ?? null);
 }

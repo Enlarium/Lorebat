@@ -9,6 +9,8 @@ import { valueOf } from "@lorebat/engine/orbits";
 import type { EngineClient } from "@lorebat/client";
 import { formatCounter, formatInstant, type CalendarView } from "@lorebat/engine/calendar";
 import { clear, h } from "../dom.js";
+import { occultationIcon, skyPositionIcon } from "../icons.js";
+import type { Utility, UtilityPart } from "../utility/utility.js";
 import { LiveQuery } from "../timeline/live.js";
 
 export interface SkyHost {
@@ -48,7 +50,13 @@ export function showMoment(view: CalendarView | null, t: number): string {
 }
 
 /** The observer picker both calculators start with: a planet first. */
-abstract class ObserverCalculator {
+abstract class ObserverCalculator implements Utility {
+	abstract readonly id: string;
+	abstract readonly label: string;
+	abstract readonly icon: () => SVGSVGElement;
+	readonly kind = "calculator" as const;
+	readonly view: UtilityPart = this;
+	abstract refresh(): void;
 	readonly element: HTMLElement;
 	protected readonly observerSelect = h("select", { "aria-label": "Observer" });
 	protected observer: Uuid | null = null;
@@ -57,7 +65,7 @@ abstract class ObserverCalculator {
 		protected readonly host: SkyHost,
 		className: string,
 	) {
-		this.element = h("div", { class: `editor ${className}` });
+		this.element = h("div", { class: className });
 		this.observerSelect.addEventListener("change", () => {
 			this.observer = this.observerSelect.value || null;
 			this.observerChanged();
@@ -84,6 +92,9 @@ abstract class ObserverCalculator {
 
 /** Sky position: the other bodies as seen from the observer on the shown day, live. */
 export class SkyCalculator extends ObserverCalculator {
+	readonly id = "sky";
+	readonly label = "Sky position";
+	readonly icon = skyPositionIcon;
 	private readonly latInput = h("input", { type: "text", class: "as-angle", placeholder: "lat", "aria-label": "Latitude, degrees" });
 	private readonly lonInput = h("input", { type: "text", class: "as-angle", placeholder: "lon", "aria-label": "Longitude, degrees" });
 	private readonly skyResult = h("div", { class: "as-sky-result" });
@@ -94,7 +105,6 @@ export class SkyCalculator extends ObserverCalculator {
 		for (const el of [this.latInput, this.lonInput]) el.addEventListener("change", () => this.request());
 		clear(
 			this.element,
-			h("h2", null, "Sky position"),
 			h("div", { class: "as-sky-controls" }, "From ", this.observerSelect, " at ", this.latInput, this.lonInput),
 			this.skyResult,
 		);
@@ -103,7 +113,6 @@ export class SkyCalculator extends ObserverCalculator {
 	/** Shown: starts following the shown instant. */
 	open(): void {
 		if (!this.live) this.live = new LiveQuery(this.host.client, "astronomy.sky", (r) => this.show(r));
-		this.refresh();
 	}
 
 	/** Hidden: stops following. */
@@ -188,6 +197,9 @@ export class SkyCalculator extends ObserverCalculator {
 
 /** Occultations: eclipses and transits seen from the observer, searched from the shown instant. */
 export class OccultationCalculator extends ObserverCalculator {
+	readonly id = "occultations";
+	readonly label = "Occultations";
+	readonly icon = occultationIcon;
 	private readonly spanSelect = h("select", { "aria-label": "Search span" }, SPANS.map(([l, n]) => h("option", { value: String(n) }, l)));
 	private readonly eclipseResult = h("div", { class: "as-eclipse-result" });
 	private search = 0;
@@ -196,7 +208,6 @@ export class OccultationCalculator extends ObserverCalculator {
 		super(host, "as-occultations");
 		clear(
 			this.element,
-			h("h2", null, "Occultations"),
 			h("p", { class: "hint" }, "Solar and lunar eclipses and transits seen from a body; each goes to its peak."),
 			h("div", { class: "as-sky-controls" }, "From ", this.observerSelect),
 			h("div", { class: "as-sky-controls" }, "Next ", this.spanSelect, " ", h("button", { type: "button", onclick: () => void this.findEclipses() }, "Search")),

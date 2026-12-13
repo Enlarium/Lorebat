@@ -4,7 +4,7 @@
 // the pin's title names what pinning releases. A field the pins already fix is read-only.
 import type { BodyDerived, QuantityUnit, Uuid } from "@lorebat/protocol";
 import { h } from "../dom.js";
-import { field, select, textInput } from "../form.js";
+import { field, select, textInput } from "../ui/form.js";
 import { pinIcon } from "../icons.js";
 import { blockedBy, FIELDS, pinField, releasedBy, stateOf, unpinField, type Draft, type FieldDef, type FieldText } from "./draft.js";
 import { helpLabel } from "./field-help.js";

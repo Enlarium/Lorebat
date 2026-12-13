@@ -14,9 +14,11 @@ import type { AstronomyInfo, CalendarDraft, CalendarPreview, EntityData, MonthDr
 import { valueOf } from "@lorebat/engine/orbits";
 import { dayOf, formatCounter, formatDay, formatDuration, monthLength, monthStart, startOf, weekday, yearOf, yearStart, type CalendarView } from "@lorebat/engine/calendar";
 import { clear, h } from "../dom.js";
-import { addIcon, nextIcon, previousIcon, unsavedIcon } from "../icons.js";
+import { addIcon, calendarIcon, nextIcon, previousIcon, unsavedIcon } from "../icons.js";
 import { run } from "../commands.js";
-import { button, checkbox, choose, field, intInput, listEditor, select, textInput } from "../form.js";
+import { button, checkbox, choose, field, intInput, listEditor, select, textInput } from "../ui/form.js";
+import { confirmDialog, promptDialog } from "../ui/dialog.js";
+import type { UtilityPart, UtilityRemove, UtilityState, Utility } from "../utility/utility.js";
 import { pickPage } from "../wiki/picker.js";
 import { TimePointInput } from "./time-point-input.js";
 import type { Reckoning } from "./time-point-form.js";
@@ -35,13 +37,18 @@ export interface CalendarPanelHost {
 
 type Numbering = CalendarDraft["yearNumbering"]["kind"];
 
-export class CalendarPanel {
-	readonly element = h("div", { class: "editor calendar-panel" });
+export class CalendarPanel implements Utility {
+	readonly id = "calendars";
+	readonly label = "Calendars";
+	readonly kind = "editor" as const;
+	readonly commit = "draft" as const;
+	readonly icon = calendarIcon;
+	readonly element = h("div", { class: "calendar-panel" });
+	readonly edit: UtilityPart = this;
+	private update: () => void = () => undefined;
 	private readonly list = h("div", { class: "cal-list" });
 	private readonly form = h("div", { class: "cal-form" });
 	private readonly previewBox = h("div", { class: "cal-preview" });
-	private readonly saveBtn = button("Save…", () => void this.save(), { class: "primary" });
-	private readonly revertBtn = button("Revert", () => this.revert());
 
 	private selected: Uuid | null = null;
 	private sub: Subscription<(EntityData | null)[]> | null = null;
@@ -57,13 +64,21 @@ export class CalendarPanel {
 	private readonly skyBox = h("section");
 
 	constructor(private readonly host: CalendarPanelHost) {
-		this.element.append(
-			h("h2", null, "Calendars"),
-			this.list,
-			this.form,
-			this.previewBox,
-			h("div", { class: "editor-actions" }, this.revertBtn, this.saveBtn),
-		);
+		this.element.append(this.list, this.form, this.previewBox);
+	}
+
+	bind(update: () => void): void {
+		this.update = update;
+	}
+
+	state(): UtilityState {
+		return { dirty: this.dirty, valid: this.preview?.ok ?? false, message: this.dirty && this.preview && !this.preview.ok ? "The calendar has problems, listed below." : "" };
+	}
+
+	remove(): UtilityRemove | null {
+		const cal = this.host.calendars().find((c) => c.id === this.selected);
+		if (!cal || this.host.calendars().length < 2) return null;
+		return { label: "Delete calendar", confirm: `Delete the calendar ${cal.name}? Days on the timeline don't change.`, run: () => this.remove1(cal) };
 	}
 
 	/** Called when the panel opens, and when the timeline's calendars change. */
@@ -85,6 +100,7 @@ export class CalendarPanel {
 	}
 
 	private renderList(): void {
+		this.update();
 		const cals = this.host.calendars();
 		const current = cals.find((c) => c.id === this.selected);
 		clear(
@@ -105,14 +121,13 @@ export class CalendarPanel {
 				{ class: "cal-list-actions" },
 				button([addIcon(), " New"], () => void this.create(null)),
 				current ? button("Duplicate", () => void this.create(current)) : null,
-				current ? button("Delete", () => void this.remove(current), { class: "danger", disabled: cals.length < 2 }) : null,
 			),
 		);
 	}
 
 	private async select(id: Uuid): Promise<void> {
 		if (id === this.selected) return;
-		if (this.dirty && !window.confirm("Discard your changes to this calendar?")) return;
+		if (this.dirty && !(await confirmDialog("Discard your changes to this calendar?", "Discard"))) return;
 		this.selected = id;
 		this.dirty = false;
 		this.stored = this.draft = null;
@@ -165,11 +180,10 @@ export class CalendarPanel {
 	}
 
 	private updateButtons(): void {
-		this.saveBtn.disabled = !this.dirty || !this.preview?.ok;
-		this.revertBtn.disabled = !this.dirty;
+		this.update();
 	}
 
-	private revert(): void {
+	revert(): void {
 		if (!this.stored) return;
 		this.draft = structuredClone(this.stored);
 		this.dirty = false;
@@ -651,34 +665,34 @@ export class CalendarPanel {
 	// -----------------------------------------------------------------------
 	// Commands
 
-	private async save(): Promise<void> {
+	async save(): Promise<boolean> {
 		const d = this.draft;
 		const id = this.selected;
-		if (!d || !id || !this.preview?.ok) return;
+		if (!d || !id || !this.preview?.ok) return false;
 		const mode = await choose("Save the calendar", "Days already on the timeline can keep their dates or their place.", [
 			["keepLabels", "Keep labels", "Every date keeps its year, month and day; events may move on the timeline."],
 			["keepMoments", "Keep moments", "Events stay where they are on the timeline; some show new dates."],
 		] as const);
-		if (!mode) return;
+		if (!mode) return false;
 		const r = await run(this.host.client, "calendar.edit", { calendar: id, value: d, mode });
-		if (r.status !== "committed") return;
+		if (r.status !== "committed") return false;
 		this.dirty = false;
 		this.renderList();
 		if (this.sub) this.loaded(this.sub.current);
+		return true;
 	}
 
 	private async create(template: { id: Uuid; name: string } | null): Promise<void> {
-		if (this.dirty && !window.confirm("Discard your changes to this calendar?")) return;
-		const name = window.prompt("Name of the new calendar", template ? `${template.name} (copy)` : "");
-		if (!name?.trim()) return;
+		if (this.dirty && !(await confirmDialog("Discard your changes to this calendar?", "Discard"))) return;
+		const name = await promptDialog("Name of the new calendar", template ? `${template.name} (copy)` : "");
+		if (!name) return;
 		const r = await run(this.host.client, "calendar.create", { name, ...(template ? { template: template.id } : {}) });
 		if (r.status !== "committed" || !r.created[0]) return;
 		this.dirty = false;
 		await this.select(r.created[0]);
 	}
 
-	private async remove(cal: { id: Uuid; name: string }): Promise<void> {
-		if (!window.confirm(`Delete the calendar ${cal.name}? Days on the timeline don't change.`)) return;
+	private async remove1(cal: { id: Uuid; name: string }): Promise<void> {
 		const r = await run(this.host.client, "calendar.delete", { calendar: cal.id });
 		if (r.status !== "committed") return;
 		this.dirty = false;

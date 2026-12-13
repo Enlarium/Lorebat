@@ -11,3 +11,4 @@ How Lorebat is built. What each viewport does is in [wiki](../wiki/pages.md), [t
 | [Queries](./queries.md) | Reads and subscriptions |
 | [Kernels](./kernels.md) | Engine internals and WASM conventions |
 | [Window frame](./shell.md) | The shell around the viewports |
+| [Utilities](./utilities.md) | Inspectors, editors, viewers and calculators: one type, the shared frame, the component list |

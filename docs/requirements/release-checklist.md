@@ -55,7 +55,7 @@ Drafted on December 11, 2026 from the working tree, including uncommitted change
 - [x] `CHANGELOG.md`.
 - [ ] Date the changelog entry and tag `v0.1.0`.
 - [x] CI running `npm run check` and `npm run build`.
-- [ ] Deploy only after checks pass: set the Workers Builds build command to `npm run check && npm run build` (Cloudflare dashboard).
+- [x] Deploy only after checks pass: set the Workers Builds build command to `npm run check && npm run build` (Cloudflare dashboard).
 - [x] Third-party notices in the bundle (`third-party-notices.txt`, linked from the app).
 - [x] Security headers (CSP, nosniff, frame-ancestors, referrer policy) in `packages/ui/public/_headers`.
 - [x] Version shown in the app; favicon.

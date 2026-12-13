@@ -7,7 +7,7 @@
 import type { EngineClient } from "@lorebat/client";
 import type { CalendarEditMode, CommandResult, Commands } from "@lorebat/protocol";
 import { reportError } from "./errors.js";
-import { choose } from "./form.js";
+import { choose } from "./ui/form.js";
 
 /** Never throws: a failed command is reported and comes back as rejected. */
 export async function run<N extends keyof Commands>(client: EngineClient, name: N, args: Commands[N]): Promise<CommandResult> {

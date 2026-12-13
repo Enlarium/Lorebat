@@ -4,7 +4,7 @@ import type { BeltComposition, MinorMaterial, RotationMode, TraitsDraft } from "
 import { CLASS_FIELDS, CLASS_TRAITS, GASES, TRAIT_LABELS } from "@lorebat/engine/orbits";
 import { h } from "../dom.js";
 import { pinIcon } from "../icons.js";
-import { checkbox, field, listEditor, select, textInput } from "../form.js";
+import { checkbox, field, listEditor, select, textInput } from "../ui/form.js";
 import { gasText, groupFields, OTHER_GAS, type Draft, type GasText } from "./draft.js";
 import { helpLabel } from "./field-help.js";
 import type { FieldKit } from "./fields.js";
