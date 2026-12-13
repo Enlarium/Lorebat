@@ -11,6 +11,7 @@ import event from "../../../assets/icons/event.svg?raw";
 import externalLink from "../../../assets/icons/external-link.svg?raw";
 import logo from "../../../assets/icons/logo.svg?raw";
 import moveDown from "../../../assets/icons/move-down.svg?raw";
+import moon from "../../../assets/icons/moon.svg?raw";
 import moveUp from "../../../assets/icons/move-up.svg?raw";
 import next from "../../../assets/icons/next.svg?raw";
 import occultation from "../../../assets/icons/occultation.svg?raw";
@@ -22,6 +23,7 @@ import previous from "../../../assets/icons/previous.svg?raw";
 import skyPosition from "../../../assets/icons/sky-position.svg?raw";
 import stepBack from "../../../assets/icons/step-back.svg?raw";
 import stepForward from "../../../assets/icons/step-forward.svg?raw";
+import sun from "../../../assets/icons/sun.svg?raw";
 import system from "../../../assets/icons/system.svg?raw";
 import timeline from "../../../assets/icons/timeline.svg?raw";
 import unsaved from "../../../assets/icons/unsaved.svg?raw";
@@ -100,3 +102,7 @@ export const editorIcon = () => icon(editor, "1em");
 export const viewerIcon = () => icon(viewer, "1em");
 /** The calculators. */
 export const calculatorIcon = () => icon(calculator, "1em");
+/** Light mode is on; the button that switches to dark mode shows it. */
+export const sunIcon = () => icon(sun, "1em");
+/** Dark mode is on; the button that switches to light mode shows it. */
+export const moonIcon = () => icon(moon, "1em");

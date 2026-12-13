@@ -40,8 +40,8 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
           OUTPUT_DIR: ${{ runner.temp }}/wrangler
         run: |
-          alias_url=$(jq -rs '[.[] | select(.type == "version-upload") | .preview_alias_url][0] // empty' "$OUTPUT_DIR"/*.ndjson)
-          version_url=$(jq -rs '[.[] | select(.type == "version-upload") | .preview_url][0] // empty' "$OUTPUT_DIR"/*.ndjson)
+          alias_url=$(jq -rs '[.[] | select(.type == "version-upload") | .preview_alias_url][0] // empty' "$OUTPUT_DIR"/*.json)
+          version_url=$(jq -rs '[.[] | select(.type == "version-upload") | .preview_url][0] // empty' "$OUTPUT_DIR"/*.json)
           {
             echo "<!-- lorebat-preview -->"
             echo "**Preview** for ${SHA::7}"
