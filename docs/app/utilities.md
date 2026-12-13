@@ -22,7 +22,7 @@ The frame (`utility/frame.ts`) draws all of this. A utility supplies content and
 | Viewer | yes | no | none | offered |
 | Calculator | yes: inputs and live results | no | none | offered |
 
-A calculator's inputs never change the project, so they are not editing. The app-wide View/Edit switch in the top bar gates every toggle: in View Mode no utility edits and no toggle shows. In Edit Mode an inspector remembers its tab for the session; it opens on `defaultTab` (Edit unless it says View, as the astronomy inspectors do).
+A calculator's inputs never change the project, so they are not editing. The app-wide View/Edit button in the top bar gates every toggle: in View Mode no utility edits and no toggle shows. In Edit Mode an inspector remembers its tab for the session; it opens on `defaultTab` (Edit unless it says View, as the astronomy inspectors do).
 
 ## Saving
 
@@ -53,7 +53,7 @@ What a utility is built from. Each is a function in `packages/ui/src/ui/` (or it
 | **Messages** | A note, a validity line, and the loading and empty states. | `ui/message.ts` |
 | **Dialogs** | Confirm, prompt and choose. Raw `window.confirm` and `window.prompt` are not used. | `ui/dialog.ts`, `ui/form.ts` `choose` |
 | **Section** | A titled group (`h3`) within a part. | plain `section` with `h3` |
-| **Segmented control** | A row of exclusive buttons; the frame's View/Edit toggle is one. | `.segmented` |
+| **View/Edit button** | One button showing the mode in use, which switches to the other; in the top bar and the utility header. | `ui/mode-toggle.ts` |
 | **Date controls** | The shown instant as a button or readout. | `date-button.ts`, `date-readout.ts` |
 | **Warnings list** | Checks by tier, with the dismissable and undismissable told apart ([checks](../requirements/checks.md)). | astronomy sheet; not yet shared |
 

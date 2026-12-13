@@ -165,36 +165,25 @@ button.primary {
 	text-overflow: ellipsis;
 	max-width: 14rem;
 }
-.history-nav,
-.mode-switch {
+.history-nav {
 	display: flex;
 	flex-shrink: 0;
 }
-.history-nav button,
-.segmented button,
-.mode-switch button {
+.history-nav button {
 	border-radius: 0;
 	padding: 0.15rem 0.6rem;
-}
-.history-nav button {
 	font-size: 1rem;
 	line-height: 1.2;
 }
-.history-nav button:first-child,
-.segmented button:first-child,
-.mode-switch button:first-child {
+.history-nav button:first-child {
 	border-radius: 999px 0 0 999px;
 }
-.history-nav button:last-child,
-.segmented button:last-child,
-.mode-switch button:last-child {
+.history-nav button:last-child {
 	border-radius: 0 999px 999px 0;
 	margin-left: -1px;
 }
-.mode-switch {
-	margin-left: auto;
-}
-/* Light/dark toggle: last in the top bar, or in the corner of the start screen */
+/* One-button toggles: View/Edit and light/dark at the end of the top bar, View/Edit in a utility's header, light/dark in the corner of the start screen */
+.mode-toggle,
 .theme-toggle {
 	display: flex;
 	align-items: center;
@@ -206,6 +195,10 @@ button.primary {
 	line-height: 1;
 	color: var(--muted);
 }
+.mode-toggle {
+	margin-left: auto;
+}
+.mode-toggle:hover,
 .theme-toggle:hover {
 	color: var(--fg);
 }
@@ -213,17 +206,6 @@ button.primary {
 	position: fixed;
 	top: 0.5rem;
 	right: 0.75rem;
-}
-.segmented button,
-.mode-switch button {
-	font-size: 0.8rem;
-	color: var(--muted);
-}
-.segmented button[aria-pressed="true"],
-.mode-switch button[aria-pressed="true"] {
-	background: var(--panel);
-	color: var(--fg);
-	font-weight: 600;
 }
 .search-wrap {
 	position: relative;
@@ -954,9 +936,6 @@ button.primary {
 	margin: 0;
 	font-size: 0.95rem;
 	min-width: 0;
-}
-.utility-toggle {
-	display: flex;
 }
 .utility-toggle[hidden] {
 	display: none;

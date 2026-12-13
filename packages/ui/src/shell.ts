@@ -1,6 +1,6 @@
 // The app frame around the viewports (layout.png):
 //
-//   [icon] [project]  [< >]  [ search ]                    [View | Edit]
+//   [icon] [project]  [< >]  [ search ]              [View/Edit] [theme]
 //   File | Wiki | Astronomy | Timeline
 //   Utilities (inspectors, editors, viewers, calculators) | Display (the active viewport) | Open utility
 //   status bar: save state, history
@@ -30,6 +30,7 @@ import { TimelineViewport } from "./timeline/view.js";
 import { AstronomyViewport } from "./astronomy/view.js";
 import { FamilyTreeViewport } from "./family-tree/view.js";
 import { themeToggle } from "./theme.js";
+import { showMode } from "./ui/mode-toggle.js";
 
 const KIND_HEADINGS: [UtilityKind, string, () => SVGSVGElement][] = [
 	["inspector", "Inspectors", viewerIcon],
@@ -94,8 +95,8 @@ export class App {
 	private readonly forwardBtn = h("button", { type: "button", title: "Forward (Alt+→)", "aria-label": "Forward", onclick: () => history.forward() }, nextIcon());
 	private readonly searchBox = h("input", { type: "search", placeholder: "Search…", class: "search", "aria-label": "Search the project" });
 	private readonly searchResults = h("ul", { class: "search-dropdown", hidden: true });
-	private readonly viewBtn = h("button", { type: "button", onclick: () => this.setViewMode(true) }, "View");
-	private readonly editBtn = h("button", { type: "button", onclick: () => this.setViewMode(false) }, "Edit");
+	/** Switches between View and Edit Mode, showing the icon of the one in use. */
+	private readonly modeBtn = h("button", { type: "button", class: "mode-toggle", onclick: () => this.setViewMode(!this.viewMode) });
 
 	// Menu bar
 	private readonly fileBtn = h("button", { type: "button", class: "menu-button", "aria-haspopup": "menu", "aria-expanded": "false", onclick: () => this.toggleFileMenu() }, "File");
@@ -183,7 +184,7 @@ export class App {
 				this.title,
 				h("div", { class: "history-nav" }, this.backBtn, this.forwardBtn),
 				h("div", { class: "search-wrap" }, this.searchBox, this.searchResults),
-				h("div", { class: "mode-switch", role: "group", "aria-label": "Mode" }, this.viewBtn, this.editBtn),
+				this.modeBtn,
 				themeToggle(),
 			),
 			h(
@@ -307,10 +308,7 @@ export class App {
 		this.viewMode = on;
 		localStorage.setItem(VIEW_MODE_KEY, on ? "1" : "0");
 		this.appEl?.classList.toggle("view-mode", on);
-		this.viewBtn.setAttribute("aria-pressed", String(on));
-		this.editBtn.setAttribute("aria-pressed", String(!on));
-		this.viewBtn.title = "Hide the editors to read and browse";
-		this.editBtn.title = "Show the editors";
+		showMode(this.modeBtn, on ? "view" : "edit", on ? "Switch to Edit Mode" : "Switch to View Mode");
 		this.wiki?.setViewMode(on);
 		for (const v of [this.wiki, this.timeline, this.astronomy, this.familyTree]) v?.utilities.setViewMode(on);
 		this.renderUtilities();
