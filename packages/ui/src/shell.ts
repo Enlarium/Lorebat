@@ -24,6 +24,7 @@ import { WikiViewport } from "./wiki/app.js";
 import { pageLink } from "./wiki/page.js";
 import { TimelineViewport } from "./timeline/view.js";
 import { AstronomyViewport } from "./astronomy/view.js";
+import { themeToggle } from "./theme.js";
 
 /**
  * What an entry of the left column is. Editors only show in Edit Mode; an inspector shows in both
@@ -203,6 +204,7 @@ export class App {
 				h("div", { class: "history-nav" }, this.backBtn, this.forwardBtn),
 				h("div", { class: "search-wrap" }, this.searchBox, this.searchResults),
 				h("div", { class: "mode-switch", role: "group", "aria-label": "Mode" }, this.viewBtn, this.editBtn),
+				themeToggle(),
 			),
 			h(
 				"nav",

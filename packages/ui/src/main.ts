@@ -10,6 +10,7 @@ import { watchErrors } from "./errors.js";
 import { feedbackLinks } from "./feedback.js";
 import { lastFolder, openProject, rememberFolder, type OpenProject } from "./project.js";
 import { App } from "./shell.js";
+import { initTheme, themeToggle } from "./theme.js";
 
 const root = document.getElementById("app")!;
 
@@ -67,6 +68,7 @@ function startScreen(error: string | undefined, ...content: (Node | false | unde
 	clear(
 		root,
 		h("div", { class: "start" }, h("h1", null, "Lorebat"), h("p", null, "A worldbuilding wiki"), error && h("pre", { class: "error" }, error), content.filter((c) => !!c), feedback.element),
+		themeToggle("start-corner"),
 	);
 }
 
@@ -122,5 +124,6 @@ async function showStart(error?: string): Promise<void> {
 	);
 }
 
+initTheme();
 watchErrors();
 void showStart();

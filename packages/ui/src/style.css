@@ -12,8 +12,9 @@
 	background: var(--bg);
 	line-height: 1.5;
 }
+/* Dark colours follow the system unless the theme toggle (theme.ts) has picked one. */
 @media (prefers-color-scheme: dark) {
-	:root {
+	:root:not([data-theme="light"]) {
 		--bg: #17191c;
 		--fg: #e3e1dc;
 		--muted: #9a9ea5;
@@ -23,6 +24,22 @@
 		--panel: #202328;
 		--header: #292d33;
 	}
+}
+:root[data-theme="dark"] {
+	--bg: #17191c;
+	--fg: #e3e1dc;
+	--muted: #9a9ea5;
+	--line: #2e3237;
+	--accent: #7fa6ec;
+	--missing: #e3826f;
+	--panel: #202328;
+	--header: #292d33;
+}
+:root[data-theme="light"] {
+	color-scheme: light;
+}
+:root[data-theme="dark"] {
+	color-scheme: dark;
 }
 * {
 	box-sizing: border-box;
@@ -176,6 +193,26 @@ button.primary {
 }
 .mode-switch {
 	margin-left: auto;
+}
+/* Light/dark toggle: last in the top bar, or in the corner of the start screen */
+.theme-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	padding: 0.3rem;
+	border-radius: 999px;
+	font-size: 1rem;
+	line-height: 1;
+	color: var(--muted);
+}
+.theme-toggle:hover {
+	color: var(--fg);
+}
+.start-corner {
+	position: fixed;
+	top: 0.5rem;
+	right: 0.75rem;
 }
 .segmented button,
 .mode-switch button {
