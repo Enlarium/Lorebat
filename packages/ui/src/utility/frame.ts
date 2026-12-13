@@ -4,14 +4,13 @@
 import { clear, h } from "../dom.js";
 import { closeIcon } from "../icons.js";
 import { confirmDialog } from "../ui/dialog.js";
+import { showMode } from "../ui/mode-toggle.js";
 import { footerOf, isEmpty, type Utility, type UtilityAction, type UtilityMode } from "./utility.js";
 import type { UtilityHost } from "./host.js";
 
 export class UtilityFrame {
 	private readonly title = h("h2", { class: "utility-title" });
-	private readonly viewBtn = h("button", { type: "button", onclick: () => this.pick("view") }, "View");
-	private readonly editBtn = h("button", { type: "button", onclick: () => this.pick("edit") }, "Edit");
-	private readonly toggle = h("div", { class: "segmented utility-toggle", role: "group", "aria-label": "View or edit" }, this.viewBtn, this.editBtn);
+	private readonly toggle = h("button", { type: "button", class: "mode-toggle utility-toggle", onclick: () => this.switchMode() });
 	private readonly closeBtn = h("button", { type: "button", class: "utility-close", title: "Close", "aria-label": "Close", onclick: () => this.onClose() }, closeIcon());
 	private readonly head = h("header", { class: "utility-head" }, this.title, this.toggle, this.closeBtn);
 	private readonly subject = h("h3", { class: "utility-subject", hidden: true });
@@ -49,8 +48,7 @@ export class UtilityFrame {
 		this.title.textContent = u.label;
 		this.title.prepend(u.icon());
 		this.toggle.hidden = !host.toggle(u);
-		this.viewBtn.setAttribute("aria-pressed", String(mode === "view"));
-		this.editBtn.setAttribute("aria-pressed", String(mode === "edit"));
+		showMode(this.toggle, mode, mode === "view" ? "Switch to Edit" : "Switch to View");
 		this.element.dataset["kind"] = u.kind;
 		this.element.dataset["mode"] = mode;
 		// Only moved when it changes: moving a focused element would take its focus.
@@ -104,9 +102,10 @@ export class UtilityFrame {
 		this.update();
 	}
 
-	private pick(tab: UtilityMode): void {
-		const u = this.host?.open;
-		if (u) this.host?.setTab(u, tab);
+	private switchMode(): void {
+		const host = this.host;
+		const u = host?.open;
+		if (host && u) host.setTab(u, host.mode(u) === "view" ? "edit" : "view");
 	}
 
 	private soon(): void {
