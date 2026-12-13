@@ -29,6 +29,7 @@ Nothing is pushed straight to `master` or `dev`: every change goes through a pul
 - **What** changes, in a sentence or two.
 - **Why**, or the issue it closes (`Closes #12`).
 - **How it was tested**: commands run, and what was tried in the app. Add screenshots for visible UI changes.
+- **Preview**: a link to the branch's preview build, if one is deployed, so reviewers can try the change without building it.
 - **Format impact**: none, or what changes for existing projects.
 
 ## Review and merge
